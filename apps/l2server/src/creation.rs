@@ -49,6 +49,7 @@ pub struct Creation {
     pub html_dir: std::path::PathBuf,
     pub data: DataSet,
     pub fstring: FString,
+    pub geo: Option<std::sync::Arc<aden_game::geo::Geo>>,
 }
 
 impl ClassCreation {
@@ -110,6 +111,29 @@ impl Creation {
             out.fstring.by_id.len(),
             started.elapsed().as_secs_f64()
         );
+
+        let geo_dir = script_dir
+            .parent()
+            .map(|p| p.join("geo").join("GeoData"))
+            .unwrap_or_else(|| script_dir.join("GeoData"));
+        if geo_dir.join("geo_index.txt").exists() {
+            match aden_game::geo::Geo::open(&geo_dir) {
+                Ok(geo) => {
+                    log::info!(
+                        "geodata: {} zona(s) no geo_index.txt de {}",
+                        geo.known_zones(),
+                        geo_dir.display()
+                    );
+                    out.geo = Some(std::sync::Arc::new(geo));
+                }
+                Err(e) => log::warn!("geodata: {e}"),
+            }
+        } else {
+            log::warn!(
+                "geodata: {} nao existe, movimento em linha reta",
+                geo_dir.join("geo_index.txt").display()
+            );
+        }
 
         let ai_obj = script_dir.join("ai.obj");
         if ai_obj.exists() {

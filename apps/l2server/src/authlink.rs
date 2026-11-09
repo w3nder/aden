@@ -940,7 +940,10 @@ impl Channel {
             f64::from(target[2]),
         ];
         let destination = movement::point_at(here, there, stop_at);
-        let taken = movement::step(here, destination, speed);
+        let taken = match self.creation.geo.as_deref() {
+            Some(geo) => movement::step_on_ground(geo, here, destination, speed),
+            None => movement::step(here, destination, speed),
+        };
         self.world.set_position(
             socket_id,
             [

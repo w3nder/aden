@@ -42,6 +42,7 @@ name = "aden-game"
 version = "0.1.0"
 dependencies = [
  "aden-proto",
+ "log",
  "rand 0.9.5",
  "rustc-hash",
  "thiserror",

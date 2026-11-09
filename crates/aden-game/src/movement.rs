@@ -67,6 +67,45 @@ fn length(a: [f64; 3], b: [f64; 3]) -> f64 {
     (dx * dx + dy * dy + dz * dz).sqrt()
 }
 
+pub fn tick_for(from: [f64; 3], walk: &crate::geo::Walk, speed: f64) -> Step {
+    let mut tick_ms = if walk.blocked || !walk.exhausted {
+        let moved = length(walk.at, from);
+        ((moved * MILLISECONDS / speed) as i32).min(MOVE_TICK_MS)
+    } else {
+        MOVE_TICK_MS
+    };
+    if tick_ms < MIN_TICK_MS {
+        tick_ms = MIN_TICK_MS;
+    }
+    Step {
+        at: walk.at,
+        tick_ms,
+        arrived: !walk.exhausted || tick_ms < ARRIVE_TICK_MS,
+    }
+}
+
+pub fn straight_walk(from: [f64; 3], destination: [f64; 3], reach: f64) -> crate::geo::Walk {
+    let distance = length(destination, from);
+    if distance <= reach || distance == 0.0 {
+        return crate::geo::Walk {
+            at: destination,
+            exhausted: false,
+            travelled: distance,
+            blocked: false,
+        };
+    }
+    crate::geo::Walk {
+        at: [
+            from[0] + (destination[0] - from[0]) / distance * reach,
+            from[1] + (destination[1] - from[1]) / distance * reach,
+            from[2] + (destination[2] - from[2]) / distance * reach,
+        ],
+        exhausted: true,
+        travelled: reach,
+        blocked: false,
+    }
+}
+
 pub fn step(from: [f64; 3], destination: [f64; 3], speed: f64) -> Step {
     if speed <= STILL_SPEED {
         return Step {
@@ -75,32 +114,25 @@ pub fn step(from: [f64; 3], destination: [f64; 3], speed: f64) -> Step {
             arrived: true,
         };
     }
-    let reach = step_distance(speed);
-    let distance = length(destination, from);
-    let exhausted = distance > reach;
-    let at = if exhausted {
-        [
-            from[0] + (destination[0] - from[0]) / distance * reach,
-            from[1] + (destination[1] - from[1]) / distance * reach,
-            from[2] + (destination[2] - from[2]) / distance * reach,
-        ]
-    } else {
-        destination
-    };
-    let mut tick_ms = if exhausted {
-        MOVE_TICK_MS
-    } else {
-        let moved = length(at, from);
-        ((moved * MILLISECONDS / speed) as i32).min(MOVE_TICK_MS)
-    };
-    if tick_ms < MIN_TICK_MS {
-        tick_ms = MIN_TICK_MS;
+    let walk = straight_walk(from, destination, step_distance(speed));
+    tick_for(from, &walk, speed)
+}
+
+pub fn step_on_ground(
+    geo: &crate::geo::Geo,
+    from: [f64; 3],
+    destination: [f64; 3],
+    speed: f64,
+) -> Step {
+    if speed <= STILL_SPEED {
+        return Step {
+            at: from,
+            tick_ms: MIN_TICK_MS,
+            arrived: true,
+        };
     }
-    Step {
-        at,
-        tick_ms,
-        arrived: !exhausted || tick_ms < ARRIVE_TICK_MS,
-    }
+    let walk = geo.move_straight(from, destination, step_distance(speed));
+    tick_for(from, &walk, speed)
 }
 
 pub fn within_one_step(from: [f64; 3], destination: [f64; 3], speed: f64) -> bool {

@@ -1,4 +1,5 @@
 pub mod combat;
+pub mod geo;
 pub mod movement;
 pub mod reach;
 pub mod stats;

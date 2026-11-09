@@ -94,6 +94,10 @@ impl Channel {
             .send(cached::request_delete_char(account_id, char_id, socket_id))
     }
 
+    pub fn request_restore_char(&self, char_id: i32) -> bool {
+        self.cached.send(cached::request_restore_char(char_id))
+    }
+
     pub fn request_char_list(&self, account_id: i32, socket_id: i32) -> bool {
         self.cached
             .send(cached::request_load_char(account_id, socket_id))

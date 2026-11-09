@@ -476,6 +476,52 @@ fn the_client_can_delete_a_character_by_slot() {
 
 #[test]
 #[ignore]
+fn the_client_can_undo_a_pending_delete() {
+    let account = "aden_rest";
+    let uid = 990_007;
+    seed_named_account(account, uid);
+    psql(&format!(
+        "DELETE FROM lin2world.user_item WHERE char_id = 990601;
+         DELETE FROM lin2world.user_data WHERE account_id = {uid};
+         INSERT INTO lin2world.user_data
+           (char_id, char_name, account_id, account_name, gender, race, class, world,
+            xloc, yloc, zloc, hp, mp, max_hp, max_mp, sp, exp, lev, align,
+            pledge_id, builder, login, temp_delete_date)
+         VALUES (990601, 'RestAlvo', {uid}, '{account}', 0, 0, 0, 0, 1, 2, 3,
+                 10, 10, 10, 10, 0, 0, 1, 0, 0, 0, now(), now())"
+    ));
+    assert_eq!(
+        psql_q(
+            "SELECT temp_delete_date IS NOT NULL FROM lin2world.user_data \
+                WHERE char_id = 990601"
+        ),
+        "t"
+    );
+
+    let (trio, _running) = start_trio(account, uid);
+    let mut game_client = walk_and_keep(&trio, account, uid);
+    assert_eq!(game_client.read()[0], game::S_CHAR_SELECT_INFO);
+
+    let mut body = vec![game::C_CHARACTER_RESTORE];
+    body.extend_from_slice(&0i32.to_le_bytes());
+    game_client.send(&body);
+
+    // O oficial nao responde nada ao restore; da para conferir pelo banco.
+    for _ in 0..40 {
+        if psql_q(
+            "SELECT temp_delete_date IS NULL FROM lin2world.user_data \
+                   WHERE char_id = 990601",
+        ) == "t"
+        {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    panic!("o restore nao limpou o temp_delete_date");
+}
+
+#[test]
+#[ignore]
 fn deleting_a_slot_that_does_not_exist_is_refused() {
     let account = "aden_del2";
     let uid = 990_006;

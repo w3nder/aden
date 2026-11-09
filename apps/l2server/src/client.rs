@@ -145,9 +145,15 @@ async fn read_loop(
                 }
             }
             game::C_CHARACTER_DELETE if account_id.is_some() => {
-                match game::read_character_slot(&body) {
+                match game::read_character_slot(&body, game::C_CHARACTER_DELETE) {
                     Ok(slot) => delete_character(slot, socket_id, channel),
                     Err(e) => log::warn!("{peer}: pedido de delete invalido: {e}"),
+                }
+            }
+            game::C_CHARACTER_RESTORE if account_id.is_some() => {
+                match game::read_character_slot(&body, game::C_CHARACTER_RESTORE) {
+                    Ok(slot) => restore_character(slot, socket_id, channel),
+                    Err(e) => log::warn!("{peer}: pedido de restore invalido: {e}"),
                 }
             }
             other => log::debug!("{peer}: client opcode {other:#04x} ignored"),
@@ -171,6 +177,16 @@ fn delete_character(slot: i32, socket_id: i32, channel: &Arc<Channel>) {
     };
     log::info!("conta {account_id} quer apagar o personagem {char_id} (slot {slot})");
     channel.request_delete_char(account_id, char_id, socket_id);
+}
+
+/// O handler oficial (0x8651a0) nao responde nada ao cliente e nao pede a lista de novo: so
+/// chama `CDB::RestoreCharacter(nCharDBID)` em 0x865283. O porte faz igual.
+fn restore_character(slot: i32, socket_id: i32, channel: &Arc<Channel>) {
+    let Some(char_id) = channel.world.char_id_at(socket_id, slot) else {
+        return log::info!("socket {socket_id} pediu restore do slot {slot}, que nao existe");
+    };
+    log::info!("socket {socket_id} quer restaurar o personagem {char_id} (slot {slot})");
+    channel.request_restore_char(char_id);
 }
 
 fn handshake(

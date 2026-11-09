@@ -3,6 +3,7 @@ use crate::gs::{Field, Fields, GsError, assemble};
 pub const DB_LOAD_CHARACTER: u8 = 0x01;
 pub const DB_CREATE_CHARACTER: u8 = 0x02;
 pub const DB_DELETE_CHARACTER: u8 = 0x0a;
+pub const DB_RESTORE_CHARACTER: u8 = 0x3b;
 pub const DB_CREATE_CHARACTER_OK: u8 = 0x03;
 pub const DB_CREATE_CHARACTER_FAIL: u8 = 0x04;
 pub const DB_DELETE_CHARACTER_OK: u8 = 0x06;
@@ -27,6 +28,11 @@ pub fn request_delete_char(account_id: i32, char_id: i32, socket_id: i32) -> Vec
         Field::D(char_id),
         Field::D(socket_id),
     ])
+}
+
+/// `CDB::RestoreCharacter(int nCharDBID)` (L2Server 0x5231e0): um `d` so.
+pub fn request_restore_char(char_id: i32) -> Vec<u8> {
+    assemble(&[Field::C(DB_RESTORE_CHARACTER), Field::D(char_id)])
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -93,6 +99,14 @@ mod tests {
         assert_eq!(
             request_delete_char(11, 22, 33),
             vec![DB_DELETE_CHARACTER, 11, 0, 0, 0, 22, 0, 0, 0, 33, 0, 0, 0]
+        );
+    }
+
+    #[test]
+    fn the_restore_request_is_a_single_char_id() {
+        assert_eq!(
+            request_restore_char(4242),
+            vec![DB_RESTORE_CHARACTER, 0x92, 0x10, 0, 0]
         );
     }
 

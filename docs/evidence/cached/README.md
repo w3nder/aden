@@ -221,9 +221,10 @@ quem.
 | opcode do cliente | handler | pede ao CacheD | request do cliente |
 |---|---|---|---|
 | 0x0b | 0x85edc0 | `CDB::RequestCreateChar` (0x85f417) | `Sdddddddddddd` |
+| 0x0d | 0x85e9b0 | `CDB::LoadSelectedCharacter` (0x85ec9d) | `d` |
 | 0x0c | 0x85f720 | `CDB::RequestDeleteChar` (0x85f870) | `d` (**indice do slot**) |
 | 0x03 | 0x888510 | `CDB::RequestLoadItems` (0x888cbe) | — |
-| 0x5d | 0x864fc0 | — | `ddddd` |
+| 0x62 | 0x8651a0 | `CDB::RestoreCharacter` (0x865283) | `d` (**indice do slot**) |
 
 Respostas ao cliente:
 
@@ -240,6 +241,10 @@ Dois detalhes que mudam o comportamento:
 - O cliente manda **indice do slot**, nao `char_id`. Quem traduz e o L2Server, com a lista que
   guardou ao repassar o `CharSelectInfo` — e por isso que o `LoadCharacterPacket` do L2Server
   varre o bloco so para extrair o `char_id` de cada entrada.
+- O restore (0x62) **nao responde nada** ao cliente e **nao** pede a lista de novo: o handler
+  0x8651a0 so chama `CDB::RestoreCharacter`, sem nenhum `CSocket::Send` nem
+  `CDB::RequestLoadChar` no corpo. O nome `RestoreCharacter` que aparece no opcode 0x5d e
+  vazamento da heuristica de proximidade; quem restaura e o 0x62, provado pela chamada.
 - Depois do delete, **nos dois casos**, o L2Server pede a lista de novo: ha uma chamada a
   `CDB::RequestLoadChar` dentro do `DeleteCharacterSuccessPacket` (0x575536) e outra dentro do
   `DeleteCharacterFailurePacket` (0x575822). O mesmo vale depois do `CreateInitItemsPacket`

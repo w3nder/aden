@@ -4,7 +4,7 @@ pub const C_PROTOCOL_VERSION: u8 = 0x00;
 pub const C_AUTH_LOGIN: u8 = 0x08;
 pub const C_CHARACTER_CREATE: u8 = 0x0b;
 pub const C_CHARACTER_DELETE: u8 = 0x0c;
-pub const C_CHARACTER_RESTORE: u8 = 0x5d;
+pub const C_CHARACTER_RESTORE: u8 = 0x62;
 
 pub const S_KEY_PACKET: u8 = 0x00;
 pub const S_CHAR_SELECT_INFO: u8 = 0x13;
@@ -76,9 +76,9 @@ pub fn char_delete_fail(reason: i32) -> Vec<u8> {
 /// O cliente manda o **indice do slot** na lista, nao o `char_id`; quem traduz e o servidor,
 /// com a lista que guardou ao repassar o `CharSelectInfo` (handler do cliente 0x85f720,
 /// `Disassemble("d")` em 0x85f83e).
-pub fn read_character_slot(body: &[u8]) -> Result<i32, GameError> {
+pub fn read_character_slot(body: &[u8], expected: u8) -> Result<i32, GameError> {
     let opcode = *body.first().ok_or(GameError::Empty)?;
-    if opcode != C_CHARACTER_DELETE {
+    if opcode != expected {
         return Err(GameError::Unexpected(opcode));
     }
     Ok(Reader::new(&body[1..]).read_d()?)
@@ -358,10 +358,16 @@ mod tests {
         let mut w = Writer::new();
         w.write_c(C_CHARACTER_DELETE);
         w.write_d(2);
-        assert_eq!(read_character_slot(&w.into_bytes()).unwrap(), 2);
-        assert_eq!(read_character_slot(&[]), Err(GameError::Empty));
         assert_eq!(
-            read_character_slot(&[C_CHARACTER_CREATE, 0, 0, 0, 0]),
+            read_character_slot(&w.into_bytes(), C_CHARACTER_DELETE).unwrap(),
+            2
+        );
+        assert_eq!(
+            read_character_slot(&[], C_CHARACTER_DELETE),
+            Err(GameError::Empty)
+        );
+        assert_eq!(
+            read_character_slot(&[C_CHARACTER_CREATE, 0, 0, 0, 0], C_CHARACTER_DELETE),
             Err(GameError::Unexpected(C_CHARACTER_CREATE))
         );
     }

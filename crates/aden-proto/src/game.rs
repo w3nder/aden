@@ -5,6 +5,7 @@ pub const C_AUTH_LOGIN: u8 = 0x08;
 pub const C_CHARACTER_CREATE: u8 = 0x0b;
 pub const C_CHARACTER_DELETE: u8 = 0x0c;
 pub const C_CHARACTER_RESTORE: u8 = 0x62;
+pub const C_NEW_CHARACTER: u8 = 0x0e;
 
 pub const S_KEY_PACKET: u8 = 0x00;
 pub const S_CHAR_SELECT_INFO: u8 = 0x13;
@@ -12,6 +13,8 @@ pub const S_CHAR_CREATE_OK: u8 = 0x19;
 pub const S_CHAR_CREATE_FAIL: u8 = 0x1a;
 pub const S_CHAR_DELETE_OK: u8 = 0x23;
 pub const S_CHAR_DELETE_FAIL: u8 = 0x24;
+pub const S_NEW_CHARACTER_TEMPLATES: u8 = 0x17;
+pub const S_NEW_CHARACTER_FAIL: u8 = 0x25;
 pub const S_KICK_DUAL_LOGIN: u8 = 0xaf;
 
 pub const KEY_PACKET_LEN: usize = 14;
@@ -19,6 +22,8 @@ pub const PROTOCOL_VERSION: i32 = 656;
 pub const SEED_MODULUS: u32 = 0x7fff;
 pub const ACCOUNT_NAME_MAX: usize = 0x1e;
 pub const CHAR_NAME_MAX: usize = 0x30;
+pub const TEMPLATE_STATS: usize = 6;
+pub const TEMPLATE_DWORDS: usize = 2 + 3 * TEMPLATE_STATS;
 pub const PAPERDOLL_SLOTS: usize = 16;
 pub const CHAR_ENTRY_RESERVED: usize = 9;
 
@@ -48,6 +53,37 @@ pub fn key_packet(version_ok: bool, seed: u32, tail: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct CharTemplate {
+    pub race: i32,
+    pub class_id: i32,
+    pub stats: [[i32; 3]; TEMPLATE_STATS],
+}
+
+pub fn new_character_templates(templates: &[CharTemplate]) -> Vec<u8> {
+    let mut block = Vec::new();
+    for t in templates {
+        let mut w = Writer::new();
+        w.write_d(t.race);
+        w.write_d(t.class_id);
+        for stat in t.stats {
+            for value in stat {
+                w.write_d(value);
+            }
+        }
+        block.extend_from_slice(&w.into_bytes());
+    }
+    let mut w = Writer::new();
+    w.write_c(S_NEW_CHARACTER_TEMPLATES);
+    w.write_d(templates.len() as i32);
+    w.write_b(&block);
+    w.into_bytes()
+}
+
+pub fn new_character_fail() -> Vec<u8> {
+    vec![S_NEW_CHARACTER_FAIL]
+}
+
 pub fn char_create_ok() -> Vec<u8> {
     let mut w = Writer::new();
     w.write_c(S_CHAR_CREATE_OK);
@@ -71,6 +107,71 @@ pub fn char_delete_fail(reason: i32) -> Vec<u8> {
     w.write_c(S_CHAR_DELETE_FAIL);
     w.write_d(reason);
     w.into_bytes()
+}
+
+pub const CREATE_STATS: usize = 6;
+pub const CREATE_FAIL_INVALID: i32 = 0;
+pub const CREATE_FAIL_TOO_MANY: i32 = 1;
+pub const CREATE_FAIL_NAME: i32 = 4;
+pub const MAX_RACE: i32 = 0x1a;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CharacterCreate {
+    pub name: String,
+    pub race: i32,
+    pub sex: i32,
+    pub class_id: i32,
+    pub stats: [i32; CREATE_STATS],
+    pub face: i32,
+    pub hair_shape: i32,
+    pub hair_color: i32,
+}
+
+pub fn read_character_create(body: &[u8]) -> Result<CharacterCreate, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != C_CHARACTER_CREATE {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    let name = r.read_s()?;
+    let race = r.read_d()?;
+    let sex = r.read_d()?;
+    let class_id = r.read_d()?;
+    let mut stats = [0i32; CREATE_STATS];
+    for stat in stats.iter_mut() {
+        *stat = r.read_d()?;
+    }
+    Ok(CharacterCreate {
+        name,
+        race,
+        sex,
+        class_id,
+        stats,
+        face: r.read_d()?,
+        hair_shape: r.read_d()?,
+        hair_color: r.read_d()?,
+    })
+}
+
+pub const NAME_CHARSET_CODE_WIDE: i32 = 5;
+pub const NAME_MAX_DEFAULT: usize = 16;
+pub const NAME_MAX_WIDE_CODE: usize = 24;
+
+pub fn check_character_name(name: &str, charset_code: i32) -> bool {
+    let max = if charset_code == NAME_CHARSET_CODE_WIDE {
+        NAME_MAX_WIDE_CODE
+    } else {
+        NAME_MAX_DEFAULT
+    };
+    let units = name.encode_utf16().count();
+    if units < 1 || units > max {
+        return false;
+    }
+    name.chars().all(|c| c.is_ascii_alphanumeric())
+}
+
+pub fn clamp_appearance(value: i32) -> i32 {
+    if value < 0 || value > 100 { 0 } else { value }
 }
 
 pub fn read_character_slot(body: &[u8], expected: u8) -> Result<i32, GameError> {
@@ -348,6 +449,42 @@ mod tests {
         assert_eq!(char_create_fail(2), vec![0x1a, 2, 0, 0, 0]);
         assert_eq!(char_delete_ok(), vec![0x23]);
         assert_eq!(char_delete_fail(7), vec![0x24, 7, 0, 0, 0]);
+    }
+
+    #[test]
+    fn a_template_is_twenty_dwords_and_the_list_carries_its_count() {
+        let t = CharTemplate {
+            race: 0,
+            class_id: 10,
+            stats: [
+                [70, 22, 10],
+                [70, 21, 10],
+                [70, 27, 10],
+                [70, 41, 10],
+                [70, 20, 10],
+                [70, 39, 10],
+            ],
+        };
+        let body = new_character_templates(&[t, t, t]);
+        assert_eq!(body[0], S_NEW_CHARACTER_TEMPLATES);
+        assert_eq!(&body[1..5], &3i32.to_le_bytes());
+        assert_eq!(body.len(), 1 + 4 + 3 * TEMPLATE_DWORDS * 4);
+        assert_eq!(TEMPLATE_DWORDS, 20);
+        let first = &body[5..5 + TEMPLATE_DWORDS * 4];
+        assert_eq!(&first[0..4], &0i32.to_le_bytes(), "race first");
+        assert_eq!(&first[4..8], &10i32.to_le_bytes(), "class second");
+        assert_eq!(&first[8..12], &70i32.to_le_bytes(), "STR max");
+        assert_eq!(&first[12..16], &22i32.to_le_bytes(), "STR recommended");
+        assert_eq!(&first[16..20], &10i32.to_le_bytes(), "STR min");
+    }
+
+    #[test]
+    fn an_empty_template_list_is_just_the_header() {
+        assert_eq!(
+            new_character_templates(&[]),
+            vec![S_NEW_CHARACTER_TEMPLATES, 0, 0, 0, 0]
+        );
+        assert_eq!(new_character_fail(), vec![S_NEW_CHARACTER_FAIL]);
     }
 
     #[test]

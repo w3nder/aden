@@ -1,0 +1,6 @@
+# CSetting::Load: quem le o Script/setting.txt e preenche os vetores por classe.
+# Fecha a ordem dos 20 campos do template de criacao de personagem.
+addr 0x786f00
+addr 0x786b50
+addr 0x7857b0
+addr 0x8ea570

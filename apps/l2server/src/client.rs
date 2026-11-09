@@ -1,4 +1,5 @@
 use crate::authlink::Channel;
+use crate::creation::MAX_CHARACTERS;
 use aden_crypto::GameCrypt;
 use aden_game::world::{Outbound, Session};
 use aden_proto::frame;
@@ -94,6 +95,7 @@ async fn read_loop(
 ) -> Option<i32> {
     let mut crypt: Option<GameCrypt> = None;
     let mut account_id = None;
+    let mut last_opcode = 0u8;
     loop {
         let body = match tokio::time::timeout(timeout, read_frame(&mut reader)).await {
             Ok(Ok(Some(mut body))) => {
@@ -150,15 +152,140 @@ async fn read_loop(
                     Err(e) => log::warn!("{peer}: malformed delete request: {e}"),
                 }
             }
+            game::C_CHARACTER_CREATE if account_id.is_some() => {
+                if !CREATE_ALLOWED_AFTER.contains(&last_opcode) {
+                    log::info!(
+                        "{peer}: create out of sequence, last use packet [{last_opcode:#04x}]"
+                    );
+                } else {
+                    create_character(&body, socket_id, mailbox, channel);
+                }
+            }
+            game::C_NEW_CHARACTER if account_id.is_some() => {
+                let templates = &channel.creation.templates;
+                let body = if templates.is_empty() {
+                    game::new_character_fail()
+                } else {
+                    game::new_character_templates(templates)
+                };
+                log::info!("{peer}: {} character template(s)", templates.len());
+                let _ = mailbox.send(Outbound::Packet(body));
+            }
             game::C_CHARACTER_RESTORE if account_id.is_some() => {
                 match game::read_character_slot(&body, game::C_CHARACTER_RESTORE) {
                     Ok(slot) => restore_character(slot, socket_id, channel),
                     Err(e) => log::warn!("{peer}: malformed restore request: {e}"),
                 }
             }
-            other => log::debug!("{peer}: client opcode {other:#04x} ignored"),
+            other => log::info!(
+                "{peer}: client opcode {other:#04x} ignored, {} byte(s): {:02x?}",
+                body.len(),
+                &body[..body.len().min(96)]
+            ),
+        }
+        last_opcode = opcode;
+    }
+}
+
+pub const CREATE_ALLOWED_AFTER: [u8; 3] = [
+    game::C_AUTH_LOGIN,
+    game::C_CHARACTER_CREATE,
+    game::C_NEW_CHARACTER,
+];
+
+fn refuse_create(
+    reason: i32,
+    socket_id: i32,
+    mailbox: &mpsc::UnboundedSender<Outbound>,
+    channel: &Arc<Channel>,
+    refresh: bool,
+) {
+    let _ = mailbox.send(Outbound::Packet(game::char_create_fail(reason)));
+    if refresh {
+        if let Some(account_id) = channel.world.account_of(socket_id) {
+            channel.request_char_list(account_id, socket_id);
         }
     }
+}
+
+fn create_character(
+    body: &[u8],
+    socket_id: i32,
+    mailbox: &mpsc::UnboundedSender<Outbound>,
+    channel: &Arc<Channel>,
+) {
+    if channel.world.char_count(socket_id) >= MAX_CHARACTERS {
+        log::info!("socket {socket_id} already has {MAX_CHARACTERS} characters");
+        return refuse_create(
+            game::CREATE_FAIL_TOO_MANY,
+            socket_id,
+            mailbox,
+            channel,
+            true,
+        );
+    }
+    let request = match game::read_character_create(body) {
+        Ok(request) => request,
+        Err(e) => return log::warn!("socket {socket_id}: malformed create request: {e}"),
+    };
+    if request.sex != 0 && request.sex != 1 {
+        log::info!("socket {socket_id} asked for sex {}", request.sex);
+        return refuse_create(game::CREATE_FAIL_INVALID, socket_id, mailbox, channel, true);
+    }
+    if request.race > game::MAX_RACE {
+        log::info!("socket {socket_id} asked for race {}", request.race);
+        return refuse_create(game::CREATE_FAIL_INVALID, socket_id, mailbox, channel, true);
+    }
+    if !game::check_character_name(&request.name, channel.name_charset_code) {
+        log::info!("Uncreatable name. [{}]", request.name);
+        let _ = mailbox.send(Outbound::Packet(game::char_create_fail(
+            game::CREATE_FAIL_NAME,
+        )));
+        return;
+    }
+    let Some(class) = channel.creation.of_class(request.class_id) else {
+        log::info!("socket {socket_id} asked for class {}", request.class_id);
+        return refuse_create(game::CREATE_FAIL_INVALID, socket_id, mailbox, channel, true);
+    };
+    let Some(account_id) = channel.world.account_of(socket_id) else {
+        return log::warn!("socket {socket_id} has no account bound");
+    };
+    let Some(pending) = channel.world.pending(account_id) else {
+        return log::warn!("account {account_id} has no pending session");
+    };
+    let account_name = String::from_utf8_lossy(&pending.account.account_name).into_owned();
+    let at = class.start_point();
+    let new = aden_proto::cached::NewCharacter {
+        char_name: &request.name,
+        account_name: &account_name,
+        account_id,
+        sex: request.sex,
+        race: request.race,
+        class_id: request.class_id,
+        world: aden_proto::cached::NEW_CHARACTER_WORLD,
+        x: at.x,
+        y: at.y,
+        z: at.z,
+        hp: class.hp,
+        mp: class.mp,
+        face: game::clamp_appearance(request.face),
+        hair_shape: game::clamp_appearance(request.hair_shape),
+        hair_color: game::clamp_appearance(request.hair_color),
+        socket_id,
+    };
+    log::info!(
+        "socket {socket_id} creates {:?}: race {}, sex {}, class {}, at ({}, {}, {}), hp {:.2}, mp {:.2}",
+        new.char_name,
+        new.race,
+        new.sex,
+        new.class_id,
+        new.x,
+        new.y,
+        new.z,
+        new.hp,
+        new.mp
+    );
+    channel.request_create_char(&new);
 }
 
 fn delete_character(slot: i32, socket_id: i32, channel: &Arc<Channel>) {

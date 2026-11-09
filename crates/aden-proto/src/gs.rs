@@ -36,11 +36,12 @@ pub enum GsError {
     Eof,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Field<'a> {
     C(u8),
     H(u16),
     D(i32),
+    F(f64),
     Str(&'a [u8]),
     Wide(&'a str),
     Bytes(&'a [u8]),
@@ -53,6 +54,7 @@ pub fn assemble(fields: &[Field<'_>]) -> Vec<u8> {
             Field::C(v) => out.push(*v),
             Field::H(v) => out.extend_from_slice(&v.to_le_bytes()),
             Field::D(v) => out.extend_from_slice(&v.to_le_bytes()),
+            Field::F(v) => out.extend_from_slice(&v.to_le_bytes()),
             Field::Str(v) => {
                 out.extend_from_slice(v);
                 out.push(0);

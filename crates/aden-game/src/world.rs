@@ -174,6 +174,15 @@ impl World {
             .and_then(|l| l.char_ids.get(slot as usize).copied())
     }
 
+    pub fn char_count(&self, socket_id: i32) -> usize {
+        self.lobby
+            .lock()
+            .expect("lobby")
+            .get(&socket_id)
+            .map(|l| l.char_ids.len())
+            .unwrap_or(0)
+    }
+
     pub fn remember_account(&self, socket_id: i32, account_id: i32) {
         self.account_of_socket
             .lock()

@@ -118,21 +118,9 @@ pub async fn load_character(
 pub const CREATE_FAIL_CANNOT: i32 = 3;
 pub const CREATE_FAIL_FAILED: i32 = 2;
 pub const MAX_CHARACTERS_PER_ACCOUNT: i64 = 7;
-pub const NAME_MAX_DEFAULT: usize = 0x10;
-pub const NAME_MAX_WIDE_CODE: usize = 0x18;
-pub const NAME_CHARSET_CODE_WIDE: i32 = 5;
 
 pub fn check_character_name(name: &str, charset_code: i32) -> bool {
-    let max = if charset_code == NAME_CHARSET_CODE_WIDE {
-        NAME_MAX_WIDE_CODE
-    } else {
-        NAME_MAX_DEFAULT
-    };
-    let units = name.encode_utf16().count();
-    if units < 1 || units > max {
-        return false;
-    }
-    name.chars().all(|c| c.is_ascii_alphanumeric())
+    aden_proto::game::check_character_name(name, charset_code)
 }
 
 #[derive(Debug, Clone, PartialEq)]

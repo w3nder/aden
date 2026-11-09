@@ -10,7 +10,7 @@
 #
 # Uso:
 #   ./run.sh              sobe tudo e segue os logs
-#   ./run.sh conta NOME   cria ou libera uma conta (a senha e pedida sem eco)
+#   ./run.sh conta NOME          cria ou libera uma conta (segredo pedido sem eco)
 #   ./run.sh parar        mata o que estiver rodando
 #
 # Portas, as oficiais do C4: 2106 cliente no login, 2104 canal interno,
@@ -68,19 +68,27 @@ case "${1:-}" in
     ;;
 esac
 
+if [ -z "${ADEN_SERVER_DIR:-}" ]; then
+  echo "defina ADEN_SERVER_DIR apontando para a pasta C4L2OFF (o l2server le o Script/)" >&2
+  exit 2
+fi
+
 echo "== compilando"
 cargo build --quiet || exit 1
 
 parar
 sleep 0.3
 
-echo "== apontando a configuracao para $host:$port/$db"
+echo "== apontando a configuracao para $host:$port/$db e Script em $ADEN_SERVER_DIR"
 ADEN_PG_URL="$url" python3 - <<'PY'
 import os, pathlib, re
 url = os.environ["ADEN_PG_URL"]
 for caminho in ("apps/authd/authd.toml", "apps/cached/cached.toml"):
     p = pathlib.Path(caminho)
     p.write_text(re.sub(r'(?m)^url = ".*"$', f'url = "{url}"', p.read_text()))
+script = pathlib.Path(os.environ["ADEN_SERVER_DIR"]) / "Script"
+p = pathlib.Path("apps/l2server/l2server.toml")
+p.write_text(re.sub(r'(?m)^script_dir = ".*"$', f'script_dir = "{script}"', p.read_text()))
 PY
 
 start() {

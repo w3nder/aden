@@ -7,6 +7,7 @@ socket_timeout_secs = 60
 
 [game]
 server_id = 1
+script_dir = "/Users/wender/projetos/lineage2/C4L2OFF/Script"
 max_players = 5000
 key_packet_tail = 0
 ping_every_secs = 30

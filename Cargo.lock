@@ -537,6 +537,7 @@ dependencies = [
  "aden-crypto",
  "aden-game",
  "aden-proto",
+ "aden-script",
  "env_logger",
  "log",
  "rand 0.9.5",

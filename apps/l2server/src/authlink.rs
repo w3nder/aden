@@ -1,3 +1,4 @@
+use crate::creation::Creation;
 use crate::link::Link;
 use aden_game::world::{Outbound, World};
 use aden_proto::cached;
@@ -12,6 +13,8 @@ pub struct Channel {
     pub auth: Arc<Link>,
     pub cached: Arc<Link>,
     pub max_players: u16,
+    pub creation: Creation,
+    pub name_charset_code: i32,
 }
 
 impl Channel {
@@ -117,10 +120,68 @@ impl Channel {
     pub fn handle_cached(&self, payload: Vec<u8>) {
         match gs::opcode(&payload, cached::DB_OPCODE_MAX) {
             Ok(cached::DB_LOAD_CHARACTER) => self.character_list(&payload),
+            Ok(cached::DB_CREATE_CHARACTER_OK) => self.create_answered(&payload),
+            Ok(cached::DB_CREATE_CHARACTER_FAIL) => self.create_refused(&payload),
+            Ok(cached::DB_CREATE_INIT_ITEMS) => self.init_items_done(&payload),
             Ok(cached::DB_DELETE_CHARACTER_OK) => self.delete_answered(&payload, true),
             Ok(cached::DB_DELETE_CHARACTER_FAIL) => self.delete_answered(&payload, false),
             Ok(other) => log::debug!("cached opcode {other:#04x} ignored"),
             Err(e) => log::warn!("cached: {e}"),
+        }
+    }
+
+    pub fn request_create_char(&self, new: &cached::NewCharacter<'_>) -> bool {
+        self.cached.send(cached::request_create_char(new))
+    }
+
+    fn create_answered(&self, payload: &[u8]) {
+        let ok = match cached::read_create_char_ok(payload) {
+            Ok(ok) => ok,
+            Err(e) => return log::warn!("cached create reply: {e}"),
+        };
+        log::info!(
+            "character {} created for socket {} as class {}",
+            ok.char_id,
+            ok.socket_id,
+            ok.class_id
+        );
+        let Some(class) = self.creation.of_class(ok.class_id) else {
+            return log::warn!("class {} has no initial equipment", ok.class_id);
+        };
+        self.cached.send(cached::request_create_init_items(
+            ok.char_id,
+            ok.socket_id,
+            &class.item_types,
+            &class.paperdoll,
+        ));
+    }
+
+    fn create_refused(&self, payload: &[u8]) {
+        let fail = match cached::read_create_char_fail(payload) {
+            Ok(fail) => fail,
+            Err(e) => return log::warn!("cached create failure: {e}"),
+        };
+        log::info!(
+            "cached refused the new character on socket {}, reason {}",
+            fail.socket_id,
+            fail.reason
+        );
+        if let Some(mailbox) = self.world.mailbox_of(fail.socket_id) {
+            let _ = mailbox.send(Outbound::Packet(game::char_create_fail(fail.reason)));
+        }
+    }
+
+    fn init_items_done(&self, payload: &[u8]) {
+        let socket_id = match cached::read_create_init_items_done(payload) {
+            Ok(socket_id) => socket_id,
+            Err(e) => return log::warn!("cached init items reply: {e}"),
+        };
+        let Some(mailbox) = self.world.mailbox_of(socket_id) else {
+            return log::warn!("init items answered for socket {socket_id}, which is gone");
+        };
+        let _ = mailbox.send(Outbound::Packet(game::char_create_ok()));
+        if let Some(account_id) = self.world.account_of(socket_id) {
+            self.request_char_list(account_id, socket_id);
         }
     }
 

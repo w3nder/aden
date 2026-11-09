@@ -1,6 +1,7 @@
 mod authlink;
 mod client;
 mod config;
+mod creation;
 mod link;
 
 use aden_game::world::World;
@@ -27,6 +28,24 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         path.display(),
         config.game.server_id,
         aden_proto::game::PROTOCOL_VERSION
+    );
+
+    let script_dir = std::path::PathBuf::from(&config.game.script_dir);
+    let creation = creation::Creation::load(&script_dir)?;
+    for class in &creation.classes {
+        log::info!(
+            "class {}: hp {:.2}, mp {:.2}, {} start point(s), {} initial item(s)",
+            class.class_id,
+            class.hp,
+            class.mp,
+            class.start_points.len(),
+            class.item_types.len()
+        );
+    }
+    log::info!(
+        "{} character template(s) from {}",
+        creation.templates.len(),
+        script_dir.display()
     );
 
     let world = Arc::new(World::new());
@@ -64,6 +83,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         auth,
         cached,
         max_players: config.game.max_players,
+        creation,
+        name_charset_code: config.game.name_charset_code,
     });
     CHANNEL
         .set(Arc::clone(&channel))

@@ -9,6 +9,7 @@ license.workspace = true
 aden-crypto.workspace = true
 aden-game.workspace = true
 aden-proto.workspace = true
+aden-script.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "net", "io-util", "macros", "time", "sync", "signal"] }
 toml.workspace = true
@@ -20,3 +21,4 @@ env_logger.workspace = true
 [dev-dependencies]
 aden-crypto.workspace = true
 aden-proto.workspace = true
+aden-script.workspace = true

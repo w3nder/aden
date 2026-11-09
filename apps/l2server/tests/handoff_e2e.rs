@@ -90,6 +90,15 @@ fn seed_named_account(account: &str, uid: i32) {
     ));
 }
 
+fn script_dir() -> String {
+    std::path::PathBuf::from(
+        std::env::var("ADEN_SERVER_DIR").expect("set ADEN_SERVER_DIR to the C4L2OFF folder"),
+    )
+    .join("Script")
+    .display()
+    .to_string()
+}
+
 fn free_port() -> u16 {
     TcpListener::bind("127.0.0.1:0")
         .expect("bind")
@@ -266,7 +275,9 @@ fn start_trio(account: &str, uid: i32) -> (Trio, Vec<Process>) {
              auth_addr = \"127.0.0.1:{auth_gs_port}\"\n\
              cached_addr = \"127.0.0.1:{cached_port}\"\n\
              packet_size_offset = {OFFSET}\nsocket_timeout_secs = 30\n\
-             [game]\nserver_id = 1\nmax_players = 5000\nping_every_secs = 3600\n"
+             [game]\nserver_id = 1\nmax_players = 5000\nping_every_secs = 3600\n\
+             script_dir = \"{}\"\n",
+            script_dir()
         ),
     )
     .unwrap();
@@ -598,7 +609,9 @@ fn a_client_walks_from_the_login_daemon_into_character_selection() {
              auth_addr = \"127.0.0.1:{auth_gs_port}\"\n\
              cached_addr = \"127.0.0.1:{cached_port}\"\n\
              packet_size_offset = {OFFSET}\nsocket_timeout_secs = 30\n\
-             [game]\nserver_id = 1\nmax_players = 5000\nping_every_secs = 3600\n"
+             [game]\nserver_id = 1\nmax_players = 5000\nping_every_secs = 3600\n\
+             script_dir = \"{}\"\n",
+            script_dir()
         ),
     )
     .expect("write l2server config");
@@ -704,4 +717,50 @@ fn a_client_walks_from_the_login_daemon_into_character_selection() {
     assert_eq!(&selection[1..5], &1i32.to_le_bytes());
     assert_eq!(&selection[5..], &block[..]);
     assert_eq!(game::char_ids(&selection[5..], 1).unwrap(), vec![4242]);
+}
+
+#[test]
+#[ignore]
+fn the_client_gets_the_nine_class_templates_when_it_asks_to_create() {
+    let account = "aden_tmpl";
+    let uid = 990_008;
+    seed_named_account(account, uid);
+    psql(&format!(
+        "DELETE FROM lin2world.user_data WHERE account_id = {uid}"
+    ));
+    let (trio, _running) = start_trio(account, uid);
+    let mut game_client = walk_and_keep(&trio, account, uid);
+    assert_eq!(game_client.read()[0], game::S_CHAR_SELECT_INFO);
+
+    game_client.send(&[game::C_NEW_CHARACTER]);
+    let body = game_client.read();
+    assert_eq!(body[0], game::S_NEW_CHARACTER_TEMPLATES);
+    assert_eq!(&body[1..5], &9i32.to_le_bytes(), "the nine base classes");
+    assert_eq!(body.len(), 1 + 4 + 9 * game::TEMPLATE_DWORDS * 4);
+
+    let d = |at: usize| i32::from_le_bytes(body[at..at + 4].try_into().unwrap());
+    let stride = game::TEMPLATE_DWORDS * 4;
+    let races: Vec<i32> = (0..9).map(|i| d(5 + i * stride)).collect();
+    let classes: Vec<i32> = (0..9).map(|i| d(5 + i * stride + 4)).collect();
+    assert_eq!(
+        races,
+        vec![0, 0, 1, 1, 2, 2, 3, 3, 4],
+        "races from 0xa89a38"
+    );
+    assert_eq!(
+        classes,
+        vec![0, 10, 18, 25, 31, 38, 44, 49, 53],
+        "class ids from 0xa89a10"
+    );
+
+    // human_magician: INT recommended is 41 in setting.txt, and INT is the fourth stat
+    // on the wire, so its triple sits at offset 2 + 3*3 dwords.
+    let magician = 5 + stride;
+    let int_at = magician + (2 + 3 * 3) * 4;
+    assert_eq!(d(int_at), 70, "INT max");
+    assert_eq!(d(int_at + 4), 41, "INT recommended");
+    assert_eq!(d(int_at + 8), 10, "INT min");
+    // human_fighter: STR recommended is 40, and STR is the first stat on the wire.
+    let str_at = 5 + 2 * 4;
+    assert_eq!(d(str_at + 4), 40, "STR recommended of the fighter");
 }

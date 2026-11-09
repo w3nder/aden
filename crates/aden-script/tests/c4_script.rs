@@ -266,3 +266,56 @@ fn skillacquire_tem_blocos_por_classe_com_diretiva_include() {
     assert_eq!(primeira.get("auto_get").unwrap().as_str(), Some("true"));
     println!("skillacquire.txt: {classes} classes, {skills} skills, {com_include} com include");
 }
+
+#[test]
+#[ignore]
+fn setting_txt_le_inteiro() {
+    let path = script_dir().join("setting.txt");
+    let s = aden_script::Setting::load(&path).unwrap();
+    let classes = [
+        "human_fighter",
+        "human_magician",
+        "elf_fighter",
+        "elf_magician",
+        "darkelf_fighter",
+        "darkelf_magician",
+        "orc_fighter",
+        "orc_shaman",
+        "dwarf_apprentice",
+    ];
+    assert_eq!(s.initial_equipment.len(), classes.len());
+    assert_eq!(s.minimum_stat.len(), classes.len());
+    assert_eq!(s.maximum_stat.len(), classes.len());
+    assert_eq!(s.recommended_stat.len(), classes.len());
+    for name in classes {
+        let gear = s
+            .initial_equipment
+            .get(name)
+            .unwrap_or_else(|| panic!("{name}"));
+        assert!(!gear.is_empty(), "{name} has no initial equipment");
+        assert!(s.minimum_stat.contains_key(name), "{name} min");
+        assert!(s.maximum_stat.contains_key(name), "{name} max");
+        let rec = s.recommended_stat.get(name).unwrap();
+        let min = s.minimum_stat.get(name).unwrap();
+        let max = s.maximum_stat.get(name).unwrap();
+        for i in 0..aden_script::setting::STATS {
+            assert!(
+                rec[i] >= min[i] && rec[i] <= max[i],
+                "{name} stat {i}: {} outside {}..{}",
+                rec[i],
+                min[i],
+                max[i]
+            );
+        }
+        let point = s
+            .start_point(name, 0)
+            .unwrap_or_else(|| panic!("{name} start"));
+        assert!(point.x != 0 || point.y != 0, "{name} start point is zero");
+    }
+    println!(
+        "setting.txt: {} classes, equipamento inicial de {} a {} itens",
+        classes.len(),
+        s.initial_equipment.values().map(Vec::len).min().unwrap(),
+        s.initial_equipment.values().map(Vec::len).max().unwrap()
+    );
+}

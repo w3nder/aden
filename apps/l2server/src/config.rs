@@ -21,12 +21,16 @@ pub struct Net {
 #[derive(Debug, Deserialize)]
 pub struct Game {
     pub server_id: u8,
+    #[serde(default = "default_script_dir")]
+    pub script_dir: String,
     #[serde(default = "default_max")]
     pub max_players: u16,
     #[serde(default)]
     pub key_packet_tail: i32,
     #[serde(default = "default_ping")]
     pub ping_every_secs: u64,
+    #[serde(default)]
+    pub name_charset_code: i32,
 }
 
 fn default_packet_size_offset() -> u16 {
@@ -43,6 +47,10 @@ fn default_max() -> u16 {
 
 fn default_ping() -> u64 {
     30
+}
+
+fn default_script_dir() -> String {
+    "../C4L2OFF/Script".to_owned()
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -74,6 +82,7 @@ mod tests {
         assert_eq!(config.net.packet_size_offset, 3);
         assert_eq!(config.game.server_id, 1);
         assert_eq!(config.game.max_players, 5000);
+        assert!(config.game.script_dir.ends_with("Script"));
     }
 
     #[test]
@@ -86,5 +95,6 @@ mod tests {
         assert_eq!(config.game.max_players, 5000);
         assert_eq!(config.game.key_packet_tail, 0);
         assert_eq!(config.game.ping_every_secs, 30);
+        assert_eq!(config.game.script_dir, "../C4L2OFF/Script");
     }
 }

@@ -1,0 +1,5 @@
+# O parser generico do Script/: fabrica, dispatcher de bloco e o laco de parse.
+addr 0x8ea710
+addr 0x908e40
+addr 0x8ebe90
+addr 0x8ebbc0

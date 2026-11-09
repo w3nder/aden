@@ -2,6 +2,7 @@ use crate::gs::{Field, Fields, GsError, assemble};
 
 pub const DB_LOAD_CHARACTER: u8 = 0x01;
 pub const DB_CREATE_CHARACTER: u8 = 0x02;
+pub const DB_CREATE_INIT_ITEMS: u8 = 0x05;
 pub const DB_DELETE_CHARACTER: u8 = 0x0a;
 pub const DB_RESTORE_CHARACTER: u8 = 0x3b;
 pub const DB_FRIEND_REMOVE_INFO: u8 = 0x2e;
@@ -18,6 +19,103 @@ pub fn request_load_char(account_id: i32, socket_id: i32) -> Vec<u8> {
         Field::D(account_id),
         Field::D(socket_id),
     ])
+}
+
+pub struct NewCharacter<'a> {
+    pub char_name: &'a str,
+    pub account_name: &'a str,
+    pub account_id: i32,
+    pub sex: i32,
+    pub race: i32,
+    pub class_id: i32,
+    pub world: i32,
+    pub x: i32,
+    pub y: i32,
+    pub z: i32,
+    pub hp: f64,
+    pub mp: f64,
+    pub face: i32,
+    pub hair_shape: i32,
+    pub hair_color: i32,
+    pub socket_id: i32,
+}
+
+pub const NEW_CHARACTER_WORLD: i32 = 1;
+
+pub fn request_create_char(new: &NewCharacter<'_>) -> Vec<u8> {
+    assemble(&[
+        Field::C(DB_CREATE_CHARACTER),
+        Field::Wide(new.char_name),
+        Field::Wide(new.account_name),
+        Field::D(new.account_id),
+        Field::D(new.sex),
+        Field::D(new.race),
+        Field::D(new.class_id),
+        Field::D(new.world),
+        Field::D(new.x),
+        Field::D(new.y),
+        Field::D(new.z),
+        Field::F(new.hp),
+        Field::F(new.mp),
+        Field::D(new.face),
+        Field::D(new.hair_shape),
+        Field::D(new.hair_color),
+        Field::D(new.socket_id),
+    ])
+}
+
+pub fn request_create_init_items(
+    char_id: i32,
+    socket_id: i32,
+    item_types: &[i32],
+    paperdoll: &[u8],
+) -> Vec<u8> {
+    let mut list = Vec::with_capacity(item_types.len() * 4);
+    for item_type in item_types {
+        list.extend_from_slice(&item_type.to_le_bytes());
+    }
+    assemble(&[
+        Field::C(DB_CREATE_INIT_ITEMS),
+        Field::D(char_id),
+        Field::D(socket_id),
+        Field::D(item_types.len() as i32),
+        Field::Bytes(&list),
+        Field::Bytes(paperdoll),
+    ])
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CreateCharOk {
+    pub char_id: i32,
+    pub class_id: i32,
+    pub socket_id: i32,
+}
+
+pub fn read_create_char_ok(payload: &[u8]) -> Result<CreateCharOk, GsError> {
+    let mut f = Fields::after_opcode(payload);
+    Ok(CreateCharOk {
+        char_id: f.d()?,
+        class_id: f.d()?,
+        socket_id: f.d()?,
+    })
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CreateCharFail {
+    pub reason: i32,
+    pub socket_id: i32,
+}
+
+pub fn read_create_char_fail(payload: &[u8]) -> Result<CreateCharFail, GsError> {
+    let mut f = Fields::after_opcode(payload);
+    Ok(CreateCharFail {
+        reason: f.d()?,
+        socket_id: f.d()?,
+    })
+}
+
+pub fn read_create_init_items_done(payload: &[u8]) -> Result<i32, GsError> {
+    Fields::after_opcode(payload).d()
 }
 
 pub fn request_delete_char(account_id: i32, char_id: i32, socket_id: i32) -> Vec<u8> {

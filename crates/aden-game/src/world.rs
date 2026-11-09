@@ -450,6 +450,10 @@ impl World {
         self.ground.lock().unwrap().insert(item.object_id, item);
     }
 
+    pub fn ground_item(&self, object_id: i32) -> Option<aden_proto::game::GroundItem> {
+        self.ground.lock().unwrap().get(&object_id).copied()
+    }
+
     pub fn take_from_ground(&self, object_id: i32) -> Option<aden_proto::game::GroundItem> {
         self.ground.lock().unwrap().remove(&object_id)
     }

@@ -630,6 +630,31 @@ impl Channel {
     /// Pegar item do chao. O item sai do chao, o cliente recebe GetItem e DeleteObject,
     /// e o CacheD grava no inventario. Se o CacheD recusar, o item volta para o chao em
     /// vez de desaparecer.
+    /// RequestUnEquipItem manda a mascara de slot, nao o item. Acha o que esta equipado
+    /// naquele slot e desequipa pelo mesmo caminho do equipar.
+    pub fn unequip_slot(&self, socket_id: i32, slot_mask: i32) {
+        let items = self.world.items_of(socket_id);
+        let found = items.iter().find(|item| {
+            self.creation
+                .body_part_of(item.item_type)
+                .map(|part| part & slot_mask != 0)
+                .unwrap_or(false)
+        });
+        match found {
+            Some(item) => {
+                let part = self.creation.body_part_of(item.item_type).unwrap_or(0);
+                log::info!(
+                    "socket {socket_id}: desequipa tipo {} do slot {slot_mask:#x}",
+                    item.item_type
+                );
+                self.toggle_equip(socket_id, *item, part);
+            }
+            None => log::info!(
+                "socket {socket_id}: nada equipado no slot {slot_mask:#x} para desequipar"
+            ),
+        }
+    }
+
     pub fn pick_up(&self, socket_id: i32, object_id: i32) {
         let Some(mailbox) = self.world.mailbox_of(socket_id) else {
             return;
@@ -1605,6 +1630,21 @@ impl Channel {
                 (game::STATUS_MAX_MP, c.max_mp as i32),
             ],
         )));
+    }
+
+    /// O rabo da sequencia de entrada no mundo: mensagem de boas vindas, GameGuard e os
+    /// pacotes de estado. Isto era parte do send_user_info, e por isso subir de nivel
+    /// reenviava a boas vindas e duas listas VAZIAS. Agora e chamado uma vez, na entrada.
+    pub fn send_enter_world_tail(&self, socket_id: i32) {
+        let Some(block) = self.world.selected_block(socket_id) else {
+            return;
+        };
+        let Ok(c) = cached::read_loaded_character(&block) else {
+            return;
+        };
+        let Some(mailbox) = self.world.mailbox_of(socket_id) else {
+            return;
+        };
         let _ = mailbox.send(Outbound::Packet(game::system_message(
             game::SYSMSG_WELCOME,
             0,
@@ -1622,8 +1662,6 @@ impl Channel {
             0,
             0,
         ])));
-        let _ = mailbox.send(Outbound::Packet(game::item_list(0, &[], 0)));
-        let _ = mailbox.send(Outbound::Packet(game::skill_list(0, &[])));
         log::info!("socket {socket_id}: enter world sequence sent");
     }
 

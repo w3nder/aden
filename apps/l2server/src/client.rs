@@ -161,6 +161,12 @@ async fn read_loop(
             game::C_ACTION if account_id.is_some() => match game::read_action(&body) {
                 Ok(action) => {
                     log::info!("{peer}: action on object {}", action.object_id);
+                    // Clicar num item no chao chega como Action com o id do item, nao
+                    // como GetItem: era por isso que o pickup nao acontecia.
+                    if channel.world.ground_item(action.object_id).is_some() {
+                        channel.pick_up(socket_id, action.object_id);
+                        continue;
+                    }
                     let already = channel.world.target_of(socket_id) == action.object_id;
                     let attackable = channel
                         .world
@@ -249,6 +255,12 @@ async fn read_loop(
             game::C_REQUEST_SKILL_LIST if account_id.is_some() => {
                 channel.answer_skill_list(socket_id);
             }
+            game::C_REQUEST_UNEQUIP_ITEM if account_id.is_some() => {
+                match game::read_unequip(&body) {
+                    Ok(slot_mask) => channel.unequip_slot(socket_id, slot_mask),
+                    Err(e) => log::warn!("{peer}: malformed unequip: {e}"),
+                }
+            }
             game::C_GET_ITEM if account_id.is_some() => match game::read_get_item(&body) {
                 Ok(object_id) => channel.pick_up(socket_id, object_id),
                 Err(e) => log::warn!("{peer}: malformed get item: {e}"),
@@ -278,6 +290,7 @@ async fn read_loop(
                         );
                         channel.request_load_items(char_id, socket_id);
                         channel.send_user_info(socket_id);
+                        channel.send_enter_world_tail(socket_id);
                     }
                     Err(e) => log::warn!("{peer}: malformed enter world: {e}"),
                 }

@@ -176,6 +176,46 @@ anotado: a semântica fecha lendo `AccountDB::FindAccount` e o layout do `LoginU
 O game server não precisa do md5key: quem confere o md5key é o AuthD, em `FUN_438a69`. O que o
 game server valida é o token que ele mesmo emitiu no `CDB::RequestLogin`.
 
+## O lado do `L2Server`, e a ordem que ainda nao fecha
+
+Levantado do `L2Server.exe`:
+
+| Fato | Onde |
+|---|---|
+| `AuthRequestAboutToPlay` le o pacote com `Disassemble("dsddd")` — usa **3** dos 4 dwords que o emissor manda | 0x58e095 |
+| Ele converte o nome da conta com `AnsiToUnicode`: no fio vem ASCII (`s`), dentro do servidor vira UTF-16 | 0x58df50 |
+| O handler do `AuthLogin` **do cliente** e a funcao sem nome em `0x885f20`, que le `Disassemble("Sddddd")` — `S` e **cinco** dwords | 0x88601d |
+| E e ela que chama `CDB::RequestLogin`, que manda ao AuthD o `c(0) d(accountId) d(global 0x10488c0)` e tambem chama `CDB::RequestLoadChar` | 0x886286, 0x53e842 |
+| `PlayOk` e emitido **uma unica vez em todo o AuthD**: so o handler do opcode 0 do canal do game server usa o formato `"cddc"` (0x46a194) | 0x40f79a |
+
+Esses dois ultimos se contradizem na ordem, e **nao vou implementar enquanto nao fechar**:
+
+- o `PlayOk` so sai quando o game server manda o opcode 0;
+- o opcode 0 so sai quando o **cliente** manda `AuthLogin` ao game server;
+- mas o cliente precisa do `PlayOk` para ter a chave que vai no `AuthLogin`.
+
+Em `AccountDB::AboutToPlay` o caminho de sucesso chama `UpdateSocket(accountId, ip do cliente,
+md5key, serverId)` e **nao manda nada ao cliente** — e e justamente esse registro que o
+`FindSocket` do handler do opcode 0 usa depois para achar o socket do cliente, ainda ligado ao
+servidor de login. Ou seja o desenho pressupoe que a conexao de login continua aberta.
+
+Duas saidas possiveis, e as duas sao verificaveis:
+
+1. O cliente C4 conecta no game server usando a chave do **`LoginOk`** (id da conta e md5key), e o
+   `PlayOk` chega depois como confirmacao na conexao de login que ficou aberta. Nesse caso a
+   ordem do `killer-web` (esperar `PlayOk` antes de conectar) e reconstrucao do cliente, nao a
+   ordem do `engine.dll`. **Como fechar:** ler o fluxo de login no `engine.dll` e ver se ele
+   conecta no game server antes ou depois do opcode 7.
+2. O caminho de sucesso do `AuthRequestAboutToPlay` manda um ACK que eu nao achei. Ele chama
+   `AuthRequestAgeKoreanStyle`, que emite o opcode **0x17** — e este AuthD recusa qualquer opcode
+   acima de `0x15`. Com `CountryCode=1` no `config.txt` esse caminho esta ligado, o que sugere que
+   a dupla de binarios desta distribuicao nao e a que o C4 original usava aqui. **Como fechar:**
+   desmontar `0x58df50` inteiro e seguir cada ramo do caminho de sucesso.
+
+O quinto dword do `AuthLogin` tambem fica anotado: o `killer-web` escreve quatro e o parser do
+servidor le cinco. Fecha lendo o emissor no `engine.dll`, ou vendo se o `Disassemble` tolera
+entrada curta.
+
 ## Em aberto, com o alvo nomeado
 
 - **`AuthSendServerVersion`**: a varredura leu opcode `0x05` com formato `cd`, o mesmo opcode do

@@ -1,0 +1,252 @@
+// Gerado por scripts/l2_formula.py. Nao editar a mao.
+// Cada linha e a aritmetica de ponto flutuante de uma funcao do L2Server.exe do C4,
+// traduzida da desmontagem. DESCONHECIDO marca o que o tradutor NAO entendeu: uma
+// formula com DESCONHECIDO nao esta pronta para portar.
+
+// ================= atributos 0x4dc000..0x4f0000
+// varredura de 0x4dc000 a 0x4f0000: 16 funcao(oes)
+
+// 0x4dbf60  1 escrita(s), 0 nao entendida(s), 2 desvio(s)
+campo_4f8 = ((((vcall_658() * (vcall_388() * campo_4e0)) * campo_718) + campo_720) * campo_b90)
+
+// 0x4dc130  1 escrita(s), 0 nao entendida(s), 3 desvio(s)
+campo_5d8 = (((vcall_650() * vcall_318()) * campo_760) + campo_768)
+
+// 0x4dcc20  1 escrita(s), 0 nao entendida(s), 1 desvio(s)
+campo_5b0 = (((vcall_388() * (vcall_668() * stat_594)) * campo_6c8) + campo_6d0)
+
+// 0x4dcdb0  1 escrita(s), 0 nao entendida(s), 1 desvio(s)
+campo_5b8 = (((vcall_388() * (stat_598 + campo_6a0)) * campo_6d8) + campo_6e0)
+
+// 0x4dcf20  1 escrita(s), 0 nao entendida(s), 1 desvio(s)
+campo_5c8 = (((vcall_388() * (vcall_658() * (stat_5a8 + campo_6a8))) * campo_6f8) + campo_700)
+
+// 0x4dd0a0  3 escrita(s), 0 nao entendida(s), 6 desvio(s)
+campo_5d0 = ((((vcall_650() * stat_59c) * campo_738) * campo_820) + campo_828)
+campo_5d0 = (campo_5d0 * 0.5)
+campo_5d0 = stat_408
+
+// 0x4dd290  1 escrita(s), 0 nao entendida(s), 1 desvio(s)
+campo_5e8 = ((vcall_650() * (stat_59c / 333.0)) * campo_738)
+
+// 0x4dd4a0  1 escrita(s), 10 nao entendida(s), 14 desvio(s)
+campo_4a0 = ((34500.0 * vcall_660()) * campo_930)
+
+// 0x4dd8e0  1 escrita(s), 1 nao entendida(s), 1 desvio(s)
+campo_520 = (vcall_650() * (DESCONHECIDO(movlpd xmm1, qword ptr [r12 + rax*8 + 0x5b13c0]) * 100.0))
+
+// 0x4e3c20  2 escrita(s), 0 nao entendida(s), 1 desvio(s)
+campo_538 = (((call_4e3a90() + (call_4e3900() + (vcall_678() + ((stat_42c).sqrt() * 6.0)))) * campo_7a0) + campo_750)
+campo_538 = ((campo_998 * campo_538) + campo_9a0)
+
+// 0x4e3de0  1 escrita(s), 2 nao entendida(s), 3 desvio(s)
+campo_540 = ((call_4e3760() + ((vcall_678() + ((stat_42c).sqrt() * 6.0)) + campo_758)) - call_4e3410())
+
+// 0x4e41d0  1 escrita(s), 0 nao entendida(s), 1 desvio(s)
+campo_5f0 = (((vcall_670() * (1.0 / call_4e3250())) * campo_740) + campo_748)
+
+// 0x4e4340  1 escrita(s), 0 nao entendida(s), 6 desvio(s)
+campo_510 = (((((((vcall_650() * (campo_508 + campo_6c0)) * ((stat_574 * 0.5) + 1.0)) / call_4e3250()) * campo_728) * campo_b50) + campo_730) * campo_b80)
+
+// 0x4e7b50  1 escrita(s), 0 nao entendida(s), 3 desvio(s)
+campo_610 = 1.0
+
+// 0x4e7cb0  1 escrita(s), 0 nao entendida(s), 1 desvio(s)
+campo_5c0 = (((vcall_388() * (vcall_388() * (vcall_648() * (vcall_648() * stat_5a4)))) * campo_6e8) + campo_6f0)
+
+// 0x4edfa0  4 escrita(s), 2 nao entendida(s), 11 desvio(s)
+campo_b98 = ((campo_220 * campo_a20) + campo_a28)
+campo_b98 = (((call_629e20() + campo_e8) * campo_a20) + campo_a28)
+campo_b98 = ((campo_a20 * campo_e8) + campo_a28)
+campo_ba0 = ((vcall_650() * campo_830) * campo_ba0)
+
+// 12 de 16 funcoes saem limpas, 15 instrucao(oes) nao entendida(s) no total
+
+// ================= movimento 0x690000..0x6b0000
+// varredura de 0x690000 a 0x6b0000: 2 funcao(oes)
+
+// 0x6a7c90  2 escrita(s), 139 nao entendida(s), 82 desvio(s)
+campo_c30 = campo_510
+campo_c30 = campo_510
+
+// 0x6ad380  2 escrita(s), 127 nao entendida(s), 80 desvio(s)
+campo_c30 = campo_510
+campo_c30 = campo_510
+
+// 0 de 2 funcoes saem limpas, 266 instrucao(oes) nao entendida(s) no total
+
+// ================= dano e skill 0x7a0000..0x7c0000
+// varredura de 0x7a0000 a 0x7c0000: 43 funcao(oes)
+
+// 0x7ab970  2 escrita(s), 0 nao entendida(s), 9 desvio(s)
+campo_188 = (((campo_10 / 100.0) * campo_4c0) + campo_188)
+campo_188 = campo_4c0
+
+// 0x7abb80  2 escrita(s), 0 nao entendida(s), 10 desvio(s)
+campo_190 = (((campo_10 / 100.0) * campo_4c8) + campo_190)
+campo_190 = campo_4c8
+
+// 0x7abdc0  2 escrita(s), 6 nao entendida(s), 18 desvio(s)
+campo_190 = (((vcall_50() * (stat_10 * 1.7)) / 100.0) + campo_190)
+campo_190 = campo_4c8
+
+// 0x7ad8b0  2 escrita(s), 1 nao entendida(s), 8 desvio(s)
+campo_360 = (campo_10 / 100.0)
+campo_360 = ((campo_10 + 4.0) / 100.0)
+
+// 0x7adb60  2 escrita(s), 0 nao entendida(s), 4 desvio(s)
+campo_370 = (campo_10 / 100.0)
+campo_378 = (campo_18 / 100.0)
+
+// 0x7adda0  1 escrita(s), 6 nao entendida(s), 11 desvio(s)
+campo_360 = (DESCONHECIDO(movlpd xmm0, qword ptr [rbp + 0x10]) / 100.0)
+
+// 0x7ae110  2 escrita(s), 8 nao entendida(s), 11 desvio(s)
+campo_370 = (DESCONHECIDO(movlpd xmm0, qword ptr [rbp + 0x10]) / 100.0)
+campo_378 = (DESCONHECIDO(movlpd xmm0, qword ptr [rbp + 0x18]) / 100.0)
+
+// 0x7aea40  2 escrita(s), 3 nao entendida(s), 12 desvio(s)
+campo_188 = (DESCONHECIDO(cvtsi2sd xmm0, edx) + campo_188)
+campo_188 = campo_4c0
+
+// 0x7aed30  2 escrita(s), 3 nao entendida(s), 12 desvio(s)
+campo_190 = (DESCONHECIDO(cvtsi2sd xmm0, edx) + campo_190)
+campo_190 = campo_4c8
+
+// 0x7b8440  2 escrita(s), 0 nao entendida(s), 3 desvio(s)
+campo_6d0 = (campo_20 + campo_6d0)
+campo_6c8 = (((campo_20 + 100.0) / 100.0) * campo_6c8)
+
+// 0x7b8650  2 escrita(s), 0 nao entendida(s), 3 desvio(s)
+campo_6e0 = (campo_18 + campo_6e0)
+campo_6d8 = (((campo_18 + 100.0) / 100.0) * campo_6d8)
+
+// 0x7b88d0  2 escrita(s), 0 nao entendida(s), 3 desvio(s)
+campo_6d0 = (campo_18 + campo_6d0)
+campo_6c8 = (((campo_18 + 100.0) / 100.0) * campo_6c8)
+
+// 0x7b89f0  2 escrita(s), 0 nao entendida(s), 3 desvio(s)
+campo_6e0 = (campo_18 + campo_6e0)
+campo_6d8 = (((campo_18 + 100.0) / 100.0) * campo_6d8)
+
+// 0x7b8c00  2 escrita(s), 0 nao entendida(s), 3 desvio(s)
+campo_700 = (campo_10 + campo_700)
+campo_6f8 = (((campo_10 + 100.0) / 100.0) * campo_6f8)
+
+// 0x7b9010  1 escrita(s), 0 nao entendida(s), 4 desvio(s)
+campo_1228 = (((campo_18 + 100.0) / 100.0) * campo_1228)
+
+// 0x7b9290  2 escrita(s), 0 nao entendida(s), 3 desvio(s)
+campo_710 = (campo_10 + campo_710)
+campo_708 = (((campo_10 + 100.0) / 100.0) * campo_708)
+
+// 0x7b94a0  2 escrita(s), 0 nao entendida(s), 3 desvio(s)
+campo_720 = (campo_10 + campo_720)
+campo_718 = (((campo_10 + 100.0) / 100.0) * campo_718)
+
+// 0x7b96b0  2 escrita(s), 0 nao entendida(s), 3 desvio(s)
+campo_730 = (campo_10 + campo_730)
+campo_728 = (((campo_10 + 100.0) / 100.0) * campo_728)
+
+// 0x7b9920  2 escrita(s), 0 nao entendida(s), 3 desvio(s)
+campo_738 = (campo_10 + campo_738)
+campo_738 = (((campo_10 + 100.0) / 100.0) * campo_738)
+
+// 0x7ba860  2 escrita(s), 0 nao entendida(s), 3 desvio(s)
+campo_748 = (campo_10 + campo_748)
+campo_740 = (((campo_10 + 100.0) / 100.0) * campo_740)
+
+// 0x7baaf0  2 escrita(s), 0 nao entendida(s), 3 desvio(s)
+campo_758 = (campo_10 + campo_758)
+campo_758 = (((campo_10 + 100.0) / 100.0) * campo_758)
+
+// 0x7bbaf0  2 escrita(s), 0 nao entendida(s), 3 desvio(s)
+campo_7a8 = (campo_10 + campo_7a8)
+campo_7b0 = (((campo_10 + 100.0) / 100.0) * campo_7b0)
+
+// 0x7bbd50  2 escrita(s), 0 nao entendida(s), 3 desvio(s)
+campo_7b8 = (campo_10 + campo_7b8)
+campo_7c0 = (((campo_10 + 100.0) / 100.0) * campo_7c0)
+
+// 0x7bbfb0  2 escrita(s), 0 nao entendida(s), 3 desvio(s)
+campo_7c8 = (campo_10 + campo_7c8)
+campo_7d0 = (((campo_10 + 100.0) / 100.0) * campo_7d0)
+
+// 0x7bc240  2 escrita(s), 0 nao entendida(s), 3 desvio(s)
+campo_750 = (campo_10 + campo_750)
+campo_7a0 = (((campo_10 + 100.0) / 100.0) * campo_7a0)
+
+// 0x7bc4c0  2 escrita(s), 0 nao entendida(s), 3 desvio(s)
+campo_6f0 = (campo_20 + campo_6f0)
+campo_6e8 = (((campo_20 + 100.0) / 100.0) * campo_6e8)
+
+// 0x7bc740  2 escrita(s), 0 nao entendida(s), 3 desvio(s)
+campo_7d8 = (campo_20 + campo_7d8)
+campo_7e0 = (((campo_20 + 100.0) / 100.0) * campo_7e0)
+
+// 0x7bc9a0  2 escrita(s), 0 nao entendida(s), 3 desvio(s)
+campo_768 = (campo_10 + campo_768)
+campo_760 = ((campo_10 / 100.0) + campo_760)
+
+// 0x7bcc00  2 escrita(s), 0 nao entendida(s), 3 desvio(s)
+campo_7e8 = (campo_10 + campo_7e8)
+campo_7f0 = (((campo_10 + 100.0) / 100.0) * campo_7f0)
+
+// 0x7bce90  2 escrita(s), 0 nao entendida(s), 3 desvio(s)
+campo_8f0 = (campo_10 + campo_8f0)
+campo_8d0 = (((campo_10 + 100.0) / 100.0) * campo_8d0)
+
+// 0x7bd100  3 escrita(s), 0 nao entendida(s), 4 desvio(s)
+campo_7f8 = (((campo_10 + 100.0) / 100.0) * campo_7f8)
+campo_800 = (((campo_10 + 100.0) / 100.0) * campo_800)
+campo_808 = (((campo_10 + 100.0) / 100.0) * campo_808)
+
+// 0x7bd3a0  2 escrita(s), 0 nao entendida(s), 3 desvio(s)
+campo_810 = (campo_10 + campo_810)
+campo_818 = (((campo_10 + 100.0) / 100.0) * campo_818)
+
+// 0x7bd620  2 escrita(s), 0 nao entendida(s), 3 desvio(s)
+campo_828 = (campo_20 + campo_828)
+campo_820 = (((campo_20 + 100.0) / 100.0) * campo_820)
+
+// 0x7bd880  1 escrita(s), 0 nao entendida(s), 1 desvio(s)
+campo_830 = (((campo_10 + 100.0) / 100.0) * campo_830)
+
+// 0x7bdaf0  2 escrita(s), 0 nao entendida(s), 3 desvio(s)
+campo_870 = (campo_10 + campo_870)
+campo_850 = (((campo_10 + 100.0) / 100.0) * campo_850)
+
+// 0x7bdd90  2 escrita(s), 0 nao entendida(s), 3 desvio(s)
+campo_8b0 = (campo_10 + campo_8b0)
+campo_890 = (((campo_10 + 100.0) / 100.0) * campo_890)
+
+// 0x7be020  2 escrita(s), 0 nao entendida(s), 3 desvio(s)
+campo_918 = (campo_10 + campo_918)
+campo_910 = (((campo_10 + 100.0) / 100.0) * campo_910)
+
+// 0x7be2a0  2 escrita(s), 0 nao entendida(s), 3 desvio(s)
+campo_928 = (campo_10 + campo_928)
+campo_920 = (((campo_10 + 100.0) / 100.0) * campo_920)
+
+// 0x7be520  1 escrita(s), 0 nao entendida(s), 1 desvio(s)
+campo_790 = ((((campo_10 + 100.0) / 100.0) + campo_790) - 1.0)
+
+// 0x7bec50  1 escrita(s), 0 nao entendida(s), 2 desvio(s)
+campo_930 = (((campo_10 + 100.0) / 100.0) * campo_930)
+
+// 0x7beeb0  6 escrita(s), 0 nao entendida(s), 1 desvio(s)
+campo_940 = (((campo_10 + 100.0) / 100.0) * campo_940)
+campo_948 = (((campo_18 + 100.0) / 100.0) * campo_948)
+campo_950 = (((campo_20 + 100.0) / 100.0) * campo_950)
+campo_958 = (((campo_28 + 100.0) / 100.0) * campo_958)
+campo_960 = (((campo_30 + 100.0) / 100.0) * campo_960)
+campo_968 = (((campo_38 + 100.0) / 100.0) * campo_968)
+
+// 0x7bfc30  1 escrita(s), 0 nao entendida(s), 2 desvio(s)
+campo_978 = (((campo_10 + 100.0) / 100.0) * campo_978)
+
+// 0x7bfe90  2 escrita(s), 0 nao entendida(s), 3 desvio(s)
+campo_990 = (campo_10 + campo_990)
+campo_988 = (((campo_10 + 100.0) / 100.0) * campo_988)
+
+// 37 de 43 funcoes saem limpas, 27 instrucao(oes) nao entendida(s) no total

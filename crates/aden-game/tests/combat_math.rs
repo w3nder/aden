@@ -152,37 +152,53 @@ fn dex_index_is_the_fifth_stat() {
 }
 
 #[test]
-fn a_one_unit_step_must_still_move() {
-    let step_toward = |from: [i32; 3], target: [i32; 3], stop_at: f64, step: f64| {
-        let dx = f64::from(target[0] - from[0]);
-        let dy = f64::from(target[1] - from[1]);
-        let distance = (dx * dx + dy * dy).sqrt();
-        if distance <= stop_at || distance == 0.0 {
-            return from;
-        }
-        let travel = step.min(distance - stop_at).max(1.0);
-        [
-            from[0] + (dx / distance * travel).round() as i32,
-            from[1] + (dy / distance * travel).round() as i32,
-            target[2],
-        ]
-    };
+fn walking_to_the_official_distance_lands_inside_the_accepted_one() {
+    use aden_game::reach::{approach, attackable};
     let mob = [-56459, -113732, -2948];
-    let mut me = [-56520, -113721, -2948];
-    let reach = 61.0;
+    let own_radius = 9.0;
+    let own_height = 25.0;
+    let target_radius = 12.0;
+    let target_height = 15.0;
+    let plan = approach(40, own_radius + target_radius);
+    let mut me = [-56720, -113700, -2948];
     let distance = |at: [i32; 3]| {
         let dx = f64::from(mob[0] - at[0]);
         let dy = f64::from(mob[1] - at[1]);
         (dx * dx + dy * dy).sqrt()
     };
-    assert!(distance(me) > reach, "cenario precisa comecar fora do alcance");
+    let reached = |at: [i32; 3]| {
+        let dx = f64::from(at[0] - mob[0]);
+        let dy = f64::from(at[1] - mob[1]);
+        attackable(
+            40.0,
+            own_radius,
+            target_radius,
+            dx * dx + dy * dy,
+            own_height,
+            target_height,
+            at[2],
+            mob[2],
+        )
+    };
     for _ in 0..200 {
-        if distance(me) <= reach {
+        if reached(me) {
             return;
         }
-        let before = me;
-        me = step_toward(me, mob, reach, 34.5);
-        assert_ne!(before, me, "passo nao andou: travado em {:.1}", distance(me));
+        let dx = f64::from(mob[0] - me[0]);
+        let dy = f64::from(mob[1] - me[1]);
+        let d = (dx * dx + dy * dy).sqrt();
+        let travel = (115.0 * 0.3f64).min(d - f64::from(plan.distance));
+        assert!(
+            travel > 0.0,
+            "parou a {d:.1} sem poder atacar: anda ate {} aceita {}",
+            plan.distance,
+            plan.acceptable
+        );
+        me = [
+            me[0] + (dx / d * travel).round() as i32,
+            me[1] + (dy / d * travel).round() as i32,
+            mob[2],
+        ];
     }
-    panic!("nunca alcancou: parou em {:.1} com alcance {reach}", distance(me));
+    panic!("nunca alcancou: parou a {:.1}", distance(me));
 }

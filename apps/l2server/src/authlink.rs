@@ -1,7 +1,7 @@
 use crate::creation::Creation;
 use crate::link::Link;
 use aden_game::world::{Outbound, World};
-use aden_game::{combat, stats};
+use aden_game::{combat, reach, stats};
 use aden_script::itemdata::{WEAPON_BOW, WEAPON_DUAL, WEAPON_DUALFIST};
 use aden_proto::cached;
 use aden_proto::game;
@@ -13,8 +13,6 @@ pub const PLAY_FAIL_ALREADY_IN_GAME: u8 = 0x0e;
 pub const MELEE_RANGE: i32 = 40;
 pub const CHASE_STEP_MS: u64 = 300;
 pub const CHASE_STEP_LIMIT: u32 = 120;
-pub const CHASE_STALL_LIMIT: u32 = 3;
-pub const CHASE_MIN_STEP: f64 = 1.0;
 pub const RUN_SPEED_INDEX: usize = 1;
 pub const ATTACK_TIME_CONSTANT: f64 = 500.0;
 pub const NO_SPEED_ATTACK_TIME: f64 = 1.8;
@@ -798,17 +796,18 @@ impl Channel {
         let _ = mailbox.send(Outbound::Packet(game::auto_attack_start(char_id)));
         let channel = Arc::clone(self);
         let timing = self.swing_timing(socket_id);
+        let approach = self.approach_of(socket_id, &npc);
         log::info!(
-            "socket {socket_id}: ataque em {object_id}, distancia {:.0} alcance {}, golpe a cada {}ms + {}ms de recuperacao",
+            "socket {socket_id}: ataque em {object_id}, distancia {:.0}, anda ate {} aceita {}, golpe a cada {}ms + {}ms de recuperacao",
             self.distance_to(socket_id, &npc),
-            self.reach_of(socket_id, &npc),
+            approach.distance,
+            approach.acceptable,
             timing.hit,
             timing.cool
         );
         tokio::spawn(async move {
             let mut chasing = false;
             let mut steps = 0u32;
-            let mut stalled = 0u32;
             loop {
                 if !channel.world.attacking(socket_id) {
                     break;
@@ -819,15 +818,21 @@ impl Channel {
                 let Some(npc) = channel.world.npc(object_id) else {
                     break;
                 };
-                let reach = channel.reach_of(socket_id, &npc);
-                let distance = channel.distance_to(socket_id, &npc);
-                if distance > f64::from(reach) {
+                if !channel.can_attack(socket_id, &npc) {
+                    let approach = channel.approach_of(socket_id, &npc);
+                    let distance = channel.distance_to(socket_id, &npc);
+                    if reach::too_far_to_chase(distance * distance) {
+                        log::info!(
+                            "socket {socket_id}: {object_id} a {distance:.0}, longe demais para perseguir"
+                        );
+                        break;
+                    }
                     if !chasing {
                         if let Some(mailbox) = channel.world.mailbox_of(socket_id) {
                             let _ = mailbox.send(Outbound::Packet(game::move_to_pawn(
                                 char_id,
                                 object_id,
-                                reach,
+                                approach.distance,
                                 [npc.x, npc.y, npc.z],
                             )));
                         }
@@ -836,8 +841,9 @@ impl Channel {
                     steps += 1;
                     if steps % 10 == 1 {
                         log::info!(
-                            "socket {socket_id}: perseguindo {object_id}, distancia {:.0} alcance {reach}",
-                            channel.distance_to(socket_id, &npc)
+                            "socket {socket_id}: perseguindo {object_id}, distancia {distance:.0}, anda ate {} aceita {}",
+                            approach.distance,
+                            approach.acceptable
                         );
                     }
                     if steps > CHASE_STEP_LIMIT {
@@ -848,24 +854,17 @@ impl Channel {
                         break;
                     }
                     let step = channel.run_speed_of(socket_id) * CHASE_STEP_MS as f64 / 1000.0;
-                    channel.step_toward(socket_id, [npc.x, npc.y, npc.z], f64::from(reach), step);
-                    let after = channel.distance_to(socket_id, &npc);
-                    if after + CHASE_MIN_STEP < distance {
-                        stalled = 0;
-                    } else {
-                        stalled += 1;
-                    }
-                    if stalled < CHASE_STALL_LIMIT {
-                        tokio::time::sleep(Duration::from_millis(CHASE_STEP_MS)).await;
-                        continue;
-                    }
-                    log::info!(
-                        "socket {socket_id}: nao chego mais perto de {object_id} que {after:.0} (alcance {reach}), bato daqui"
+                    channel.step_toward(
+                        socket_id,
+                        [npc.x, npc.y, npc.z],
+                        f64::from(approach.distance),
+                        step,
                     );
+                    tokio::time::sleep(Duration::from_millis(CHASE_STEP_MS)).await;
+                    continue;
                 }
                 chasing = false;
                 steps = 0;
-                stalled = 0;
                 let Some((_, hit)) = channel.swing(socket_id, object_id) else {
                     break;
                 };
@@ -938,7 +937,7 @@ impl Channel {
         if distance <= stop_at || distance == 0.0 {
             return;
         }
-        let travel = step.min(distance - stop_at).max(CHASE_MIN_STEP);
+        let travel = step.min(distance - stop_at);
         let at = [
             from[0] + (dx / distance * travel).round() as i32,
             from[1] + (dy / distance * travel).round() as i32,
@@ -947,28 +946,58 @@ impl Channel {
         self.world.set_position(socket_id, at, 0);
     }
 
-    pub fn reach_of(&self, socket_id: i32, npc: &aden_game::world::Npc) -> i32 {
-        let weapon_range = self
+    pub fn body_of(&self, socket_id: i32) -> (f64, f64) {
+        self.world
+            .selected_block(socket_id)
+            .and_then(|b| cached::read_loaded_character(&b).ok())
+            .and_then(|c| {
+                self.creation
+                    .of_class(c.class_id)
+                    .map(|k| k.body[usize::from(c.gender != 0)])
+            })
+            .map(|box_| (box_.radius, box_.height))
+            .unwrap_or((0.0, 0.0))
+    }
+
+    pub fn approach_of(&self, socket_id: i32, npc: &aden_game::world::Npc) -> reach::Approach {
+        let attack_range = self
             .weapon_of(socket_id)
             .map(|w| w.attack_range)
             .unwrap_or(MELEE_RANGE);
+        let (own_radius, _) = self.body_of(socket_id);
         let target_radius = self
             .creation
             .npcs
             .get(&npc.name)
             .map(|t| t.collision_radius)
             .unwrap_or(0.0);
-        let own_radius = self
-            .world
-            .selected_block(socket_id)
-            .and_then(|b| cached::read_loaded_character(&b).ok())
-            .and_then(|c| {
-                self.creation
-                    .of_class(c.class_id)
-                    .map(|k| k.body[usize::from(c.gender != 0)].radius)
-            })
-            .unwrap_or(0.0);
-        weapon_range + (target_radius + own_radius) as i32
+        reach::approach(attack_range, own_radius + target_radius)
+    }
+
+    pub fn can_attack(&self, socket_id: i32, npc: &aden_game::world::Npc) -> bool {
+        let Some(from) = self.position_of(socket_id) else {
+            return false;
+        };
+        let attack_range = self
+            .weapon_of(socket_id)
+            .map(|w| w.attack_range)
+            .unwrap_or(MELEE_RANGE);
+        let (own_radius, own_height) = self.body_of(socket_id);
+        let template = self.creation.npcs.get(&npc.name);
+        let target_radius = template.map(|t| t.collision_radius).unwrap_or(0.0);
+        let target_height = template.map(|t| t.collision_height).unwrap_or(0.0);
+        let dx = f64::from(from[0] - npc.x);
+        let dy = f64::from(from[1] - npc.y);
+        reach::attackable(
+            f64::from(attack_range),
+            own_radius,
+            target_radius,
+            dx * dx + dy * dy,
+            own_height,
+            target_height,
+            from[2],
+            npc.z,
+        )
     }
 
     pub fn distance_to(&self, socket_id: i32, npc: &aden_game::world::Npc) -> f64 {

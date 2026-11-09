@@ -32,7 +32,7 @@ run postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$db'" | grep -q 1 \
   || run postgres -c "CREATE DATABASE \"$db\"" >/dev/null
 
 files=("$sql/0_schemas.sql")
-for step in 1_tables 2_constraints 3_indexs 4_datas; do
+for step in 1_tables 2_constraints 3_indexs 4_datas 5_procedures; do
   for f in $sql/*/$step.sql(N); do files+=("$f"); done
 done
 

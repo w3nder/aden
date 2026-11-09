@@ -105,6 +105,50 @@ Como cada linha foi estabelecida:
 - Campo 68: `cmp [esp+0xc0], ecx; sete al`, com `ecx = [esi+0xc4]` (char_id).
 - Campo 69: unica chamada a `CItem::Enchant()` no handler.
 
+## Ciclo de vida do personagem
+
+### `DeleteCharacterPacket` (0x0a, handler 0x468f40)
+
+Request `"ddd"`. A ordem dos tres sai do proprio corpo: `Disassemble` preenche
+`local_2c, local_30, local_34`; `CAccount::Load(local_2c)` prova que o **primeiro e o
+account_id**, e `Send("cd", 6, local_34)` prova que o **terceiro e o socket_id** — logo o
+do meio e o char_id.
+
+A arvore de decisao:
+
+| condicao | o que acontece | resposta |
+|---|---|---|
+| personagem nao esta no cache | log `Cannot find user, id[%d]` | `c(7) d(socket) d(1)` |
+| `CUser::GetPledgeID() != 0` | nao apaga | `c(7) d(socket) d(2)` |
+| `CUser::GetBuilder() >= 1` | apaga de verdade (`lin_DeleteChar`) | `c(6) d(socket)` |
+| idem, mas `CAccount::Load` falha | nao apaga | `c(7) d(socket) d(3)` |
+| `GetBuilder() < 1`, `SetDeleted` ok | marca `temp_delete_date` | `c(6) d(socket)` |
+| `GetBuilder() < 1`, `SetDeleted` falha | log `Cannot delete, id[%d]` | `c(7) d(socket) d(1)` |
+
+Os codigos 1, 2 e 3 foram casados aos seus logs pela ordem das chamadas a `CSocket::Send`
+(0x467370) no `.text`: 0x46925f vem depois de `Cannot delete` e 0x4692a9 depois de
+`Cannot find user`, os dois com 1.
+
+O delete normal e **adiado**: `lin_SetCharacterDelete` so grava `temp_delete_date`. Quem mata de
+verdade e o `LoadCharacterPacket`, quando o prazo vence. `lin_DeleteChar` renomeia para
+`<nome>_<account_id>_<char_id>`, poe `account_id = -1`, zera o pledge, registra em `user_deleted`
+e devolve os `item_id` orfaos.
+
+### `RequestRestoreCharacter` (0x3b, handler 0x4997d0)
+
+Request `"d"` (char_id). Efeito: `lin_SetCharacterDeleteRestore`, ou seja
+`temp_delete_date = NULL`. Nao responde nada.
+
+### `RequestCharacterLogin` (0x16) e `RequestCharacterLogout` (0x17)
+
+Request `"ddddd"` e `"dddbdddd"` (o `b` tem 16 bytes). Nenhum dos dois responde.
+
+O efeito no banco e `EXEC lin_CharLogin %d` (0x524cc4) e `EXEC lin_CharLogout %d, %d`
+(0x524c8c). O segundo parametro do logout **nao vem do pacote**: em 0x4a7ef0 o CacheD calcula
+`(GetTickCount() - login_tick) / 1000` (a divisao por mil aparece como
+`mov eax, 0x10624dd3; mul; shr 6`) e acumula no proprio `CUser` em +0x550. Por isso o porte
+guarda o instante do login em memoria e calcula o tempo jogado no logout.
+
 ## O que o porte usa
 
 Decisao do projeto: o `apps/cached` fala SQL direto nas tabelas, nao chama as procedures

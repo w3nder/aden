@@ -107,6 +107,30 @@ async fn handle(ctx: &Arc<Ctx>, opcode: u8, payload: &[u8]) -> Result<Vec<Vec<u8
             let request = handlers::read_load_character(payload)?;
             Ok(vec![handlers::load_character(&ctx.store, &request).await?])
         }
+        opcodes::DELETE_CHARACTER_PACKET => {
+            let request = handlers::read_delete(payload)?;
+            Ok(vec![
+                handlers::delete_character(&ctx.store, &request).await?,
+            ])
+        }
+        opcodes::REQUEST_RESTORE_CHARACTER => {
+            let char_id = handlers::read_single_char_id(payload)?;
+            let restored = ctx.store.restore_character(char_id).await?;
+            log::info!("restaurar personagem {char_id}: {restored}");
+            Ok(Vec::new())
+        }
+        opcodes::REQUEST_CHARACTER_LOGIN => {
+            let request = handlers::read_character_login(payload)?;
+            let logged = ctx.store.character_login(request.char_id).await?;
+            log::info!("login do personagem {}: {logged}", request.char_id);
+            Ok(Vec::new())
+        }
+        opcodes::REQUEST_CHARACTER_LOGOUT => {
+            let char_id = handlers::read_character_logout(payload)?;
+            let seconds = ctx.store.character_logout(char_id).await?;
+            log::info!("logout do personagem {char_id} depois de {seconds}s");
+            Ok(Vec::new())
+        }
         other => {
             log::warn!("{}", handlers::unimplemented(other));
             Ok(Vec::new())

@@ -69,6 +69,109 @@ pub async fn load_character(
     Ok(character_list_reply(request.socket_id, &characters))
 }
 
+pub const DELETE_FAIL_CANNOT: i32 = 1;
+pub const DELETE_FAIL_IN_PLEDGE: i32 = 2;
+pub const DELETE_FAIL_NO_ACCOUNT: i32 = 3;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeleteRequest {
+    pub account_id: i32,
+    pub char_id: i32,
+    pub socket_id: i32,
+}
+
+pub fn read_delete(payload: &[u8]) -> Result<DeleteRequest, gs::GsError> {
+    let mut fields = Fields::after_opcode(payload);
+    Ok(DeleteRequest {
+        account_id: fields.d()?,
+        char_id: fields.d()?,
+        socket_id: fields.d()?,
+    })
+}
+
+pub fn delete_ok(socket_id: i32) -> Vec<u8> {
+    gs::assemble(&[
+        Field::C(replies::DELETE_CHARACTER_SUCCESS_PACKET),
+        Field::D(socket_id),
+    ])
+}
+
+pub fn delete_fail(socket_id: i32, reason: i32) -> Vec<u8> {
+    gs::assemble(&[
+        Field::C(replies::DELETE_CHARACTER_FAILURE_PACKET),
+        Field::D(socket_id),
+        Field::D(reason),
+    ])
+}
+
+/// `DeleteCharacterPacket` (0x468f40). Personagem com pledge nao pode ser apagado; builder
+/// e apagado na hora; qualquer outro recebe `temp_delete_date` e so morre de verdade quando o
+/// prazo vence, o que acontece dentro do `LoadCharacterPacket`.
+pub async fn delete_character(
+    store: &Store,
+    request: &DeleteRequest,
+) -> Result<Vec<u8>, crate::db::DbError> {
+    let Some(target) = store.delete_target(request.char_id).await? else {
+        log::warn!("nao achei o personagem {}", request.char_id);
+        return Ok(delete_fail(request.socket_id, DELETE_FAIL_CANNOT));
+    };
+    if target.pledge_id != 0 {
+        log::info!(
+            "personagem {} esta no pledge {}, nao da para apagar",
+            request.char_id,
+            target.pledge_id
+        );
+        return Ok(delete_fail(request.socket_id, DELETE_FAIL_IN_PLEDGE));
+    }
+    if target.builder >= 1 {
+        if !store.account_exists(request.account_id).await? {
+            return Ok(delete_fail(request.socket_id, DELETE_FAIL_NO_ACCOUNT));
+        }
+        let items = store.hard_delete_character(request.char_id).await?;
+        log::info!(
+            "builder {} apagado na hora, {} item(ns) orfaos",
+            request.char_id,
+            items.len()
+        );
+        return Ok(delete_ok(request.socket_id));
+    }
+    if store.mark_character_deleted(request.char_id).await? {
+        log::info!("personagem {} marcado para apagar", request.char_id);
+        Ok(delete_ok(request.socket_id))
+    } else {
+        Ok(delete_fail(request.socket_id, DELETE_FAIL_CANNOT))
+    }
+}
+
+pub fn read_single_char_id(payload: &[u8]) -> Result<i32, gs::GsError> {
+    Fields::after_opcode(payload).d()
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CharacterLogin {
+    pub char_id: i32,
+    pub rest: [i32; 4],
+}
+
+pub fn read_character_login(payload: &[u8]) -> Result<CharacterLogin, gs::GsError> {
+    let mut fields = Fields::after_opcode(payload);
+    let char_id = fields.d()?;
+    let mut rest = [0i32; 4];
+    for slot in &mut rest {
+        *slot = fields.d()?;
+    }
+    Ok(CharacterLogin { char_id, rest })
+}
+
+pub fn read_character_logout(payload: &[u8]) -> Result<i32, gs::GsError> {
+    let mut fields = Fields::after_opcode(payload);
+    let char_id = fields.d()?;
+    fields.d()?;
+    fields.d()?;
+    fields.bytes(cached::WEEK_TIME_STAMP_LEN)?;
+    Ok(char_id)
+}
+
 pub fn unimplemented(opcode: u8) -> String {
     let entry = opcodes::entry(opcode);
     match entry {
@@ -83,6 +186,77 @@ pub fn unimplemented(opcode: u8) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_delete_request_is_account_then_char_then_socket() {
+        let payload = gs::assemble(&[
+            Field::C(opcodes::DELETE_CHARACTER_PACKET),
+            Field::D(11),
+            Field::D(22),
+            Field::D(33),
+        ]);
+        assert_eq!(
+            read_delete(&payload).unwrap(),
+            DeleteRequest {
+                account_id: 11,
+                char_id: 22,
+                socket_id: 33,
+            }
+        );
+    }
+
+    #[test]
+    fn the_delete_replies_match_the_official_opcodes() {
+        assert_eq!(delete_ok(33), vec![0x06, 33, 0, 0, 0]);
+        assert_eq!(
+            delete_fail(33, DELETE_FAIL_IN_PLEDGE),
+            vec![0x07, 33, 0, 0, 0, 2, 0, 0, 0]
+        );
+    }
+
+    #[test]
+    fn the_login_request_keeps_the_five_dwords() {
+        let payload = gs::assemble(&[
+            Field::C(opcodes::REQUEST_CHARACTER_LOGIN),
+            Field::D(7),
+            Field::D(1),
+            Field::D(2),
+            Field::D(3),
+            Field::D(4),
+        ]);
+        assert_eq!(
+            read_character_login(&payload).unwrap(),
+            CharacterLogin {
+                char_id: 7,
+                rest: [1, 2, 3, 4],
+            }
+        );
+    }
+
+    #[test]
+    fn the_logout_request_skips_past_the_sixteen_byte_block() {
+        let mut payload = gs::assemble(&[
+            Field::C(opcodes::REQUEST_CHARACTER_LOGOUT),
+            Field::D(7),
+            Field::D(0),
+            Field::D(0),
+            Field::Bytes(&[9u8; cached::WEEK_TIME_STAMP_LEN]),
+        ]);
+        payload.extend_from_slice(&[0u8; 16]);
+        assert_eq!(read_character_logout(&payload).unwrap(), 7);
+    }
+
+    #[test]
+    fn a_truncated_logout_request_is_refused() {
+        let payload = gs::assemble(&[Field::C(opcodes::REQUEST_CHARACTER_LOGOUT), Field::D(7)]);
+        assert!(read_character_logout(&payload).is_err());
+    }
+
+    #[test]
+    fn restore_reads_a_single_char_id() {
+        let payload = gs::assemble(&[Field::C(opcodes::REQUEST_RESTORE_CHARACTER), Field::D(4242)]);
+        assert_eq!(read_single_char_id(&payload).unwrap(), 4242);
+    }
 
     #[test]
     fn the_version_reply_carries_the_revision_of_the_binary() {

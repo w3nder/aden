@@ -1,6 +1,8 @@
 use crate::model::{Character, EQUIP_COLUMNS, WEAPON_SLOT};
 use aden_proto::game::PAPERDOLL_SLOTS;
 use std::collections::HashMap;
+use std::sync::Mutex;
+use std::time::Instant;
 use tokio_postgres::{Client, NoTls, Row};
 
 #[derive(Debug, thiserror::Error)]
@@ -12,6 +14,13 @@ pub enum DbError {
 pub struct Store {
     client: Client,
     max_characters: i64,
+    play_since: Mutex<HashMap<i32, Instant>>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DeleteTarget {
+    pub pledge_id: i32,
+    pub builder: i32,
 }
 
 const CHARACTER_COLUMNS: &str = "char_name, char_id, account_name, account_id, pledge_id, \
@@ -31,7 +40,131 @@ impl Store {
         Ok(Self {
             client,
             max_characters,
+            play_since: Mutex::new(HashMap::new()),
         })
+    }
+
+    /// `lin_CharLogin`: `UPDATE user_data SET login = GETDATE() WHERE char_id = @char_id`.
+    /// O CacheD tambem guarda o instante do login porque e ele que calcula o tempo jogado
+    /// no logout, a partir do proprio relogio, nao de um campo do pacote.
+    pub async fn character_login(&self, char_id: i32) -> Result<bool, DbError> {
+        let touched = self
+            .client
+            .execute(
+                "UPDATE lin2world.user_data SET login = now() WHERE char_id = $1",
+                &[&char_id],
+            )
+            .await?;
+        if touched > 0 {
+            self.play_since
+                .lock()
+                .expect("play_since")
+                .insert(char_id, Instant::now());
+        }
+        Ok(touched > 0)
+    }
+
+    /// `lin_CharLogout`: `UPDATE user_data SET Logout = @logoutDate,
+    /// use_time = use_time + @usedTimeSec`. Os segundos vem de
+    /// `(GetTickCount() - login_tick) / 1000` no oficial (0x4a7ef0), por isso o instante do
+    /// login fica guardado aqui.
+    pub async fn character_logout(&self, char_id: i32) -> Result<i32, DbError> {
+        let seconds = self
+            .play_since
+            .lock()
+            .expect("play_since")
+            .remove(&char_id)
+            .map(|since| since.elapsed().as_secs().min(i32::MAX as u64) as i32)
+            .unwrap_or(0);
+        self.client
+            .execute(
+                "UPDATE lin2world.user_data SET logout = now(), use_time = use_time + $2 \
+                 WHERE char_id = $1",
+                &[&char_id, &seconds],
+            )
+            .await?;
+        Ok(seconds)
+    }
+
+    pub async fn delete_target(&self, char_id: i32) -> Result<Option<DeleteTarget>, DbError> {
+        let row = self
+            .client
+            .query_opt(
+                "SELECT pledge_id, builder FROM lin2world.user_data WHERE char_id = $1",
+                &[&char_id],
+            )
+            .await?;
+        Ok(row.map(|r| DeleteTarget {
+            pledge_id: int(&r, "pledge_id"),
+            builder: int(&r, "builder"),
+        }))
+    }
+
+    pub async fn account_exists(&self, account_id: i32) -> Result<bool, DbError> {
+        let row = self
+            .client
+            .query_opt(
+                "SELECT 1 FROM lin2db.user_account WHERE uid = $1",
+                &[&account_id],
+            )
+            .await?;
+        Ok(row.is_some())
+    }
+
+    /// `lin_SetCharacterDelete`: marca `temp_delete_date` com a hora atual.
+    pub async fn mark_character_deleted(&self, char_id: i32) -> Result<bool, DbError> {
+        let touched = self
+            .client
+            .execute(
+                "UPDATE lin2world.user_data SET temp_delete_date = now() \
+                 WHERE char_id = $1 AND temp_delete_date IS NULL",
+                &[&char_id],
+            )
+            .await?;
+        Ok(touched > 0)
+    }
+
+    /// `lin_SetCharacterDeleteRestore`: limpa `temp_delete_date`.
+    pub async fn restore_character(&self, char_id: i32) -> Result<bool, DbError> {
+        let touched = self
+            .client
+            .execute(
+                "UPDATE lin2world.user_data SET temp_delete_date = NULL WHERE char_id = $1",
+                &[&char_id],
+            )
+            .await?;
+        Ok(touched > 0)
+    }
+
+    /// `lin_DeleteChar`: renomeia para `<nome>_<account_id>_<char_id>`, solta a conta e o
+    /// pledge, registra em `user_deleted` e devolve os `item_id` que ficaram orfaos.
+    pub async fn hard_delete_character(&self, char_id: i32) -> Result<Vec<i32>, DbError> {
+        let rows = self
+            .client
+            .query(
+                "WITH target AS (
+                     SELECT char_id, char_name, account_id
+                       FROM lin2world.user_data WHERE char_id = $1
+                 ), renamed AS (
+                     UPDATE lin2world.user_data u
+                        SET account_id = -1,
+                            char_name = t.char_name || '_' || t.account_id || '_' || t.char_id,
+                            pledge_id = 0
+                       FROM target t
+                      WHERE u.char_id = t.char_id
+                  RETURNING u.char_id
+                 ), logged AS (
+                     INSERT INTO lin2world.user_deleted (char_id, delete_date)
+                     SELECT char_id, now() FROM renamed
+                  RETURNING char_id
+                 )
+                 SELECT i.item_id
+                   FROM lin2world.user_item i
+                  WHERE i.char_id IN (SELECT char_id FROM logged)",
+                &[&char_id],
+            )
+            .await?;
+        Ok(rows.iter().map(|r| r.get::<_, i32>("item_id")).collect())
     }
 
     pub async fn characters_of(&self, account_id: i32) -> Result<Vec<Character>, DbError> {

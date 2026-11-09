@@ -1,0 +1,3 @@
+addr 0x434420
+addr 0x4344c7
+gregex ^CServerList::MakeServerList

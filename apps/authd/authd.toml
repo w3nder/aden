@@ -10,7 +10,7 @@ packet_size_offset = 3
 require_subscription = false
 
 [db]
-url = "postgres://unkbot@127.0.0.1:5432/lineage"
+url = "postgres://unkbot:123456@127.0.0.1:5432/lineage"
 
 [[servers]]
 id = 1

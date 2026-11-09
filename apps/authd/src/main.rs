@@ -181,6 +181,11 @@ async fn serve(mut stream: TcpStream, peer: SocketAddr, ctx: Arc<Ctx>) -> Result
         let Some(raw) = raw else { return Ok(()) };
         let body = cipher.open(&raw)?;
         let request = login::read_request(&body)?;
+        log::debug!(
+            "{peer}: {} bytes, request {}",
+            body.len(),
+            name_of(&request)
+        );
 
         match (&phase, request) {
             (Phase::Auth, Request::AuthLogin { account, password }) => {
@@ -228,6 +233,7 @@ async fn serve(mut stream: TcpStream, peer: SocketAddr, ctx: Arc<Ctx>) -> Result
             }
             (Phase::Lobby(session), Request::ServerList { key }) => {
                 check_key(session, key)?;
+                log::info!("{peer}: {} asked for the server list", session.account);
                 let last = session.server_id.unwrap_or(ctx.servers[0].id);
                 let listed: Vec<ServerEntry> = ctx
                     .servers
@@ -246,7 +252,13 @@ async fn serve(mut stream: TcpStream, peer: SocketAddr, ctx: Arc<Ctx>) -> Result
                         }
                     })
                     .collect();
-                send(&mut stream, &cipher, &login::server_list(&listed, last)).await?;
+                let frame = login::server_list(&listed, last);
+                log::info!(
+                    "{peer}: server list, {} byte(s): {:02x?}",
+                    frame.len(),
+                    frame
+                );
+                send(&mut stream, &cipher, &frame).await?;
             }
             (Phase::Lobby(session), Request::ServerLogin { key, server_id }) => {
                 check_key(session, key)?;
@@ -278,7 +290,17 @@ async fn serve(mut stream: TcpStream, peer: SocketAddr, ctx: Arc<Ctx>) -> Result
                 send(&mut stream, &cipher, &reply).await?;
                 return Ok(());
             }
-            _ => return Err(ServeError::Phase),
+            (phase, request) => {
+                log::warn!(
+                    "{peer}: out of phase, {} with {}",
+                    match phase {
+                        Phase::Auth => "waiting for AuthLogin",
+                        Phase::Lobby(_) => "in the lobby",
+                    },
+                    name_of(&request)
+                );
+                return Err(ServeError::Phase);
+            }
         }
     }
 }
@@ -296,6 +318,14 @@ async fn handoff(ctx: &Arc<Ctx>, session: &Session, server_id: u8) -> PlayOutcom
             ctx.gate.abandon(session.account_id);
             PlayOutcome::Unreachable
         }
+    }
+}
+
+fn name_of(request: &Request) -> &'static str {
+    match request {
+        Request::AuthLogin { .. } => "AuthLogin",
+        Request::ServerList { .. } => "RequestServerList",
+        Request::ServerLogin { .. } => "RequestServerLogin",
     }
 }
 

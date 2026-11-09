@@ -37,7 +37,7 @@ where
     OnPacket: Fn(Vec<u8>) -> Fut + Send + Sync + 'static,
     Fut: Future<Output = ()> + Send,
 {
-    let (tx, mut rx) = mpsc::unbounded_channel::<Vec<u8>>();
+    let (tx, rx) = mpsc::unbounded_channel::<Vec<u8>>();
     let link = Arc::new(Link {
         name,
         tx,
@@ -45,6 +45,7 @@ where
     });
     let handle = Arc::clone(&link);
     tokio::spawn(async move {
+        let mut rx = rx;
         loop {
             let stream = match TcpStream::connect(&addr).await {
                 Ok(stream) => stream,
@@ -60,27 +61,36 @@ where
             handle.connected.store(true, Ordering::Release);
             on_up(Arc::clone(&handle));
             let (mut reader, mut writer) = stream.into_split();
-            loop {
-                tokio::select! {
-                    outbound = rx.recv() => {
-                        let Some(payload) = outbound else { return };
-                        let Ok(framed) = gs::encode(&payload, size_offset) else { continue };
-                        if writer.write_all(&framed).await.is_err() {
-                            break;
-                        }
-                    }
-                    inbound = read_payload(&mut reader, size_offset) => {
-                        match inbound {
-                            Ok(Some(payload)) => on_packet(payload).await,
-                            Ok(None) => break,
-                            Err(e) => {
-                                log::warn!("{name}: {e}");
-                                break;
+            let (stop_writer, mut writer_stopped) = mpsc::unbounded_channel::<()>();
+            let pump = tokio::spawn(async move {
+                loop {
+                    tokio::select! {
+                        outbound = rx.recv() => {
+                            let Some(payload) = outbound else { return rx };
+                            let Ok(framed) = gs::encode(&payload, size_offset) else { continue };
+                            if writer.write_all(&framed).await.is_err() {
+                                return rx;
                             }
                         }
+                        _ = writer_stopped.recv() => return rx,
+                    }
+                }
+            });
+            loop {
+                match read_payload(&mut reader, size_offset).await {
+                    Ok(Some(payload)) => on_packet(payload).await,
+                    Ok(None) => break,
+                    Err(e) => {
+                        log::warn!("{name}: {e}");
+                        break;
                     }
                 }
             }
+            let _ = stop_writer.send(());
+            rx = match pump.await {
+                Ok(back) => back,
+                Err(_) => return,
+            };
             handle.connected.store(false, Ordering::Release);
             log::warn!("{name} disconnected");
             tokio::time::sleep(RETRY_EVERY).await;

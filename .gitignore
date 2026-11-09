@@ -1,3 +1,4 @@
 *.pdb.json
 /target
+aden.env
 run-logs/

@@ -43,8 +43,15 @@ impl GameServers {
         );
     }
 
-    pub fn unregister(&self, id: u8) {
-        self.links.lock().expect("links").remove(&id);
+    pub fn unregister(&self, id: u8, owner: &mpsc::UnboundedSender<Vec<u8>>) -> bool {
+        let mut links = self.links.lock().expect("links");
+        match links.get(&id) {
+            Some(link) if link.tx.same_channel(owner) => {
+                links.remove(&id);
+                true
+            }
+            _ => false,
+        }
     }
 
     pub fn set_load(&self, id: u8, players: u16, max_players: u16) {
@@ -141,7 +148,7 @@ mod tests {
         let servers = GameServers::new();
         let (tx, mut rx) = mpsc::unbounded_channel();
         assert!(!servers.online(1));
-        servers.register(1, Ipv4Addr::LOCALHOST, tx);
+        servers.register(1, Ipv4Addr::LOCALHOST, tx.clone());
         assert!(servers.online(1));
         assert_eq!(servers.ip(1), Some(Ipv4Addr::LOCALHOST));
         servers.set_load(1, 37, 5000);
@@ -150,8 +157,36 @@ mod tests {
         assert!(servers.send(1, vec![9]));
         assert_eq!(rx.try_recv().unwrap(), vec![9]);
         assert!(!servers.send(2, vec![9]));
-        servers.unregister(1);
+        servers.unregister(1, &tx);
         assert!(servers.is_empty());
+    }
+
+    #[test]
+    fn a_stray_connection_cannot_unregister_the_live_server() {
+        let servers = GameServers::new();
+        let (live, _live_rx) = mpsc::unbounded_channel();
+        let (stray, _stray_rx) = mpsc::unbounded_channel();
+        servers.register(1, Ipv4Addr::LOCALHOST, live.clone());
+        assert!(!servers.unregister(1, &stray), "not the owner");
+        assert!(servers.online(1), "the live server stays registered");
+        assert!(servers.unregister(1, &live));
+        assert!(!servers.online(1));
+        assert!(!servers.unregister(1, &live), "already gone");
+    }
+
+    #[test]
+    fn a_reconnect_takes_over_and_the_old_link_cannot_evict_it() {
+        let servers = GameServers::new();
+        let (first, _first_rx) = mpsc::unbounded_channel();
+        let (second, _second_rx) = mpsc::unbounded_channel();
+        servers.register(1, Ipv4Addr::LOCALHOST, first.clone());
+        servers.register(1, Ipv4Addr::LOCALHOST, second.clone());
+        assert!(
+            !servers.unregister(1, &first),
+            "the old link lost ownership"
+        );
+        assert!(servers.online(1));
+        assert!(servers.unregister(1, &second));
     }
 
     #[tokio::test]

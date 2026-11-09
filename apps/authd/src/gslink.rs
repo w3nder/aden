@@ -55,7 +55,11 @@ pub async fn serve(
     });
 
     let result = pump_reads(&mut reader, id, &shared, &tx).await;
-    shared.servers.unregister(id);
+    if shared.servers.unregister(id, &tx) {
+        log::warn!("server {id} offline");
+    } else {
+        log::debug!("{peer} closed without owning server {id}");
+    }
     drop(tx);
     pump.abort();
     result

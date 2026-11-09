@@ -18,6 +18,10 @@
 set -u
 cd ${0:A:h}
 
+# aden.env fica fora do git: e onde o acesso ao banco mora, para nao precisar passar
+# nada por linha de comando nem deixar no historico do shell.
+[ -f aden.env ] && source ./aden.env
+
 user=${ADEN_PG_USER:-postgres}
 db=${ADEN_PG_DB:-lineage}
 host=${ADEN_PG_HOST:-127.0.0.1}
@@ -25,11 +29,6 @@ port=${ADEN_PG_PORT:-5432}
 logs=run-logs
 mkdir -p $logs
 
-if [ -z "${PGPASSWORD:-}" ]; then
-  echo "defina PGPASSWORD (e ADEN_PG_USER) no ambiente antes de rodar" >&2
-  exit 2
-fi
-url="postgres://$user:$PGPASSWORD@$host:$port/$db"
 
 parar() {
   local achou=0
@@ -44,6 +43,23 @@ case "${1:-}" in
     parar
     exit 0
     ;;
+esac
+
+if [ -z "${PGPASSWORD:-}" ]; then
+  cat >&2 <<'AJUDA'
+falta a configuracao de acesso ao banco. Crie um aden.env ao lado do run.sh:
+
+  ADEN_PG_USER=seu_usuario
+  PGPASSWORD=seu_segredo
+  ADEN_PG_DB=lineage
+
+O arquivo esta no .gitignore. Alternativa: exportar essas variaveis no ambiente.
+AJUDA
+  exit 2
+fi
+url="postgres://$user:$PGPASSWORD@$host:$port/$db"
+
+case "${1:-}" in
   conta)
     nome=${2:?use: ./run.sh conta NOME}
     cargo build --quiet --bin aden-conta || exit 1
@@ -69,7 +85,7 @@ PY
 
 start() {
   local nome=$1 config=$2
-  ./target/debug/$nome $config > $logs/$nome.log 2>&1 &
+  RUST_LOG=${RUST_LOG:-debug} ./target/debug/$nome $config > $logs/$nome.log 2>&1 &
   printf "%-9s pid %-7s log %s\n" $nome $! $logs/$nome.log
 }
 

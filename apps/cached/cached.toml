@@ -3,7 +3,7 @@ bind = "0.0.0.0:2010"
 packet_size_offset = 3
 
 [db]
-url = "postgres://unkbot@127.0.0.1:5432/lineage"
+url = "postgres://unkbot:123456@127.0.0.1:5432/lineage"
 
 [cache]
 max_characters_per_account = 10

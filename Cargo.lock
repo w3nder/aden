@@ -48,6 +48,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "aden-probe"
+version = "0.1.0"
+dependencies = [
+ "aden-crypto",
+ "aden-proto",
+]
+
+[[package]]
 name = "aden-proto"
 version = "0.1.0"
 dependencies = [

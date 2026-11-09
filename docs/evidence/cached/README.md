@@ -212,6 +212,41 @@ O efeito no banco e `EXEC lin_CharLogin %d` (0x524cc4) e `EXEC lin_CharLogout %d
 `mov eax, 0x10624dd3; mul; shr 6`) e acumula no proprio `CUser` em +0x550. Por isso o porte
 guarda o instante do login em memoria e calcula o tempo jogado no logout.
 
+## Dois catalogos que aceleram o resto
+
+### `l2server_requests.tsv` — 272 funcoes `CDB::` do L2Server
+
+O `L2Server.exe` carrega a assinatura completa de cada pedido que faz ao CacheD, **com nome de
+parametro**. Exemplo:
+
+```
+void CDB::RequestCreateChar(WCHAR* sCharName, int nRace, int nGender, int nClass,
+    int nStr, int nDex, int nCon, int nInt, int nWit, int nMen,
+    int nFaceIndex, int nHairShapeIndex, int nHairColorIndex, CUserSocket* pSocket) const
+void CDB::RequestDeleteChar(unsigned int nAccountID, unsigned int nCharID,
+    CUserSocket* pSocket) const
+void CDB::ReqLogoutCharacter(int nUserDbId, int nUseTime, int nPlayTime,
+    SYSTEMTIME * ptmLastSaveTime, in_addr ip)
+```
+
+Isto e o dicionario semantico do protocolo: para quase todo opcode do `opcodes.tsv` existe aqui a
+funcao do outro lado com os campos nomeados. Vale como **conferencia cruzada**, nao como fonte
+unica — a ordem no fio e a do emissor, e o emissor do request e o L2Server mas quem define o
+parse e o CacheD. A ordem dos parametros da funcao nao e necessariamente a ordem no pacote:
+`RequestCreateChar` recebe `(nRace, nGender)` mas o pacote leva gender antes de race.
+
+Repare tambem que `RequestCreateChar` recebe `nStr..nMen` e **nao os manda**: no C4 os atributos
+vem da classe, nao do personagem. E recebe os atributos mas nao `world`/`x`/`y`/`z`/`HP`/`MP`,
+que o L2Server calcula a partir da classe e coloca no pacote (campos 7 a 12).
+
+### `client_opcodes.tsv` — 202 opcodes do cliente no L2Server
+
+Mesma tecnica da tabela do CacheD: os handlers do cliente se registram em runtime com
+`lea rax,[handler]; mov [0xbf88d0 + opcode*8], rax`. A base confirma pelo `LoginPacket`
+(0x885f20) cair no opcode 0x08, que e o `AuthLogin` que o porte ja trata. 146 dos 202 tiveram o
+nome recuperado da assinatura embutida; os 56 restantes nao carregam string de assinatura e vao
+precisar de identificacao pelo que fazem.
+
 ## O que o porte usa
 
 Decisao do projeto: o `apps/cached` fala SQL direto nas tabelas, nao chama as procedures

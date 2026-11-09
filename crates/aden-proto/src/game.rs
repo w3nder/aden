@@ -18,6 +18,7 @@ pub const EQUIP_CHANGE_EQUIP: i32 = 1;
 pub const EQUIP_CHANGE_UNEQUIP: i32 = 2;
 pub const C_VALIDATE_POSITION: u8 = 0x48;
 pub const C_ATTACK: u8 = 0x0a;
+pub const C_SAY2: u8 = 0x38;
 pub const C_REQUEST_LINK_HTML: u8 = 0x20;
 pub const C_REQUEST_BYPASS_TO_SERVER: u8 = 0x21;
 pub const C_MOVE_BACKWARD_TO_LOCATION: u8 = 0x01;
@@ -56,6 +57,18 @@ pub const S_SETUP_GAUGE: u8 = 0x6d;
 pub const S_DELETE_OBJECT: u8 = 0x12;
 pub const S_NPC_HTML_MESSAGE: u8 = 0x0f;
 pub const S_MOVE_TO_PAWN: u8 = 0x60;
+pub const S_SAY2: u8 = 0x4a;
+pub const S_DROP_ITEM: u8 = 0x0c;
+pub const S_SPAWN_ITEM: u8 = 0x0b;
+pub const S_GET_ITEM: u8 = 0x0d;
+
+pub const SAY_ALL: i32 = 0;
+pub const SAY_SHOUT: i32 = 1;
+pub const SAY_TELL: i32 = 2;
+pub const SAY_PARTY: i32 = 3;
+pub const SAY_CLAN: i32 = 4;
+pub const SAY_TRADE: i32 = 8;
+pub const SAY_ALLIANCE: i32 = 9;
 
 pub const HIT_MISS: u8 = 0x80;
 pub const HIT_SHIELD: u8 = 0x40;
@@ -589,6 +602,87 @@ impl Bypass {
             .find(|(name, _)| name == key)
             .and_then(|(_, value)| value.parse().ok())
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct SayRequest {
+    pub text: String,
+    pub kind: i32,
+    pub target: String,
+}
+
+pub fn read_say(body: &[u8]) -> Result<SayRequest, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != C_SAY2 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(SayRequest {
+        text: r.read_s()?,
+        kind: r.read_d()?,
+        target: r.read_s().unwrap_or_default(),
+    })
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct GroundItem {
+    pub object_id: i32,
+    pub item_type: i32,
+    pub x: i32,
+    pub y: i32,
+    pub z: i32,
+    pub stackable: i32,
+    pub amount: i32,
+}
+
+pub fn drop_item(dropper_id: i32, item: &GroundItem) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_DROP_ITEM);
+    w.write_d(dropper_id);
+    w.write_d(item.object_id);
+    w.write_d(item.item_type);
+    w.write_d(item.x);
+    w.write_d(item.y);
+    w.write_d(item.z);
+    w.write_d(item.stackable);
+    w.write_d(item.amount);
+    w.write_d(0);
+    w.into_bytes()
+}
+
+pub fn spawn_item(item: &GroundItem) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_SPAWN_ITEM);
+    w.write_d(item.object_id);
+    w.write_d(item.item_type);
+    w.write_d(item.x);
+    w.write_d(item.y);
+    w.write_d(item.z);
+    w.write_d(item.stackable);
+    w.write_d(item.amount);
+    w.write_d(0);
+    w.into_bytes()
+}
+
+pub fn get_item(taker_id: i32, object_id: i32, at: [i32; 3]) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_GET_ITEM);
+    w.write_d(taker_id);
+    w.write_d(object_id);
+    w.write_d(at[0]);
+    w.write_d(at[1]);
+    w.write_d(at[2]);
+    w.into_bytes()
+}
+
+pub fn say(object_id: i32, kind: i32, name: &str, text: &str) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_SAY2);
+    w.write_d(object_id);
+    w.write_d(kind);
+    w.write_s(name);
+    w.write_s(text);
+    w.into_bytes()
 }
 
 pub fn move_to_pawn(object_id: i32, target_id: i32, distance: i32, at: [i32; 3]) -> Vec<u8> {

@@ -2,6 +2,93 @@ use crate::text::{Error, read_utf16};
 use std::collections::HashMap;
 use std::path::Path;
 
+/// Uma linha de drop do npcdata: `{[nome]; minimo; maximo; chance}`, com a chance em
+/// porcento com casas decimais.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Drop {
+    pub item_name: String,
+    pub min: i32,
+    pub max: i32,
+    pub chance: f64,
+}
+
+/// Um grupo de `additional_make_multi_list`: `{ {drops}; chance do grupo }`. O grupo e
+/// sorteado primeiro; se passar, os itens dele entram.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct DropGroup {
+    pub drops: Vec<Drop>,
+    pub chance: f64,
+}
+
+fn split_top(raw: &str) -> Vec<String> {
+    let text = raw.trim();
+    let inner = text.strip_prefix('{').unwrap_or(text);
+    let inner = inner.strip_suffix('}').unwrap_or(inner);
+    let mut out = Vec::new();
+    let mut depth = 0i32;
+    let mut current = String::new();
+    for ch in inner.chars() {
+        match ch {
+            '{' => {
+                depth += 1;
+                current.push(ch);
+            }
+            '}' => {
+                depth -= 1;
+                current.push(ch);
+            }
+            ';' if depth == 0 => {
+                if !current.trim().is_empty() {
+                    out.push(current.trim().to_owned());
+                }
+                current.clear();
+            }
+            _ => current.push(ch),
+        }
+    }
+    if !current.trim().is_empty() {
+        out.push(current.trim().to_owned());
+    }
+    out
+}
+
+fn parse_drop(raw: &str) -> Option<Drop> {
+    let parts = split_top(raw);
+    if parts.len() < 4 {
+        return None;
+    }
+    Some(Drop {
+        item_name: unbracket(&parts[0]).to_owned(),
+        min: parts[1].trim().parse().ok()?,
+        max: parts[2].trim().parse().ok()?,
+        chance: parts[3].trim().parse().ok()?,
+    })
+}
+
+pub fn parse_drop_list(raw: &str) -> Vec<Drop> {
+    split_top(raw).iter().filter_map(|p| parse_drop(p)).collect()
+}
+
+/// `{ {{[adena];7;13;100}}; 100 }` por grupo: o primeiro elemento e a lista de itens e o
+/// segundo a chance do grupo.
+pub fn parse_drop_groups(raw: &str) -> Vec<DropGroup> {
+    let mut out = Vec::new();
+    for group in split_top(raw) {
+        let parts = split_top(&group);
+        if parts.len() < 2 {
+            continue;
+        }
+        let drops = parse_drop_list(&parts[0]);
+        let Ok(chance) = parts[1].trim().parse::<f64>() else {
+            continue;
+        };
+        if !drops.is_empty() {
+            out.push(DropGroup { drops, chance });
+        }
+    }
+    out
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Npc {
     pub class_id: i32,
@@ -44,6 +131,8 @@ pub struct Npc {
     pub acquire_sp: i32,
     pub exp: i32,
     pub race: String,
+    pub corpse_drops: Vec<Drop>,
+    pub multi_drops: Vec<DropGroup>,
     pub ai_class: String,
     pub ai_params: Vec<(String, String)>,
     pub slot_rhand: String,
@@ -185,6 +274,8 @@ impl NpcData {
                     "acquire_sp" => npc.acquire_sp = value.parse().unwrap_or(0),
                     "exp" => npc.exp = value.parse().unwrap_or(0),
                     "race" => npc.race = value.to_owned(),
+                    "corpse_make_list" => npc.corpse_drops = parse_drop_list(value),
+                    "additional_make_multi_list" => npc.multi_drops = parse_drop_groups(value),
                     "npc_ai" => {
                         let (class, params) = parse_npc_ai(value);
                         npc.ai_class = class;

@@ -1,5 +1,6 @@
 pub mod generated;
 pub mod combat;
+pub mod drops;
 pub mod geo;
 pub mod movement;
 pub mod path;

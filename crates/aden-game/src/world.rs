@@ -56,6 +56,10 @@ pub struct Lobby {
     pub attacking: bool,
     pub at: [i32; 3],
     pub heading: i32,
+    pub experience: i64,
+    pub skill_points: i64,
+    pub wants_item_window: bool,
+    pub wants_skill_window: bool,
     pub char_ids: Vec<i32>,
     pub selected: Option<Vec<u8>>,
     pub selected_char_id: i32,
@@ -105,6 +109,7 @@ pub struct World {
     lobby: Mutex<FxHashMap<i32, Lobby>>,
     account_of_socket: Mutex<FxHashMap<i32, i32>>,
     npcs: Mutex<FxHashMap<i32, Npc>>,
+    ground: Mutex<FxHashMap<i32, aden_proto::game::GroundItem>>,
     npc_at: Mutex<FxHashMap<(String, i32, i32, i32), i32>>,
 }
 
@@ -383,6 +388,75 @@ impl World {
         let lobby = self.lobby.lock().unwrap();
         let entry = lobby.get(&socket_id)?;
         (entry.at != [0, 0, 0]).then_some(entry.at)
+    }
+
+    /// Marca que o cliente pediu a janela e os dados ainda nao chegaram, para a resposta
+    /// sair quando chegarem em vez de sair vazia agora.
+    pub fn wants_window(&self, socket_id: i32, items: bool, skills: bool) {
+        let mut lobby = self.lobby.lock().unwrap();
+        let entry = lobby.entry(socket_id).or_default();
+        if items {
+            entry.wants_item_window = true;
+        }
+        if skills {
+            entry.wants_skill_window = true;
+        }
+    }
+
+    pub fn take_item_window(&self, socket_id: i32) -> bool {
+        let mut lobby = self.lobby.lock().unwrap();
+        lobby
+            .get_mut(&socket_id)
+            .map(|l| std::mem::take(&mut l.wants_item_window))
+            .unwrap_or(false)
+    }
+
+    pub fn take_skill_window(&self, socket_id: i32) -> bool {
+        let mut lobby = self.lobby.lock().unwrap();
+        lobby
+            .get_mut(&socket_id)
+            .map(|l| std::mem::take(&mut l.wants_skill_window))
+            .unwrap_or(false)
+    }
+
+    pub fn add_experience(&self, socket_id: i32, exp: i64, sp: i64) -> (i64, i64) {
+        let mut lobby = self.lobby.lock().unwrap();
+        let entry = lobby.entry(socket_id).or_default();
+        entry.experience += exp;
+        entry.skill_points += sp;
+        (entry.experience, entry.skill_points)
+    }
+
+    pub fn experience_of(&self, socket_id: i32) -> i64 {
+        self.lobby
+            .lock()
+            .unwrap()
+            .get(&socket_id)
+            .map(|l| l.experience)
+            .unwrap_or(0)
+    }
+
+    pub fn drop_on_ground(&self, item: aden_proto::game::GroundItem) {
+        self.ground.lock().unwrap().insert(item.object_id, item);
+    }
+
+    pub fn take_from_ground(&self, object_id: i32) -> Option<aden_proto::game::GroundItem> {
+        self.ground.lock().unwrap().remove(&object_id)
+    }
+
+    pub fn ground_near(&self, x: i32, y: i32, range: i32) -> Vec<aden_proto::game::GroundItem> {
+        let r = i64::from(range) * i64::from(range);
+        self.ground
+            .lock()
+            .unwrap()
+            .values()
+            .filter(|item| {
+                let dx = i64::from(item.x - x);
+                let dy = i64::from(item.y - y);
+                dx * dx + dy * dy <= r
+            })
+            .copied()
+            .collect()
     }
 
     pub fn set_target(&self, socket_id: i32, object_id: i32) {

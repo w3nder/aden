@@ -242,7 +242,8 @@ impl Channel {
             loaded.items.len()
         );
         self.world.remember_items(loaded.socket_id, loaded.items);
-        self.send_item_list(loaded.socket_id, false);
+        let wanted = self.world.take_item_window(loaded.socket_id);
+        self.send_item_list(loaded.socket_id, wanted);
         if let Some(char_id) = self.world.selected_char_id(loaded.socket_id) {
             self.request_load_skill(char_id, loaded.socket_id);
         }
@@ -259,7 +260,13 @@ impl Channel {
             loaded.skills.len()
         );
         self.world.remember_skills(loaded.socket_id, loaded.skills);
-        self.send_skill_list(loaded.socket_id);
+        // Mesma regra do inventario: so manda se o cliente pediu ou se e a sequencia de
+        // entrada no mundo, nunca uma lista vazia antes dos dados.
+        if self.world.take_skill_window(loaded.socket_id)
+            || !self.world.skills_of(loaded.socket_id).is_empty()
+        {
+            self.send_skill_list(loaded.socket_id);
+        }
         if let Some(char_id) = self.world.selected_char_id(loaded.socket_id) {
             self.request_shortcut_info(char_id, loaded.socket_id);
         }
@@ -523,6 +530,133 @@ impl Channel {
         true
     }
 
+    /// Responde o pedido de lista do cliente. Se os dados ainda nao chegaram do CacheD,
+    /// PEDE e deixa a resposta para quando chegarem, em vez de mandar uma lista vazia
+    /// agora e a de verdade depois: era isso que abria a janela em branco na entrada.
+    /// Experiencia, SP e drop pela morte do bicho. O drop sai do npcdata: a lista de
+    /// cadaver e os grupos de `additional_make_multi_list`, que e de onde vem o adena.
+    pub fn reward_kill(&self, socket_id: i32, npc: &aden_game::world::Npc) {
+        let Some(mailbox) = self.world.mailbox_of(socket_id) else {
+            return;
+        };
+        let Some(template) = self.creation.npcs.get(&npc.name) else {
+            return;
+        };
+        let level = self
+            .world
+            .selected_block(socket_id)
+            .and_then(|b| cached::read_loaded_character(&b).ok())
+            .map(|c| c.level)
+            .unwrap_or(1);
+
+        match aden_game::drops::reward(
+            level,
+            template.level,
+            template.acquire_exp_rate,
+            f64::from(template.acquire_sp),
+        ) {
+            Some((exp, sp)) => {
+                let (total_exp, total_sp) = self.world.add_experience(socket_id, exp, sp);
+                log::info!(
+                    "socket {socket_id}: +{exp} exp +{sp} sp por {:?} nivel {} (total {total_exp}/{total_sp})",
+                    npc.name,
+                    template.level
+                );
+                // Nao mando exp por StatusUpdate porque nao confirmei no binario o id do
+                // atributo de experiencia (os de HP e MP sim: 0x09, 0x0a, 0x21, 0x22).
+                // Reenviar o UserInfo atualiza a barra usando um campo que eu ja conferi.
+                self.send_user_info(socket_id);
+            }
+            None => log::info!(
+                "socket {socket_id}: sem experiencia, {} niveis acima de {:?}",
+                level - template.level,
+                npc.name
+            ),
+        }
+
+        let rolled = aden_game::drops::roll_all(template);
+        if rolled.is_empty() {
+            log::info!("socket {socket_id}: {:?} nao dropou nada neste sorteio", npc.name);
+            return;
+        }
+        for item in &rolled {
+            let Some(data) = self.creation.items.get(&item.item_name) else {
+                log::warn!("drop {:?} nao esta no Itemdata.txt", item.item_name);
+                continue;
+            };
+            let ground = game::GroundItem {
+                object_id: self.world.next_object_id(),
+                item_type: data.item_type,
+                x: npc.x,
+                y: npc.y,
+                z: npc.z,
+                stackable: i32::from(data.consume_type != 0),
+                amount: item.amount,
+            };
+            self.world.drop_on_ground(ground);
+            let _ = mailbox.send(Outbound::Packet(game::drop_item(npc.object_id, &ground)));
+            log::info!(
+                "socket {socket_id}: {:?} dropou {} x {:?} ({}) em ({}, {})",
+                npc.name,
+                item.amount,
+                item.item_name,
+                ground.object_id,
+                ground.x,
+                ground.y
+            );
+        }
+    }
+
+    pub fn answer_item_list(&self, socket_id: i32) {
+        if self.world.items_of(socket_id).is_empty() {
+            self.world.wants_window(socket_id, true, false);
+            if let Some(char_id) = self.world.selected_char_id(socket_id) {
+                log::info!("socket {socket_id}: inventario ainda nao carregou, pedindo ao cached");
+                self.request_load_items(char_id, socket_id);
+            }
+            return;
+        }
+        self.send_item_list(socket_id, true);
+    }
+
+    pub fn answer_skill_list(&self, socket_id: i32) {
+        if self.world.skills_of(socket_id).is_empty() {
+            self.world.wants_window(socket_id, false, true);
+            if let Some(char_id) = self.world.selected_char_id(socket_id) {
+                log::info!("socket {socket_id}: skills ainda nao carregaram, pedindo ao cached");
+                self.request_load_skill(char_id, socket_id);
+            }
+            return;
+        }
+        self.send_skill_list(socket_id);
+    }
+
+    pub fn say(&self, socket_id: i32, said: &game::SayRequest) {
+        let Some(mailbox) = self.world.mailbox_of(socket_id) else {
+            return;
+        };
+        let Some(c) = self
+            .world
+            .selected_block(socket_id)
+            .and_then(|b| cached::read_loaded_character(&b).ok())
+        else {
+            return;
+        };
+        log::info!(
+            "socket {socket_id}: {:?} tipo {} para {:?}: {:?}",
+            c.char_name,
+            said.kind,
+            said.target,
+            said.text
+        );
+        let _ = mailbox.send(Outbound::Packet(game::say(
+            c.char_id,
+            said.kind,
+            &c.char_name,
+            &said.text,
+        )));
+    }
+
     pub fn run_ai(
         &self,
         socket_id: i32,
@@ -765,6 +899,7 @@ impl Channel {
         let _ = mailbox.send(Outbound::Packet(game::auto_attack_stop(char_id)));
         let _ = mailbox.send(Outbound::Packet(game::die(object_id, false, true)));
         self.world.set_attacking(socket_id, false);
+        self.reward_kill(socket_id, &after);
         log::info!(
             "socket {socket_id}: {:?} morreu, cadaver por {}s, volta em {}s",
             after.name,
@@ -1318,7 +1453,10 @@ impl Channel {
             sex: c.gender,
             class_id: c.class_id,
             level: c.level,
-            exp: c.exp,
+            // O que o personagem tinha no banco mais o que ganhou matando nesta sessao.
+            // A gravacao no banco ainda nao esta feita: ao relogar volta ao valor do
+            // banco, e isso esta declarado em vez de escondido.
+            exp: c.exp.saturating_add(self.world.experience_of(socket_id) as i32),
             stats,
             max_hp: c.max_hp as i32,
             hp: c.hp as i32,

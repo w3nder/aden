@@ -244,11 +244,15 @@ async fn read_loop(
                 }
             }
             game::C_REQUEST_ITEM_LIST if account_id.is_some() => {
-                channel.send_item_list(socket_id, true);
+                channel.answer_item_list(socket_id);
             }
             game::C_REQUEST_SKILL_LIST if account_id.is_some() => {
-                channel.send_skill_list(socket_id);
+                channel.answer_skill_list(socket_id);
             }
+            game::C_SAY2 if account_id.is_some() => match game::read_say(&body) {
+                Ok(said) => channel.say(socket_id, &said),
+                Err(e) => log::warn!("{peer}: malformed say: {e}"),
+            },
             game::C_REPLY_GAME_GUARD if account_id.is_some() => {
                 log::info!("{peer}: game guard reply accepted");
             }

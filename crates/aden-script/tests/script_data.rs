@@ -182,3 +182,43 @@ fn roaming_groups_carry_respawn() {
         "only {with_respawn} roaming groups with respawn"
     );
 }
+
+#[test]
+fn the_drop_lists_come_out_of_npcdata() {
+    let Some(dir) = script_dir() else {
+        return;
+    };
+    let npcs = NpcData::load(&dir.join("npcdata.txt")).unwrap();
+
+    // O gremlin do tutorial dropa adena por additional_make_multi_list. Eu tinha olhado
+    // additional_make_list, que e outro campo e esta vazio, e concluido que nao dropava.
+    let gremlin = npcs.get("tutorial_gremlin").unwrap();
+    assert_eq!(gremlin.multi_drops.len(), 1, "{:?}", gremlin.multi_drops);
+    let group = &gremlin.multi_drops[0];
+    assert_eq!(group.chance, 100.0);
+    assert_eq!(group.drops.len(), 1);
+    assert_eq!(group.drops[0].item_name, "adena");
+    assert!(group.drops[0].min > 0 && group.drops[0].max >= group.drops[0].min);
+    assert_eq!(group.drops[0].chance, 100.0);
+
+    // O kaboo_orc tem lista de cadaver e varios grupos. Os valores do Script/ e do
+    // CachedScript/ divergem neste pacote: o Script esta com taxa customizada (o
+    // acquire_exp_rate do gremlin e 3997.04 contra 29.39, exatamente 136x), e e o
+    // Script/ que o l2server le. O teste confere a forma, nao o numero.
+    let kaboo = npcs.get("kaboo_orc").unwrap();
+    assert!(!kaboo.corpse_drops.is_empty(), "{:?}", kaboo.corpse_drops);
+    assert_eq!(kaboo.corpse_drops[0].item_name, "rp_leather");
+    assert!(kaboo.multi_drops.len() >= 3, "{:?}", kaboo.multi_drops.len());
+    assert!(
+        kaboo.multi_drops[0].drops.iter().any(|d| d.item_name == "adena"),
+        "o primeiro grupo do kaboo deveria ser adena"
+    );
+
+    let with_drops = npcs
+        .by_name
+        .values()
+        .filter(|n| !n.corpse_drops.is_empty() || !n.multi_drops.is_empty())
+        .count();
+    println!("{with_drops} de {} npcs tem drop", npcs.by_name.len());
+    assert!(with_drops > 1500, "so {with_drops} npcs com drop");
+}

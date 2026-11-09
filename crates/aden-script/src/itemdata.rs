@@ -89,6 +89,16 @@ pub const WEAPON_TYPES: [&str; 11] = [
     "fishingrod",
 ];
 
+pub const WEAPON_NONE: i32 = 0;
+pub const WEAPON_SWORD: i32 = 1;
+pub const WEAPON_BLUNT: i32 = 2;
+pub const WEAPON_DAGGER: i32 = 3;
+pub const WEAPON_BOW: i32 = 4;
+pub const WEAPON_POLE: i32 = 5;
+pub const WEAPON_FIST: i32 = 6;
+pub const WEAPON_DUAL: i32 = 7;
+pub const WEAPON_DUALFIST: i32 = 8;
+
 pub const ARMOR_TYPES: [&str; 4] = ["none", "light", "heavy", "magic"];
 
 fn code_of(table: &[&str], name: &str) -> i32 {

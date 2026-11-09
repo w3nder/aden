@@ -54,6 +54,8 @@ pub type Mailbox = UnboundedSender<Outbound>;
 pub struct Lobby {
     pub target: i32,
     pub attacking: bool,
+    pub at: [i32; 3],
+    pub heading: i32,
     pub char_ids: Vec<i32>,
     pub selected: Option<Vec<u8>>,
     pub selected_char_id: i32,
@@ -82,6 +84,8 @@ pub struct Npc {
     pub max_hp: f64,
     pub mp: f64,
     pub max_mp: f64,
+    pub corpse_time: i32,
+    pub respawn: i32,
 }
 
 impl Npc {
@@ -351,6 +355,14 @@ impl World {
         Some(npc.clone())
     }
 
+    pub fn revive_npc(&self, object_id: i32) -> Option<Npc> {
+        let mut living = self.npcs.lock().unwrap();
+        let npc = living.get_mut(&object_id)?;
+        npc.hp = npc.max_hp;
+        npc.mp = npc.max_mp;
+        Some(npc.clone())
+    }
+
     pub fn forget_npc(&self, object_id: i32) -> Option<Npc> {
         let gone = self.npcs.lock().unwrap().remove(&object_id);
         if let Some(npc) = &gone {
@@ -358,6 +370,41 @@ impl World {
             self.npc_at.lock().unwrap().remove(&key);
         }
         gone
+    }
+
+    pub fn set_position(&self, socket_id: i32, at: [i32; 3], heading: i32) {
+        let mut lobby = self.lobby.lock().unwrap();
+        let entry = lobby.entry(socket_id).or_default();
+        entry.at = at;
+        entry.heading = heading;
+    }
+
+    pub fn advance_toward(
+        &self,
+        socket_id: i32,
+        target: [i32; 3],
+        stop_at: f64,
+        step: f64,
+    ) -> Option<[i32; 3]> {
+        let mut lobby = self.lobby.lock().unwrap();
+        let entry = lobby.get_mut(&socket_id)?;
+        let dx = f64::from(target[0] - entry.at[0]);
+        let dy = f64::from(target[1] - entry.at[1]);
+        let distance = (dx * dx + dy * dy).sqrt();
+        if distance <= stop_at || distance == 0.0 {
+            return Some(entry.at);
+        }
+        let travel = step.min(distance - stop_at);
+        entry.at[0] += (dx / distance * travel) as i32;
+        entry.at[1] += (dy / distance * travel) as i32;
+        entry.at[2] = target[2];
+        Some(entry.at)
+    }
+
+    pub fn position_of(&self, socket_id: i32) -> Option<[i32; 3]> {
+        let lobby = self.lobby.lock().unwrap();
+        let entry = lobby.get(&socket_id)?;
+        (entry.at != [0, 0, 0]).then_some(entry.at)
     }
 
     pub fn set_target(&self, socket_id: i32, object_id: i32) {

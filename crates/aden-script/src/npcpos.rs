@@ -11,6 +11,27 @@ pub struct Spawn {
     pub heading: i32,
     pub total: i32,
     pub db_name: String,
+    pub respawn: i32,
+    pub respawn_rand: i32,
+}
+
+pub fn seconds_of(text: &str) -> i32 {
+    let text = text.trim();
+    let digits: String = text.chars().take_while(|c| c.is_ascii_digit()).collect();
+    let Ok(value) = digits.parse::<i64>() else {
+        return 0;
+    };
+    let unit = text[digits.len()..].trim().to_ascii_lowercase();
+    let scale = if unit.starts_with("day") {
+        86_400
+    } else if unit.starts_with("hour") {
+        3_600
+    } else if unit.starts_with("min") {
+        60
+    } else {
+        1
+    };
+    i32::try_from(value * scale).unwrap_or(i32::MAX)
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -130,6 +151,12 @@ impl NpcPos {
                             db_name: value_of(&fields, "dbname")
                                 .map(|v| unbracket(v).to_owned())
                                 .unwrap_or_default(),
+                            respawn: value_of(&fields, "respawn")
+                                .map(seconds_of)
+                                .unwrap_or(0),
+                            respawn_rand: value_of(&fields, "respawn_rand")
+                                .map(seconds_of)
+                                .unwrap_or(0),
                         });
                     } else if pos.trim() == "anywhere" {
                         if let Some(territory) = maker.clone() {

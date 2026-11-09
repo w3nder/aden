@@ -169,12 +169,32 @@ async fn read_loop(
                         .unwrap_or(false);
                     if already && attackable {
                         channel.start_attack(socket_id, action.object_id);
+                    } else if already {
+                        channel.talk(socket_id, action.object_id);
                     } else {
                         channel.target(socket_id, action.object_id);
                     }
                 }
                 Err(e) => log::warn!("{peer}: malformed action: {e}"),
             },
+            game::C_REQUEST_LINK_HTML if account_id.is_some() => {
+                match game::read_wide_string_request(&body, game::C_REQUEST_LINK_HTML) {
+                    Ok(page) => {
+                        log::info!("{peer}: link html {page:?}");
+                        let target = channel.world.target_of(socket_id);
+                        channel.show_page(socket_id, target, &page);
+                    }
+                    Err(e) => log::warn!("{peer}: malformed link html: {e}"),
+                }
+            }
+            game::C_REQUEST_BYPASS_TO_SERVER if account_id.is_some() => {
+                match game::read_wide_string_request(&body, game::C_REQUEST_BYPASS_TO_SERVER) {
+                    Ok(raw) => {
+                        channel.bypass(socket_id, &raw);
+                    }
+                    Err(e) => log::warn!("{peer}: malformed bypass: {e}"),
+                }
+            }
             game::C_ATTACK if account_id.is_some() => {
                 match game::read_attack_request(&body) {
                     Ok(action) => {
@@ -187,6 +207,9 @@ async fn read_loop(
             game::C_VALIDATE_POSITION if account_id.is_some() => {
                 match game::read_validate_position(&body) {
                     Ok(p) => {
+                        channel
+                            .world
+                            .set_position(socket_id, [p.x, p.y, p.z], p.heading);
                         if let Some(char_id) = channel.world.selected_char_id(socket_id) {
                             let _ = mailbox.send(Outbound::Packet(game::validate_location(
                                 char_id, p.x, p.y, p.z, p.heading,
@@ -200,6 +223,9 @@ async fn read_loop(
                 match game::read_move_request(&body) {
                     Ok(m) => {
                         channel.stop_attack(socket_id);
+                        channel
+                            .world
+                            .set_position(socket_id, [m.from_x, m.from_y, m.from_z], 0);
                         if let Some(char_id) = channel.world.selected_char_id(socket_id) {
                             let _ = mailbox.send(Outbound::Packet(game::move_to_location(
                                 char_id,

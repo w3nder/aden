@@ -22,6 +22,15 @@ pub fn read_utf16(path: &Path) -> Result<String, Error> {
     decode_utf16le(&name, &bytes)
 }
 
+pub fn read_text(path: &Path) -> Result<String, Error> {
+    let name = path.display().to_string();
+    let bytes = std::fs::read(path).map_err(|e| Error::Io(name.clone(), e))?;
+    if bytes.len() >= 2 && bytes[0] == 0xff && bytes[1] == 0xfe {
+        return decode_utf16le(&name, &bytes);
+    }
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
 pub fn decode_utf16le(name: &str, bytes: &[u8]) -> Result<String, Error> {
     if !bytes.len().is_multiple_of(2) {
         return Err(Error::OddLength(name.to_owned(), bytes.len()));

@@ -5,6 +5,39 @@ pub const SHIELD_RATE_FACTOR: f64 = 2.0;
 pub const ROLL_MAX: f64 = 32767.0;
 pub const PERCENT: f64 = 100.0;
 
+pub const HIT_TIME_ONE_HAND: f64 = 0.644_444_444_444_444_5;
+pub const HIT_TIME_BOTH_HAND: f64 = 0.733_333_333_333_333_3;
+pub const HIT_TIME_BOW: f64 = 0.977_777_777_777_777_7;
+pub const HIT_TIME_DUAL: f64 = 0.6;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Timing {
+    pub hit: u64,
+    pub cool: u64,
+}
+
+pub fn hit_time_factor(both_hand: bool, bow: bool, dual: bool) -> f64 {
+    if dual {
+        return HIT_TIME_DUAL;
+    }
+    if bow {
+        return HIT_TIME_BOW;
+    }
+    if both_hand {
+        return HIT_TIME_BOTH_HAND;
+    }
+    HIT_TIME_ONE_HAND
+}
+
+pub fn timing(attack_time_seconds: f64, factor: f64) -> Timing {
+    let full = attack_time_seconds * 1000.0;
+    let hit = (full * factor) as u64;
+    Timing {
+        hit,
+        cool: (full as u64).saturating_sub(hit),
+    }
+}
+
 pub fn roll() -> i32 {
     i32::from(rand::random::<u16>() & 0x7fff)
 }

@@ -44,6 +44,8 @@ pub struct Npc {
     pub acquire_sp: i32,
     pub exp: i32,
     pub race: String,
+    pub ai_class: String,
+    pub ai_params: Vec<(String, String)>,
     pub slot_rhand: String,
     pub slot_lhand: String,
     pub slot_chest: String,
@@ -68,6 +70,29 @@ fn first_of_braced(value: &str) -> &str {
         .next()
         .unwrap_or("")
         .trim()
+}
+
+pub fn parse_npc_ai(value: &str) -> (String, Vec<(String, String)>) {
+    let inner = value.trim().trim_start_matches('{').trim_end_matches('}');
+    let mut class = String::new();
+    let mut params = Vec::new();
+    for part in inner.split(';') {
+        let part = part.trim();
+        if part.is_empty() {
+            continue;
+        }
+        if let Some((key, text)) = part.trim_matches(|c| c == '{' || c == '}').split_once('=') {
+            let key = unbracket(key).to_owned();
+            if !key.is_empty() {
+                params.push((key, unbracket(text).to_owned()));
+            }
+            continue;
+        }
+        if class.is_empty() {
+            class = unbracket(part).to_owned();
+        }
+    }
+    (class, params)
 }
 
 impl NpcData {
@@ -160,6 +185,11 @@ impl NpcData {
                     "acquire_sp" => npc.acquire_sp = value.parse().unwrap_or(0),
                     "exp" => npc.exp = value.parse().unwrap_or(0),
                     "race" => npc.race = value.to_owned(),
+                    "npc_ai" => {
+                        let (class, params) = parse_npc_ai(value);
+                        npc.ai_class = class;
+                        npc.ai_params = params;
+                    }
                     "base_damage_range" => {
                         for (slot, text) in npc
                             .base_damage_range

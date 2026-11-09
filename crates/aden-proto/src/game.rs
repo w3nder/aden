@@ -18,6 +18,8 @@ pub const EQUIP_CHANGE_EQUIP: i32 = 1;
 pub const EQUIP_CHANGE_UNEQUIP: i32 = 2;
 pub const C_VALIDATE_POSITION: u8 = 0x48;
 pub const C_ATTACK: u8 = 0x0a;
+pub const C_REQUEST_LINK_HTML: u8 = 0x20;
+pub const C_REQUEST_BYPASS_TO_SERVER: u8 = 0x21;
 pub const C_MOVE_BACKWARD_TO_LOCATION: u8 = 0x01;
 pub const S_COOL_TIME: u8 = 0xc1;
 pub const ENTER_WORLD_TOKENS: usize = 4;
@@ -51,6 +53,9 @@ pub const S_DIE: u8 = 0x06;
 pub const S_AUTO_ATTACK_START: u8 = 0x2b;
 pub const S_AUTO_ATTACK_STOP: u8 = 0x2c;
 pub const S_SETUP_GAUGE: u8 = 0x6d;
+pub const S_DELETE_OBJECT: u8 = 0x12;
+pub const S_NPC_HTML_MESSAGE: u8 = 0x0f;
+pub const S_MOVE_TO_PAWN: u8 = 0x60;
 
 pub const HIT_MISS: u8 = 0x80;
 pub const HIT_SHIELD: u8 = 0x40;
@@ -539,6 +544,78 @@ pub fn die(object_id: i32, to_village: bool, sweepable: bool) -> Vec<u8> {
     w.write_d(0);
     w.write_d(0);
     w.write_d(i32::from(sweepable));
+    w.write_d(0);
+    w.into_bytes()
+}
+
+pub fn read_wide_string_request(body: &[u8], expected: u8) -> Result<String, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != expected {
+        return Err(GameError::Unexpected(opcode));
+    }
+    Ok(Reader::new(&body[1..]).read_s()?)
+}
+
+pub const BYPASS_PREFIX: &str = "-h ";
+pub const BYPASS_MENU_SELECT: &str = "menu_select";
+pub const BYPASS_TALK_SELECT: &str = "talk_select";
+
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Bypass {
+    pub command: String,
+    pub arguments: Vec<(String, String)>,
+}
+
+pub fn parse_bypass(raw: &str) -> Bypass {
+    let text = raw.trim();
+    let text = text.strip_prefix(BYPASS_PREFIX).unwrap_or(text).trim();
+    let (command, query) = text.split_once('?').unwrap_or((text, ""));
+    let mut arguments = Vec::new();
+    for pair in query.split('&') {
+        if let Some((key, value)) = pair.split_once('=') {
+            arguments.push((key.trim().to_owned(), value.trim().to_owned()));
+        }
+    }
+    Bypass {
+        command: command.trim().to_owned(),
+        arguments,
+    }
+}
+
+impl Bypass {
+    pub fn int(&self, key: &str) -> Option<i64> {
+        self.arguments
+            .iter()
+            .find(|(name, _)| name == key)
+            .and_then(|(_, value)| value.parse().ok())
+    }
+}
+
+pub fn move_to_pawn(object_id: i32, target_id: i32, distance: i32, at: [i32; 3]) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_MOVE_TO_PAWN);
+    w.write_d(object_id);
+    w.write_d(target_id);
+    w.write_d(distance);
+    w.write_d(at[0]);
+    w.write_d(at[1]);
+    w.write_d(at[2]);
+    w.into_bytes()
+}
+
+pub fn delete_object(object_id: i32) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_DELETE_OBJECT);
+    w.write_d(object_id);
+    w.write_d(0);
+    w.into_bytes()
+}
+
+pub fn npc_html_message(object_id: i32, html: &str) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_NPC_HTML_MESSAGE);
+    w.write_d(object_id);
+    w.write_s(html);
     w.write_d(0);
     w.into_bytes()
 }

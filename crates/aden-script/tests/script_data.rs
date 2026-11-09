@@ -1,5 +1,6 @@
 use aden_script::itemdata::{IT_ARMOR, IT_WEAPON, ItemData};
 use aden_script::npcdata::NpcData;
+use aden_script::npcpos::{NpcPos, seconds_of};
 use std::path::PathBuf;
 
 fn script_dir() -> Option<PathBuf> {
@@ -59,4 +60,105 @@ fn gremlin_template() {
     assert_eq!(gremlin.hit_time_factor, 0.37);
     assert_eq!(gremlin.agro_range, 1000);
     assert!(gremlin.can_be_attacked);
+}
+
+#[test]
+fn respawn_durations() {
+    assert_eq!(seconds_of("2hour"), 7200);
+    assert_eq!(seconds_of("30sec"), 30);
+    assert_eq!(seconds_of("5min"), 300);
+    assert_eq!(seconds_of("1day"), 86400);
+    assert_eq!(seconds_of("45"), 45);
+    assert_eq!(seconds_of("nada"), 0);
+}
+
+#[test]
+fn spawns_carry_respawn() {
+    let Some(dir) = script_dir() else {
+        return;
+    };
+    let spawns = NpcPos::load(&dir.join("npcpos.txt")).unwrap();
+    let with_respawn = spawns.spawns.iter().filter(|s| s.respawn > 0).count();
+    assert!(with_respawn > 2000, "only {with_respawn} spawns with respawn");
+}
+
+#[test]
+fn ai_script_resolves_the_greeting_page() {
+    let Some(dir) = script_dir() else {
+        return;
+    };
+    let obj = dir.join("ai.obj");
+    if !obj.exists() {
+        return;
+    }
+    let ai = aden_script::ai::AiScript::load(&obj).unwrap();
+    assert!(ai.classes.len() > 6000, "only {} classes", ai.classes.len());
+    assert_eq!(
+        ai.default_param("citizen", "fnHi"),
+        Some("chi.htm"),
+        "citizen default greeting"
+    );
+
+    let npcs = NpcData::load(&dir.join("npcdata.txt")).unwrap();
+    let roien = npcs.get("roien").unwrap();
+    assert_eq!(roien.ai_class, "roien");
+    assert_eq!(
+        ai.greeting(&roien.ai_class, &roien.ai_params).as_deref(),
+        Some("roien001.htm")
+    );
+
+    let lector = npcs.get("lector").unwrap();
+    assert_eq!(
+        ai.greeting(&lector.ai_class, &lector.ai_params).as_deref(),
+        Some("lector001.htm")
+    );
+
+    let with_page = npcs
+        .by_name
+        .values()
+        .filter(|n| ai.greeting(&n.ai_class, &n.ai_params).is_some())
+        .count();
+    assert!(with_page > 1000, "only {with_page} npcs with a greeting");
+}
+
+#[test]
+fn dataset_loads_every_script_file() {
+    let Some(dir) = script_dir() else {
+        return;
+    };
+    use aden_script::dataset::{DATA_FILES, DataSet, FString};
+    let set = DataSet::load(&dir, &DATA_FILES).unwrap();
+    for (name, file) in &set.files {
+        let kinds: Vec<String> = file
+            .by_kind
+            .iter()
+            .map(|(k, n)| format!("{k}={n}"))
+            .collect();
+        println!(
+            "{name:24} {:7} registro(s)  {:5} linha(s) solta(s)  {}",
+            file.entries.len(),
+            file.unparsed_lines,
+            kinds.join(" ")
+        );
+    }
+    println!("total: {} registros", set.total());
+
+    let skills = set.file("skilldata.txt").expect("skilldata");
+    assert!(
+        skills.entries.len() > 20000,
+        "only {} skills",
+        skills.entries.len()
+    );
+    let strike = skills
+        .entries
+        .iter()
+        .find(|e| e.name == "s_power_strike11")
+        .expect("s_power_strike11");
+    assert_eq!(strike.int("skill_id"), Some(3));
+    assert_eq!(strike.int("level"), Some(1));
+    assert_eq!(strike.get("operate_type"), Some("A1"));
+
+    let fs = FString::load(&dir.join("fstring.txt")).unwrap();
+    assert!(fs.by_id.len() > 1000, "only {} fstrings", fs.by_id.len());
+    assert_eq!(fs.get(3), Some("Opening"));
 }

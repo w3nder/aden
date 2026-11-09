@@ -1,3 +1,5 @@
+pub mod dataset;
+pub mod ai;
 pub mod itemdata;
 pub mod npcdata;
 pub mod npcpos;

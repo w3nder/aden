@@ -729,6 +729,7 @@ pub fn unimplemented(opcode: u8) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use aden_proto::game::NAME_CHARSET_CODE_WIDE;
 
     #[test]
     fn the_name_check_follows_the_official_limits() {

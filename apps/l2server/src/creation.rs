@@ -1,6 +1,8 @@
 use aden_game::stats::{Attributes, Bonus, Equipped, OrgParam, SLOT_COUNT};
 use aden_proto::game::CharTemplate;
 use aden_script::itemdata::{IT_ACCESSARY, IT_ARMOR, IT_WEAPON, ItemData, Paperdoll};
+use aden_script::ai::{AiScript, Handler};
+use aden_script::dataset::{DATA_FILES, DataSet, FString};
 use aden_script::npcdata::NpcData;
 use aden_script::npcpos::NpcPos;
 use aden_script::pc_parameter::{BODY_KINDS, BaseCombat, CollisionBox, PcParameter, SPEEDS};
@@ -43,6 +45,10 @@ pub struct Creation {
     pub spawns: NpcPos,
     pub items: ItemData,
     pub params: PcParameter,
+    pub ai: AiScript,
+    pub html_dir: std::path::PathBuf,
+    pub data: DataSet,
+    pub fstring: FString,
 }
 
 impl ClassCreation {
@@ -71,6 +77,50 @@ impl Creation {
         };
         out.npcs = npcs;
         out.spawns = spawns;
+        out.html_dir = script_dir
+            .parent()
+            .map(|p| p.join("html"))
+            .unwrap_or_else(|| script_dir.join("html"));
+        let started = std::time::Instant::now();
+        out.data = DataSet::load(script_dir, &DATA_FILES).map_err(|e| e.to_string())?;
+        for (name, file) in &out.data.files {
+            let kinds: Vec<String> = file
+                .by_kind
+                .iter()
+                .map(|(kind, n)| format!("{kind}={n}"))
+                .collect();
+            log::info!(
+                "{name}: {} registro(s) [{}]{}",
+                file.entries.len(),
+                kinds.join(" "),
+                if file.unparsed_lines > 0 {
+                    format!(", {} linha(s) nao reconhecida(s)", file.unparsed_lines)
+                } else {
+                    String::new()
+                }
+            );
+        }
+        let fstring_path = script_dir.join("fstring.txt");
+        if fstring_path.exists() {
+            out.fstring = FString::load(&fstring_path).map_err(|e| e.to_string())?;
+        }
+        log::info!(
+            "{} registro(s) de script e {} fstring(s) em {:.1}s",
+            out.data.total(),
+            out.fstring.by_id.len(),
+            started.elapsed().as_secs_f64()
+        );
+
+        let ai_obj = script_dir.join("ai.obj");
+        if ai_obj.exists() {
+            let started = std::time::Instant::now();
+            out.ai = AiScript::load(&ai_obj).map_err(|e| e.to_string())?;
+            log::info!(
+                "ai.obj: {} classe(s) em {:.1}s",
+                out.ai.classes.len(),
+                started.elapsed().as_secs_f64()
+            );
+        }
         for item in items.by_name.values() {
             out.item_slots.insert(item.item_type, item.slot_bits as i32);
             out.item_consume.insert(item.item_type, item.consume_type);
@@ -254,6 +304,41 @@ impl Creation {
             org.m_attack = base.magic_attack;
         }
         org
+    }
+
+    pub fn page_for(&self, npc_name: &str, which: Handler) -> Option<String> {
+        let npc = self.npcs.get(npc_name)?;
+        let page = self.ai.page_of(&npc.ai_class, which, &npc.ai_params)?;
+        self.html(&page)
+    }
+
+    pub fn html(&self, page: &str) -> Option<String> {
+        let name = page.trim();
+        if name.is_empty() || name.contains("..") || name.contains('/') || name.contains('\\') {
+            log::warn!("pagina recusada: {page:?}");
+            return None;
+        }
+        let path = self.html_dir.join(name);
+        match aden_script::text::read_utf16(&path) {
+            Ok(text) => Some(text.trim_start_matches('\u{feff}').to_owned()),
+            Err(e) => {
+                log::warn!("{} nao abriu: {e}", path.display());
+                None
+            }
+        }
+    }
+
+    pub fn greeting_of(&self, npc_name: &str) -> Option<String> {
+        let npc = self.npcs.get(npc_name)?;
+        let page = self.ai.greeting(&npc.ai_class, &npc.ai_params)?;
+        let path = self.html_dir.join(&page);
+        match aden_script::text::read_utf16(&path) {
+            Ok(text) => Some(text.trim_start_matches('\u{feff}').to_owned()),
+            Err(e) => {
+                log::warn!("{npc_name}: {} nao abriu: {e}", path.display());
+                None
+            }
+        }
     }
 
     pub fn attributes_of(

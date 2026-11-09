@@ -9,7 +9,8 @@
 #   export ADEN_PG_PORT=5432           # opcional
 #
 # Uso:
-#   ./run.sh              sobe tudo e segue os logs
+#   ./run.sh              sobe tudo e segue os logs (release)
+#   ADEN_DEBUG=1 ./run.sh sobe sem otimizar, se precisar de backtrace util
 #   ./run.sh conta NOME          cria ou libera uma conta (segredo pedido sem eco)
 #   ./run.sh parar        mata o que estiver rodando
 #
@@ -29,11 +30,21 @@ port=${ADEN_PG_PORT:-5432}
 logs=run-logs
 mkdir -p $logs
 
+# Release por padrao: os dados do L2OFF sao 112 mil registros e 145 MiB de ai.obj.
+# Em debug isso leva minutos; otimizado leva segundos.
+if [ "${ADEN_DEBUG:-0}" = "1" ]; then
+  perfil=debug
+  flag=""
+else
+  perfil=release
+  flag="--release"
+fi
+
 
 parar() {
   local achou=0
   for p in l2server authd cached; do
-    pkill -f "target/debug/$p " >/dev/null 2>&1 && { echo "parei o $p"; achou=1 }
+    pkill -f "target/(debug|release)/$p " >/dev/null 2>&1 && { echo "parei o $p"; achou=1 }
   done
   [ $achou -eq 0 ] && echo "nada rodando"
 }
@@ -62,8 +73,8 @@ url="postgres://$user:$PGPASSWORD@$host:$port/$db"
 case "${1:-}" in
   conta)
     nome=${2:?use: ./run.sh conta NOME}
-    cargo build --quiet --bin aden-conta || exit 1
-    ADEN_PG_URL="$url" ADEN_ACCOUNT="$nome" ./target/debug/aden-conta
+    cargo build --quiet $flag --bin aden-conta || exit 1
+    ADEN_PG_URL="$url" ADEN_ACCOUNT="$nome" ./target/$perfil/aden-conta
     exit $?
     ;;
 esac
@@ -74,7 +85,7 @@ if [ -z "${ADEN_SERVER_DIR:-}" ]; then
 fi
 
 echo "== compilando"
-cargo build --quiet || exit 1
+cargo build --quiet $flag || exit 1
 
 parar
 sleep 0.3
@@ -93,7 +104,7 @@ PY
 
 start() {
   local nome=$1 config=$2
-  RUST_LOG=${RUST_LOG:-debug} ./target/debug/$nome $config > $logs/$nome.log 2>&1 &
+  RUST_LOG=${RUST_LOG:-debug} ./target/$perfil/$nome $config > $logs/$nome.log 2>&1 &
   printf "%-9s pid %-7s log %s\n" $nome $! $logs/$nome.log
 }
 

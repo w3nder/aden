@@ -50,6 +50,7 @@ pub struct Creation {
     pub data: DataSet,
     pub fstring: FString,
     pub geo: Option<std::sync::Arc<aden_game::geo::Geo>>,
+    pub paths: Option<std::sync::Arc<aden_game::path::PathNodes>>,
 }
 
 impl ClassCreation {
@@ -127,6 +128,23 @@ impl Creation {
                     out.geo = Some(std::sync::Arc::new(geo));
                 }
                 Err(e) => log::warn!("geodata: {e}"),
+            }
+            if geo_dir.join("pathnode.idx").exists() {
+                let started = std::time::Instant::now();
+                match aden_game::path::PathNodes::open(&geo_dir) {
+                    Ok(paths) => {
+                        log::info!(
+                            "pathnode: {} nos em {} zonas, indice lido em {:.1}s",
+                            paths.max_index(),
+                            paths.zones(),
+                            started.elapsed().as_secs_f64()
+                        );
+                        out.paths = Some(std::sync::Arc::new(paths));
+                    }
+                    Err(e) => log::warn!("pathnode: {e}"),
+                }
+            } else {
+                log::warn!("pathnode: sem pathnode.idx, sem desvio de obstaculo");
             }
         } else {
             log::warn!(

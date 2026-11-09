@@ -1,7 +1,7 @@
 use crate::creation::Creation;
 use crate::link::Link;
 use aden_game::world::{Outbound, World};
-use aden_game::{combat, movement, reach, stats};
+use aden_game::{combat, movement, path, reach, stats};
 use aden_script::itemdata::{WEAPON_BOW, WEAPON_DUAL, WEAPON_DUALFIST};
 use aden_proto::cached;
 use aden_proto::game;
@@ -807,6 +807,7 @@ impl Channel {
         tokio::spawn(async move {
             let mut chasing = false;
             let mut steps = 0u32;
+            let mut waypoint: Option<[f64; 3]> = None;
             loop {
                 if !channel.world.attacking(socket_id) {
                     break;
@@ -855,6 +856,7 @@ impl Channel {
                         socket_id,
                         [npc.x, npc.y, npc.z],
                         f64::from(approach.distance),
+                        &mut waypoint,
                     ) else {
                         break;
                     };
@@ -925,11 +927,48 @@ impl Channel {
         Some([c.x, c.y, c.z])
     }
 
+    pub fn route(
+        &self,
+        from: [f64; 3],
+        destination: [f64; 3],
+        waypoint: &mut Option<[f64; 3]>,
+    ) -> [f64; 3] {
+        let (Some(geo), Some(paths)) = (
+            self.creation.geo.as_deref(),
+            self.creation.paths.as_deref(),
+        ) else {
+            return destination;
+        };
+        if let Some(at) = *waypoint {
+            let dx = from[0] - at[0];
+            let dy = from[1] - at[1];
+            if dx * dx + dy * dy > 1.0 {
+                return at;
+            }
+            *waypoint = None;
+        }
+        match paths.find(geo, from, destination, path::DEFAULT_VISIT_LIMIT) {
+            path::Outcome::CanGo(_) => {
+                *waypoint = None;
+                destination
+            }
+            path::Outcome::PathFound(at) => {
+                *waypoint = Some(at);
+                at
+            }
+            path::Outcome::Failed => {
+                *waypoint = None;
+                destination
+            }
+        }
+    }
+
     pub fn walk_one_tick(
         &self,
         socket_id: i32,
         target: [i32; 3],
         stop_at: f64,
+        waypoint: &mut Option<[f64; 3]>,
     ) -> Option<movement::Step> {
         let from = self.position_of(socket_id)?;
         let speed = self.speed_of(socket_id);
@@ -939,7 +978,8 @@ impl Channel {
             f64::from(target[1]),
             f64::from(target[2]),
         ];
-        let destination = movement::point_at(here, there, stop_at);
+        let final_destination = movement::point_at(here, there, stop_at);
+        let destination = self.route(here, final_destination, waypoint);
         let taken = match self.creation.geo.as_deref() {
             Some(geo) => movement::step_on_ground(geo, here, destination, speed),
             None => movement::step(here, destination, speed),

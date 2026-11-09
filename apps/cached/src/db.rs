@@ -1,4 +1,6 @@
-use crate::model::{Character, EQUIP_COLUMNS, WEAPON_SLOT};
+use crate::model::{
+    Character, EQUIP_COLUMNS, SaveCharacter, Shortcut, WEAPON_SLOT, columns_of_slot,
+};
 use aden_proto::game::PAPERDOLL_SLOTS;
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -43,9 +45,23 @@ struct Narrow {
     race: i16,
     class: i16,
     world: i16,
+    lev: i16,
+    is_in_vehicle: i16,
 }
 
 impl Narrow {
+    fn of_save(c: &SaveCharacter) -> Option<Self> {
+        Some(Self {
+            builder: 0,
+            gender: 0,
+            race: 0,
+            class: i16::try_from(c.class).ok()?,
+            world: i16::try_from(c.world).ok()?,
+            lev: i16::try_from(c.lev).ok()?,
+            is_in_vehicle: i16::try_from(c.is_in_vehicle).ok()?,
+        })
+    }
+
     fn of(new: &NewCharacter) -> Option<Self> {
         Some(Self {
             builder: i16::try_from(new.builder).ok()?,
@@ -53,6 +69,8 @@ impl Narrow {
             race: i16::try_from(new.race).ok()?,
             class: i16::try_from(new.class).ok()?,
             world: i16::try_from(new.world).ok()?,
+            lev: 1,
+            is_in_vehicle: 0,
         })
     }
 }
@@ -390,6 +408,207 @@ impl Store {
             .iter()
             .map(|r| r.get::<_, i32>("friend_char_id"))
             .collect())
+    }
+
+    /// `lin_SaveCharacter`: um `UPDATE user_data` de 44 colunas, sem transacao e sem validacao.
+    /// A procedure declara `@pledge_id` e **nao o usa** no corpo, e nao tem parametro de
+    /// `builder` — por isso nenhum dos dois entra aqui. `max_hp`/`max_mp` sao `int` na tabela
+    /// recebendo `float`, entao a parte fracionaria se perde, igual ao original.
+    pub async fn save_character(&self, c: &SaveCharacter) -> Result<bool, DbError> {
+        let Some(n) = Narrow::of_save(c) else {
+            log::warn!("campo fora da faixa de smallint ao salvar {}", c.char_id);
+            return Ok(false);
+        };
+        let touched = self
+            .client
+            .execute(
+                "UPDATE lin2world.user_data SET
+                     subjob_id = $2, class = $3, world = $4, xloc = $5, yloc = $6, zloc = $7,
+                     isinvehicle = $8, hp = $9::float8, mp = $10::float8,
+                     max_hp = ($11::float8)::integer, max_mp = ($12::float8)::integer,
+                     sp = $13, exp = $14, lev = $15, align = $16, pk = $17, duel = $18,
+                     pkpardon = $19,
+                     st_underware = $20, st_right_ear = $21, st_left_ear = $22, st_neck = $23,
+                     st_right_finger = $24, st_left_finger = $25, st_head = $26,
+                     st_right_hand = $27, st_left_hand = $28, st_gloves = $29, st_chest = $30,
+                     st_legs = $31, st_feet = $32, st_back = $33, st_both_hand = $34,
+                     face_index = $35, hair_shape_index = $36, hair_color_index = $37,
+                     ssq_dawn_round = $38, subjob0_class = $39, subjob1_class = $40,
+                     subjob2_class = $41, subjob3_class = $42,
+                     cp = $43::float8, max_cp = $44::float8, st_hair = $45
+                 WHERE char_id = $1",
+                &[
+                    &c.char_id,
+                    &c.subjob_id,
+                    &n.class,
+                    &n.world,
+                    &c.xloc,
+                    &c.yloc,
+                    &c.zloc,
+                    &n.is_in_vehicle,
+                    &c.hp,
+                    &c.mp,
+                    &c.max_hp,
+                    &c.max_mp,
+                    &c.sp,
+                    &c.exp,
+                    &n.lev,
+                    &c.align,
+                    &c.pk,
+                    &c.duel,
+                    &c.pkpardon,
+                    &c.equip[0],
+                    &c.equip[1],
+                    &c.equip[2],
+                    &c.equip[3],
+                    &c.equip[4],
+                    &c.equip[5],
+                    &c.equip[6],
+                    &c.equip[7],
+                    &c.equip[8],
+                    &c.equip[9],
+                    &c.equip[10],
+                    &c.equip[11],
+                    &c.equip[12],
+                    &c.equip[13],
+                    &c.equip[14],
+                    &c.face_index,
+                    &c.hair_shape_index,
+                    &c.hair_color_index,
+                    &c.ssq_dawn_round,
+                    &c.subjob_class[0],
+                    &c.subjob_class[1],
+                    &c.subjob_class[2],
+                    &c.subjob_class[3],
+                    &c.cp,
+                    &c.max_cp,
+                    &c.st_hair,
+                ],
+            )
+            .await?;
+        Ok(touched > 0)
+    }
+
+    /// `lin_CreateItem`: insere em `user_item` e devolve o `item_id` gerado
+    /// (`SELECT @@IDENTITY` no original).
+    #[allow(clippy::too_many_arguments)]
+    pub async fn create_item(
+        &self,
+        char_id: i32,
+        item_type: i32,
+        amount: i32,
+        enchant: i32,
+        eroded: i32,
+        bless: i32,
+        ident: i32,
+        wished: i32,
+        warehouse: i32,
+    ) -> Result<i32, DbError> {
+        let row = self
+            .client
+            .query_one(
+                "INSERT INTO lin2world.user_item
+                     (char_id, item_type, amount, enchant, eroded, bless, ident, wished,
+                      warehouse)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+              RETURNING item_id",
+                &[
+                    &char_id,
+                    &item_type,
+                    &amount,
+                    &enchant,
+                    &eroded,
+                    &(bless as i16),
+                    &ident,
+                    &(wished as i16),
+                    &warehouse,
+                ],
+            )
+            .await?;
+        Ok(row.get::<_, i32>("item_id"))
+    }
+
+    /// `CWareHouse::GetItemByType(nItemType, nNPCID)` (0x4b8c10): o primeiro item daquele tipo
+    /// no container. Aqui vira a primeira linha do personagem naquele armazem.
+    pub async fn item_of_type(
+        &self,
+        char_id: i32,
+        item_type: i32,
+        warehouse: i32,
+    ) -> Result<Option<i32>, DbError> {
+        let row = self
+            .client
+            .query_opt(
+                "SELECT item_id FROM lin2world.user_item \
+                 WHERE char_id = $1 AND item_type = $2 AND warehouse = $3 \
+                 ORDER BY item_id LIMIT 1",
+                &[&char_id, &item_type, &warehouse],
+            )
+            .await?;
+        Ok(row.map(|r| r.get::<_, i32>("item_id")))
+    }
+
+    /// Um slot de `CUser::SetEquip` pode escrever mais de uma coluna (15 = peito+pernas,
+    /// 17 = peito+pernas+pes+luvas).
+    pub async fn set_equip(&self, char_id: i32, slot: usize, item_id: i32) -> Result<(), DbError> {
+        for column in columns_of_slot(slot) {
+            let sql = format!("UPDATE lin2world.user_data SET {column} = $2 WHERE char_id = $1");
+            self.client.execute(&sql, &[&char_id, &item_id]).await?;
+        }
+        Ok(())
+    }
+
+    /// `lin_SetShortCut`: `type` zero apaga a linha, qualquer outro faz UPDATE e, sem linha
+    /// afetada, INSERT. O `macro` que o `RegisterInitialShortcut` passa e a string vazia
+    /// (0x503b38).
+    pub async fn set_shortcut(
+        &self,
+        char_id: i32,
+        subjob_id: i32,
+        s: &Shortcut,
+    ) -> Result<(), DbError> {
+        if s.kind == 0 {
+            self.client
+                .execute(
+                    "DELETE FROM lin2world.shortcut_data \
+                     WHERE char_id = $1 AND subjob_id = $2 AND slotnum = $3",
+                    &[&char_id, &subjob_id, &s.slot],
+                )
+                .await?;
+            return Ok(());
+        }
+        let touched = self
+            .client
+            .execute(
+                "UPDATE lin2world.shortcut_data \
+                    SET shortcut_type = $4, shortcut_id = $5, shortcut_macro = '' \
+                  WHERE char_id = $1 AND subjob_id = $2 AND slotnum = $3",
+                &[&char_id, &subjob_id, &s.slot, &s.kind, &s.id],
+            )
+            .await?;
+        if touched == 0 {
+            self.client
+                .execute(
+                    "INSERT INTO lin2world.shortcut_data \
+                         (char_id, slotnum, shortcut_type, shortcut_id, shortcut_macro, \
+                          subjob_id) \
+                     VALUES ($1, $3, $4, $5, '', $2)",
+                    &[&char_id, &subjob_id, &s.slot, &s.kind, &s.id],
+                )
+                .await?;
+        }
+        Ok(())
+    }
+
+    pub async fn class_and_subjob_of(&self, char_id: i32) -> Result<Option<(i32, i32)>, DbError> {
+        let row = self
+            .client
+            .query_opt(
+                "SELECT class, subjob_id FROM lin2world.user_data WHERE char_id = $1",
+                &[&char_id],
+            )
+            .await?;
+        Ok(row.map(|r| (int(&r, "class"), int(&r, "subjob_id"))))
     }
 
     pub async fn characters_of(&self, account_id: i32) -> Result<Vec<Character>, DbError> {

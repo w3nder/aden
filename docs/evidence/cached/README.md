@@ -280,6 +280,105 @@ Dois detalhes que mudam o comportamento:
   `DeleteCharacterFailurePacket` (0x575822). O mesmo vale depois do `CreateInitItemsPacket`
   (0x575afa). Como o delete normal e adiado, a lista volta com o mesmo numero de personagens.
 
+## `SaveCharacterPacket` (0x08, handler 0x469830)
+
+Request `"ddddddddffffffddddddddddddddddddddddddddddddddd"` (0x52c3ec): 8 `d`, 6 `f`, 33 `d` = 47
+campos, 212 bytes de payload. O `add esp, 0xc4` em 0x469b48 confirma os 47 ponteiros.
+
+A ordem saiu do caminho **pacote -> setter (0x49dcf0) -> offset do `CUser` -> parametro do
+`lin_SaveCharacter`**, com endereco nos tres pontos de cada campo. Em ordem: char_id,
+*nao usado*, builder, class, world, xloc, yloc, zloc, HP, MP, max_HP, max_MP, CP, max_CP, SP,
+Exp, Lev, align, PK, duel, pkpardon, os 15 slots `st_underware`..`st_both_hand`, st_hair,
+face_index, hair_shape_index, hair_color_index, IsInVehicle, subjob_id, subjob0..3_class,
+ssq_dawn_round.
+
+Validacao (0x469b28..0x469bad): rejeita o pacote **inteiro** se qualquer um destes for negativo —
+HP, MP, max_HP, max_MP (via `fldz`/`fcom`), Lev, align, PK. **Nao** checa CP, max_CP, SP, Exp,
+duel, pkpardon, coordenadas nem ids de equipamento.
+
+`lin_SaveCharacter` e um `UPDATE` de **44 colunas**, sem transacao. Nao toca `pledge_id` — a
+procedure **declara `@pledge_id` e nao o usa no corpo** — e nao tem parametro de `builder`, o que
+significa que o campo 3 do pacote escreve o builder **so no cache** e nunca e persistido.
+
+**Nao responde nada**: nenhum `CSocket::Send` nem `Assemble` no corpo, nem dentro do
+`CUser::Save` (0x4a77f0) ou do setter. Em caso de erro o unico sinal e o log.
+
+Outras anomalias deste par, todas com endereco no relatorio de origem: o campo 2 e lixo (o
+emissor manda literal zero, L2Server 0x53a8db); o campo 5 (`world`) tambem e literal 1 no emissor
+(0x53a8bc) mas e gravado como valor real; `max_hp`/`max_mp` viajam como `f` de 8 bytes, a
+procedure os declara `FLOAT` e a coluna e `int`, entao a parte fracionaria se perde; e
+`CUser::Save()` **devolve `true` sempre**, mesmo com o `UPDATE` falhando (`mov ebx,1` em 0x4a7821,
+sem nenhuma escrita em `ebx` ate o `ret`).
+
+## `CreateInitItems` (0x05, handler 0x469300)
+
+Request: `"ddd"` (char_id, socket_id, count), depois `count` vezes `"d"` (item_type), depois um
+`"b"` de **72 bytes** = 18 `item_type`, um por slot de equipamento, com `-1` marcando vazio.
+
+O indice do bloco e o `SlotType` de `CUser::SetEquip` (0x49dff0). A tabela de salto em 0x49e1f0 da
+o mapa, e tres slots sao **compostos**: 15 escreve peito+pernas (0x49e16c), 16 escreve cabelo, 17
+escreve peito+pernas+pes+luvas (0x49e18a). Slot acima de 0x11 nao escreve nada.
+
+Efeito: `lin_CreateItem` por item (com `amount=1` e todo o resto zero, `warehouse=0`), depois
+`GetItemByType` + `SetEquip` pelo bloco, depois `lin_SaveCharacter` (**so quando `count > 0`**,
+pelo `jbe` em 0x4694d9), e por fim `CUser::RegisterInitialShortcut` (0x4aa430), que roda
+**sempre**. A resposta `c(5) d(socket_id)` sai **antes** dos atalhos e **dentro** do write-lock.
+
+Os atalhos iniciais, do corpo de 0x4aa430: slot 11 tipo 1 apontando para o item de tipo **5588**
+(`tutorial_guide`), e so se ele existir; slot 0 tipo 3 id 2; slot 3 tipo 3 id 5; slot 10 tipo 3
+id 0. Os de skill dependem da classe, pelo switch em 0x4aa6a8: classes **10, 25 e 38** (os tres
+`*_magician`) ganham slot 1 id 1177 e slot 9 id 1216; classe **49** (`orc_shaman`) ganha slot 1
+id 1001; qualquer outra nao ganha nenhum. O `macro` e a string vazia (0x503b38).
+
+### De onde vem a lista de itens iniciais
+
+**`Script/setting.txt`, bloco `initial_equipment_begin`/`_end`** — nao o `PC_parameter.txt` e nao
+o banco. As tres provas: o `PC_parameter.txt` nao contem a substring "item" em lugar nenhum; nao
+existe tabela nem procedure de item inicial no `dbscriptsSQL/`; e o bloco existe no `setting.txt`
+com uma chave por classe-base (`human_fighter`, `human_magician`, ... `dwarf_apprentice`) e a
+lista de itens por nome entre `[...]`.
+
+Quem le e o **L2Server**, em `CSetting::Load` (0x786f00, que abre `"..\Script\setting.txt"`), e
+quem consome e `CDB::RequestCreateInitItems` (0x51c910), lendo um `std::vector<int>` de um array
+por classe em `g_Setting + 0x20` (0xE285FB0, com `g_Setting = 0xE285F90`). A tabela
+nome-de-classe -> `ClassType` esta em 0xBFB5C0, e suas nove primeiras entradas sao exatamente as
+nove chaves do bloco, com os ids 0, 10, 18, 25, 31, 38, 44, 49, 53.
+
+**O que fica em aberto:** a instrucao que *escreve* nesse vetor nao foi localizada (nao ha
+referencia absoluta nem rip-relative a 0xE285FB0 fora do `RequestCreateInitItems`, o que e o
+esperado se a escrita e `this->m_arr[idx]` dentro do `CSetting::Load`). Resolve decompilando
+0x786f00. Entao: esta provado que e o unico lugar onde a lista existe, que o indice e a contagem
+de chaves batem, e que os ids de classe batem — mas nao ha prova direta da escrita.
+
+### Anomalias do oficial neste handler
+
+- **Leitura fora de limite.** O `count` vem do tamanho do vetor no emissor, fixado **antes** do
+  laco (0x51ca06), mas o blob so cresce quando o item passa pelas validacoes (0x51cce3). Com um
+  item invalido, o `count` fica maior que a lista enviada, e o CacheD — que le `count` vezes sem
+  saber o tamanho do pacote, porque o `Disassemble` nao recebe tamanho — consome o bloco de
+  equipamento como se fosse lista de itens e depois le 72 bytes **alem do fim**. **O porte recusa
+  o pacote nesse caso** em vez de reproduzir a leitura fora de limite.
+- **As tres respostas sao identicas**: `c(5) d(socket_id)` sai igual em sucesso, usuario
+  inexistente e armazem inexistente, e o caminho do armazem nulo **nao loga nada**. O
+  `CreateInitItemsPacket` do L2Server manda ao cliente `c(0x19) d(1)` incondicionalmente, ou seja
+  o cliente sempre ve sucesso.
+- **`count` e tratado como unsigned e sem teto** (`jbe` em 0x4694d9, `jb` em 0x4695d4): um pacote
+  forjado com `count = 0xFFFFFFFF` faria o oficial inserir em `user_item` em laco.
+- **O buffer de 18 ints e inicializado de forma incoerente**: 0x4693a6 poe `-1` so no primeiro
+  dword e o `memset` de 0x4693aa zera os outros 17. Com pacote curto os slots 1..17 ficam `0` em
+  vez de `-1`, e o laco de equipar chama `GetItemByType(0,0)` dezessete vezes.
+
+## `CreateItemPacket` (0x03) e `GetItemPacket` (0x07): codigo morto nesta build
+
+Vale registrar porque economiza trabalho:
+
+- **0x03** exige o formato `'c' + 11 'd'`. Essa string (`cddddddddddd`) existe **uma unica vez**
+  no `L2Server.exe`, em 0x9C0B78, e o unico site que a referencia (0x528510) empilha o opcode
+  **0x7e**, que no CacheD e o `RequestPing`. Nenhum lugar do L2Server manda opcode 3 ao CacheD.
+- **0x07** so responde com o opcode **0x12**, e 0x12 e um dos tres slots (0x12, 0x22, 0x54) que o
+  L2Server **nunca preenche** na tabela a partir de 0xbefc70. Todas as respostas do 0x07, erros
+  inclusive, sao descartadas em silencio.
+
 ## Dois catalogos que aceleram o resto
 
 ### `l2server_requests.tsv` — 272 funcoes `CDB::` do L2Server

@@ -156,7 +156,16 @@ decisão: pledge barra, builder apaga na hora, o resto fica pendente), **0x3b**
 `RequestRestoreCharacter`, **0x16** `RequestCharacterLogin`, **0x17** `RequestCharacterLogout`
 (com o tempo jogado calculado pelo CacheD, como no oficial).
 
-**Falta:** os outros 244 handlers, todos enumerados com nome, endereço e formato de request. A
+Portados também, com teste contra o PostgreSQL real: **0x08** `SaveCharacterPacket` (os 47 campos
+do request mapeados um por um, e as 44 colunas que a procedure escreve — nem `pledge_id`, que ela
+declara e não usa, nem `builder`, que não tem parâmetro) e **0x05** `CreateInitItems` (itens,
+equipamento pelos 18 slots com os três compostos, e os atalhos iniciais dependentes de classe).
+
+A lista de itens iniciais vem do **`Script/setting.txt`**, bloco `initial_equipment` — não do
+`PC_parameter.txt` nem do banco. Quem lê é o L2Server; o CacheD recebe os `item_type` já
+resolvidos. Falta escrever o leitor do `setting.txt` no `aden-script` para o lado do l2server.
+
+**Falta:** os outros 240 handlers, todos enumerados com nome, endereço e formato de request. A
 fila imediata é 0x05 `CreateInitItems`, 0x04 `LoadItemsPacket`, 0x08 `SaveCharacterPacket`, e a
 faxina dos personagens com prazo de delete vencido dentro do `LoadCharacterPacket`.
 Pendência pontual do 0x02: as faixas de caractere por idioma da tabela de salto em 0x4b0b64

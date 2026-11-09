@@ -1,5 +1,8 @@
 use crate::db::{CreateOutcome, NewCharacter, Store};
-use crate::model::Character;
+use crate::model::{
+    Character, EQUIP_SLOT_COUNT, EQUIP_SLOT_EMPTY, SHORTCUT_TYPE_ITEM, SaveCharacter, Shortcut,
+    TUTORIAL_GUIDE_ITEM_TYPE, initial_shortcuts,
+};
 use crate::{opcodes, replies};
 use aden_proto::cached;
 use aden_proto::game;
@@ -365,6 +368,201 @@ pub fn read_character_logout(payload: &[u8]) -> Result<i32, gs::GsError> {
     Ok(char_id)
 }
 
+pub fn read_save_character(payload: &[u8]) -> Result<SaveCharacter, GameError> {
+    let mut r = aden_proto::Reader::new(&payload[1..]);
+    let mut save = SaveCharacter {
+        char_id: r.read_d()?,
+        unused: r.read_d()?,
+        builder: r.read_d()?,
+        class: r.read_d()?,
+        world: r.read_d()?,
+        xloc: r.read_d()?,
+        yloc: r.read_d()?,
+        zloc: r.read_d()?,
+        hp: r.read_f()?,
+        mp: r.read_f()?,
+        max_hp: r.read_f()?,
+        max_mp: r.read_f()?,
+        cp: r.read_f()?,
+        max_cp: r.read_f()?,
+        sp: r.read_d()?,
+        exp: r.read_d()?,
+        lev: r.read_d()?,
+        align: r.read_d()?,
+        pk: r.read_d()?,
+        duel: r.read_d()?,
+        pkpardon: r.read_d()?,
+        ..SaveCharacter::default()
+    };
+    for slot in &mut save.equip {
+        *slot = r.read_d()?;
+    }
+    save.st_hair = r.read_d()?;
+    save.face_index = r.read_d()?;
+    save.hair_shape_index = r.read_d()?;
+    save.hair_color_index = r.read_d()?;
+    save.is_in_vehicle = r.read_d()?;
+    save.subjob_id = r.read_d()?;
+    for slot in &mut save.subjob_class {
+        *slot = r.read_d()?;
+    }
+    save.ssq_dawn_round = r.read_d()?;
+    Ok(save)
+}
+
+/// `SaveCharacterPacket` (0x469830). **Nao responde nada**: nem `CSocket::Send` nem `Assemble`
+/// aparecem no corpo, nem dentro do `CUser::Save` (0x4a77f0) ou do setter (0x49dcf0). Em caso de
+/// erro o unico sinal e o log.
+pub async fn save_character(store: &Store, save: &SaveCharacter) -> Result<(), crate::db::DbError> {
+    if !save.is_acceptable() {
+        log::warn!(
+            "Character save error[{}]. [{}][{}][{}][{}][{}]",
+            save.char_id,
+            save.unused,
+            save.hp,
+            save.mp,
+            save.max_hp,
+            save.max_mp
+        );
+        return Ok(());
+    }
+    if !store.save_character(save).await? {
+        log::warn!("Character save error");
+    }
+    Ok(())
+}
+
+pub const INIT_ITEM_AMOUNT: i32 = 1;
+pub const INVENTORY_WAREHOUSE: i32 = 0;
+pub const TUTORIAL_SHORTCUT_SLOT: i32 = 11;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CreateInitItemsRequest {
+    pub char_id: i32,
+    pub socket_id: i32,
+    pub item_types: Vec<i32>,
+    pub equip: [i32; EQUIP_SLOT_COUNT],
+}
+
+/// Request do `CreateInitItems` (0x469300): `"ddd"` (char_id, socket_id, count), depois `count`
+/// vezes `"d"` (item_type), depois um `"b"` de 72 bytes = 18 `item_type` por slot, com `-1`
+/// marcando vazio.
+///
+/// O oficial le `count` sem nenhum teto e sem saber o tamanho do pacote (`VDisassemble` nao
+/// recebe tamanho), o que com um `count` mentiroso o faz consumir o bloco de equipamento como se
+/// fosse lista de itens e depois ler 72 bytes alem do fim. O porte recusa o pacote nesse caso,
+/// em vez de reproduzir a leitura fora de limite — a diferenca esta registrada no README.
+pub fn read_create_init_items(payload: &[u8]) -> Result<CreateInitItemsRequest, GameError> {
+    let mut r = aden_proto::Reader::new(&payload[1..]);
+    let char_id = r.read_d()?;
+    let socket_id = r.read_d()?;
+    let count = r.read_d()?;
+    if count < 0 {
+        return Err(GameError::Wire(aden_proto::WireError::Eof));
+    }
+    let mut item_types = Vec::with_capacity(count as usize);
+    for _ in 0..count {
+        item_types.push(r.read_d()?);
+    }
+    let block = r.read_b(4 * EQUIP_SLOT_COUNT)?;
+    let mut equip = [EQUIP_SLOT_EMPTY; EQUIP_SLOT_COUNT];
+    for (slot, chunk) in block.chunks_exact(4).enumerate() {
+        equip[slot] = i32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+    }
+    Ok(CreateInitItemsRequest {
+        char_id,
+        socket_id,
+        item_types,
+        equip,
+    })
+}
+
+pub fn create_init_items_reply(socket_id: i32) -> Vec<u8> {
+    gs::assemble(&[
+        Field::C(replies::CREATE_INIT_ITEMS_PACKET),
+        Field::D(socket_id),
+    ])
+}
+
+/// `CreateInitItems` (0x469300). O CacheD **nao** le o `Script/setting.txt`: quem le e o
+/// L2Server (`CSetting::Load`, 0x786f00), que resolve os nomes do bloco `initial_equipment` em
+/// `item_type` e manda a lista pronta. Aqui so entra o efeito: criar cada item, equipar pelo
+/// bloco de 18 slots, salvar o personagem e registrar os atalhos iniciais.
+///
+/// A resposta e a **mesma** nos tres caminhos do oficial (sucesso, usuario inexistente,
+/// armazem inexistente): `c(5) d(socket_id)`.
+pub async fn create_init_items(
+    store: &Store,
+    request: &CreateInitItemsRequest,
+) -> Result<Vec<u8>, crate::db::DbError> {
+    let Some((class, subjob_id)) = store.class_and_subjob_of(request.char_id).await? else {
+        log::warn!("Cannot find user, id[{}]", request.char_id);
+        return Ok(create_init_items_reply(request.socket_id));
+    };
+
+    for item_type in &request.item_types {
+        let item_id = store
+            .create_item(
+                request.char_id,
+                *item_type,
+                INIT_ITEM_AMOUNT,
+                0,
+                0,
+                0,
+                0,
+                0,
+                INVENTORY_WAREHOUSE,
+            )
+            .await?;
+        log::debug!("item inicial {item_type} criado como {item_id}");
+    }
+
+    for (slot, item_type) in request.equip.iter().enumerate() {
+        if *item_type == EQUIP_SLOT_EMPTY {
+            continue;
+        }
+        match store
+            .item_of_type(request.char_id, *item_type, INVENTORY_WAREHOUSE)
+            .await?
+        {
+            Some(item_id) => store.set_equip(request.char_id, slot, item_id).await?,
+            None => log::warn!("Cannot find item. [{item_type}]"),
+        }
+    }
+
+    // `RegisterInitialShortcut` (0x4aa430) roda sempre, inclusive com a lista de itens vazia.
+    if let Some(item_id) = store
+        .item_of_type(
+            request.char_id,
+            TUTORIAL_GUIDE_ITEM_TYPE,
+            INVENTORY_WAREHOUSE,
+        )
+        .await?
+    {
+        store
+            .set_shortcut(
+                request.char_id,
+                subjob_id,
+                &Shortcut {
+                    slot: TUTORIAL_SHORTCUT_SLOT,
+                    kind: SHORTCUT_TYPE_ITEM,
+                    id: item_id,
+                },
+            )
+            .await?;
+    }
+    for s in initial_shortcuts(class) {
+        store.set_shortcut(request.char_id, subjob_id, &s).await?;
+    }
+
+    log::info!(
+        "{} item(ns) inicial(is) para o personagem {} (classe {class})",
+        request.item_types.len(),
+        request.char_id
+    );
+    Ok(create_init_items_reply(request.socket_id))
+}
+
 pub fn unimplemented(opcode: u8) -> String {
     let entry = opcodes::entry(opcode);
     match entry {
@@ -594,6 +792,136 @@ mod tests {
         let parsed = cached::read_character_list(&reply).unwrap();
         assert_eq!(parsed.count, 2);
         assert_eq!(game::char_ids(parsed.block, 2).unwrap(), vec![1, 2]);
+    }
+
+    #[test]
+    fn the_save_request_has_the_forty_seven_fields_of_the_official_format() {
+        let mut w = aden_proto::Writer::new();
+        w.write_c(opcodes::SAVE_CHARACTER_PACKET);
+        for value in [7i32, 0, 1, 10, 1, 100, 200, 300] {
+            w.write_d(value);
+        }
+        for value in [11.5f64, 12.5, 13.5, 14.5, 15.5, 16.5] {
+            w.write_f(value);
+        }
+        for value in 20i32..=52 {
+            w.write_d(value);
+        }
+        let body = w.into_bytes();
+        assert_eq!(body.len(), 1 + 41 * 4 + 6 * 8, "213 bytes na linha");
+        let save = read_save_character(&body).unwrap();
+        assert_eq!((save.char_id, save.unused, save.builder), (7, 0, 1));
+        assert_eq!((save.class, save.world), (10, 1));
+        assert_eq!((save.xloc, save.yloc, save.zloc), (100, 200, 300));
+        assert_eq!((save.hp, save.mp), (11.5, 12.5));
+        assert_eq!((save.max_hp, save.max_mp), (13.5, 14.5));
+        assert_eq!((save.cp, save.max_cp), (15.5, 16.5));
+        assert_eq!((save.sp, save.exp, save.lev), (20, 21, 22));
+        assert_eq!(
+            (save.align, save.pk, save.duel, save.pkpardon),
+            (23, 24, 25, 26)
+        );
+        assert_eq!(save.equip[0], 27, "st_underware");
+        assert_eq!(save.equip[14], 41, "st_both_hand");
+        assert_eq!(save.st_hair, 42);
+        assert_eq!(
+            (
+                save.face_index,
+                save.hair_shape_index,
+                save.hair_color_index
+            ),
+            (43, 44, 45)
+        );
+        assert_eq!(save.is_in_vehicle, 46);
+        assert_eq!(save.subjob_id, 47);
+        assert_eq!(save.subjob_class, [48, 49, 50, 51]);
+        assert_eq!(save.ssq_dawn_round, 52);
+    }
+
+    #[test]
+    fn the_save_validation_rejects_exactly_what_the_binary_rejects() {
+        let ok = SaveCharacter {
+            hp: 1.0,
+            mp: 1.0,
+            max_hp: 1.0,
+            max_mp: 1.0,
+            ..SaveCharacter::default()
+        };
+        assert!(ok.is_acceptable());
+        for mexer in [
+            |s: &mut SaveCharacter| s.hp = -0.5,
+            |s: &mut SaveCharacter| s.mp = -0.5,
+            |s: &mut SaveCharacter| s.max_hp = -0.5,
+            |s: &mut SaveCharacter| s.max_mp = -0.5,
+            |s: &mut SaveCharacter| s.lev = -1,
+            |s: &mut SaveCharacter| s.align = -1,
+            |s: &mut SaveCharacter| s.pk = -1,
+        ] {
+            let mut ruim = ok.clone();
+            mexer(&mut ruim);
+            assert!(!ruim.is_acceptable());
+        }
+        // o que o oficial NAO checa
+        for mexer in [
+            |s: &mut SaveCharacter| s.cp = -1.0,
+            |s: &mut SaveCharacter| s.max_cp = -1.0,
+            |s: &mut SaveCharacter| s.sp = -1,
+            |s: &mut SaveCharacter| s.exp = -1,
+            |s: &mut SaveCharacter| s.duel = -1,
+            |s: &mut SaveCharacter| s.pkpardon = -1,
+            |s: &mut SaveCharacter| s.xloc = -1,
+        ] {
+            let mut passa = ok.clone();
+            mexer(&mut passa);
+            assert!(passa.is_acceptable(), "o oficial nao checa este campo");
+        }
+    }
+
+    #[test]
+    fn the_init_items_request_reads_the_list_then_the_seventy_two_byte_block() {
+        let mut w = aden_proto::Writer::new();
+        w.write_c(opcodes::CREATE_INIT_ITEMS);
+        w.write_d(7);
+        w.write_d(55);
+        w.write_d(3);
+        for t in [68i32, 219, 26] {
+            w.write_d(t);
+        }
+        let mut block = [EQUIP_SLOT_EMPTY; EQUIP_SLOT_COUNT];
+        block[7] = 68;
+        block[10] = 26;
+        for value in block {
+            w.write_d(value);
+        }
+        let parsed = read_create_init_items(&w.into_bytes()).unwrap();
+        assert_eq!(parsed.char_id, 7);
+        assert_eq!(parsed.socket_id, 55);
+        assert_eq!(parsed.item_types, vec![68, 219, 26]);
+        assert_eq!(parsed.equip[7], 68);
+        assert_eq!(parsed.equip[10], 26);
+        assert_eq!(parsed.equip[0], EQUIP_SLOT_EMPTY);
+    }
+
+    #[test]
+    fn a_lying_count_is_refused_instead_of_reading_past_the_packet() {
+        let mut w = aden_proto::Writer::new();
+        w.write_c(opcodes::CREATE_INIT_ITEMS);
+        w.write_d(7);
+        w.write_d(55);
+        w.write_d(1000);
+        w.write_d(68);
+        assert!(read_create_init_items(&w.into_bytes()).is_err());
+        let mut w = aden_proto::Writer::new();
+        w.write_c(opcodes::CREATE_INIT_ITEMS);
+        w.write_d(7);
+        w.write_d(55);
+        w.write_d(-1);
+        assert!(read_create_init_items(&w.into_bytes()).is_err());
+    }
+
+    #[test]
+    fn the_init_items_reply_is_the_same_on_every_path() {
+        assert_eq!(create_init_items_reply(55), vec![0x05, 55, 0, 0, 0]);
     }
 
     #[test]

@@ -195,6 +195,17 @@ impl Link {
         payload
     }
 
+    fn read_or_log(&mut self) -> Vec<u8> {
+        let mut header = [0u8; gs::HEADER];
+        if self.stream.read_exact(&mut header).is_err() {
+            panic!("cached nao respondeu, log:\n{}", self.tail());
+        }
+        let len = gs::body_len(header, OFFSET).unwrap();
+        let mut payload = vec![0u8; len];
+        self.stream.read_exact(&mut payload).unwrap();
+        payload
+    }
+
     fn tail(&self) -> String {
         std::fs::read_to_string(&self.log).unwrap_or_default()
     }
@@ -624,5 +635,216 @@ fn a_pending_delete_inside_the_grace_period_survives_and_counts_down() {
     assert!(
         (604_800 - um_dia - 120..=604_800 - um_dia + 120).contains(&left),
         "faltam ~6 dias, veio {left}"
+    );
+}
+
+fn save_request(f: &Fixture, char_id: i32) -> Vec<u8> {
+    let mut w = aden_proto::Writer::new();
+    w.write_c(0x08);
+    let _ = f;
+    // 1..8: char_id, nao usado, builder, class, world, x, y, z
+    for value in [char_id, 0, 0, 7, 2, 111, 222, 333] {
+        w.write_d(value);
+    }
+    // 9..14: hp, mp, max_hp, max_mp, cp, max_cp
+    for value in [50.5f64, 40.5, 300.7, 200.2, 30.5, 90.5] {
+        w.write_f(value);
+    }
+    // 15..21: sp, exp, lev, align, pk, duel, pkpardon
+    for value in [500i32, 6000, 33, 4, 5, 6, 7] {
+        w.write_d(value);
+    }
+    // 22..36: os 15 slots, 37: st_hair
+    for value in 801i32..=816 {
+        w.write_d(value);
+    }
+    // 38..40: face, hair_shape, hair_color
+    for value in [9i32, 8, 7] {
+        w.write_d(value);
+    }
+    // 41..47: is_in_vehicle, subjob_id, subjob0..3, ssq_dawn_round
+    for value in [1i32, 3, 71, 72, 73, 74, 5] {
+        w.write_d(value);
+    }
+    w.into_bytes()
+}
+
+#[test]
+#[ignore]
+fn saving_a_character_writes_the_forty_four_columns_the_procedure_writes() {
+    let f = seed();
+    let mut link = Link::start();
+    let body = save_request(&f, f.free);
+    assert_eq!(body.len(), 1 + 41 * 4 + 6 * 8, "213 bytes na linha");
+    link.send(&body);
+    link.quiet();
+
+    assert_eq!(
+        psql(&format!(
+            "SELECT subjob_id, class, world, xloc, yloc, zloc, isinvehicle, hp, mp,
+                    max_hp, max_mp, sp, exp, lev, align, pk, duel, pkpardon,
+                    st_underware, st_both_hand, st_hair,
+                    face_index, hair_shape_index, hair_color_index, ssq_dawn_round,
+                    subjob0_class, subjob1_class, subjob2_class, subjob3_class, cp, max_cp
+               FROM lin2world.user_data WHERE char_id = {}",
+            f.free
+        )),
+        "3|7|2|111|222|333|1|50.5|40.5|301|200|500|6000|33|4|5|6|7|801|815|816|9|8|7|5|71|72|73|74|30.5|90.5",
+        "max_hp e max_mp arredondam porque as colunas sao int, como no original"
+    );
+
+    // O pledge_id e o builder nao entram: a procedure declara @pledge_id e nao usa, e nao tem
+    // parametro de builder.
+    assert_eq!(
+        psql(&format!(
+            "SELECT pledge_id, builder FROM lin2world.user_data WHERE char_id = {}",
+            f.free
+        )),
+        "0|0"
+    );
+}
+
+#[test]
+#[ignore]
+fn a_save_with_a_negative_field_the_binary_checks_is_dropped_whole() {
+    let f = seed();
+    let mut link = Link::start();
+    link.send(&save_request(&f, f.free));
+    link.quiet();
+    assert_eq!(
+        psql(&format!(
+            "SELECT lev FROM lin2world.user_data WHERE char_id = {}",
+            f.free
+        )),
+        "33"
+    );
+
+    // align negativo mata o save inteiro (0x469ba3), mesmo com todo o resto valido.
+    let mut body = save_request(&f, f.free);
+    let align_em = 1 + 8 * 4 + 6 * 8 + 3 * 4;
+    body[align_em..align_em + 4].copy_from_slice(&(-1i32).to_le_bytes());
+    let lev_em = 1 + 8 * 4 + 6 * 8 + 2 * 4;
+    body[lev_em..lev_em + 4].copy_from_slice(&99i32.to_le_bytes());
+    link.send(&body);
+    link.quiet();
+    assert_eq!(
+        psql(&format!(
+            "SELECT lev FROM lin2world.user_data WHERE char_id = {}",
+            f.free
+        )),
+        "33",
+        "o lev novo nao entrou porque o align negativo derrubou o pacote"
+    );
+}
+
+#[test]
+#[ignore]
+fn the_initial_items_land_in_the_inventory_equipped_and_shortcut() {
+    let f = seed();
+    psql(&format!(
+        "UPDATE lin2world.user_data SET class = 10, subjob_id = 0 WHERE char_id = {};
+         DELETE FROM lin2world.shortcut_data WHERE char_id = {}",
+        f.free, f.free
+    ));
+    let mut link = Link::start();
+
+    // A lista do human_magician no setting.txt, mais o tutorial_guide (5588) para o atalho.
+    let itens = [100i32, 1101, 1104, 44, 6407, 5588];
+    let mut w = aden_proto::Writer::new();
+    w.write_c(0x05);
+    w.write_d(f.free);
+    w.write_d(61);
+    w.write_d(itens.len() as i32);
+    for t in itens {
+        w.write_d(t);
+    }
+    let mut bloco = [-1i32; 18];
+    bloco[10] = 1101; // tunic_of_devotion no peito
+    bloco[11] = 1104; // hose_of_devotion nas pernas
+    bloco[6] = 44; // leather_helmet na cabeca
+    for v in bloco {
+        w.write_d(v);
+    }
+    link.send(&w.into_bytes());
+
+    let reply = link.read_or_log();
+    assert_eq!(reply, vec![0x05, 61, 0, 0, 0], "c(5) d(socket)");
+
+    assert_eq!(
+        psql(&format!(
+            "SELECT count(*) FROM lin2world.user_item WHERE char_id = {} AND warehouse = 0",
+            f.free
+        )),
+        "6",
+        "um item por entrada da lista"
+    );
+    assert_eq!(
+        psql(&format!(
+            "SELECT amount, enchant, eroded, bless, ident, wished FROM lin2world.user_item
+              WHERE char_id = {} AND item_type = 100",
+            f.free
+        )),
+        "1|0|0|0|0|0",
+        "amount 1 e o resto zero, como o CreateInitItems passa"
+    );
+
+    let equipado = psql(&format!(
+        "SELECT ud.st_chest = i1.item_id, ud.st_legs = i2.item_id, ud.st_head = i3.item_id
+           FROM lin2world.user_data ud
+           JOIN lin2world.user_item i1 ON i1.char_id = ud.char_id AND i1.item_type = 1101
+           JOIN lin2world.user_item i2 ON i2.char_id = ud.char_id AND i2.item_type = 1104
+           JOIN lin2world.user_item i3 ON i3.char_id = ud.char_id AND i3.item_type = 44
+          WHERE ud.char_id = {}",
+        f.free
+    ));
+    assert_eq!(
+        equipado, "t|t|t",
+        "os tres slots apontam para os itens criados"
+    );
+
+    // Classe 10 e magician: ganha os atalhos de skill 1177 e 1216, mais os tres de acao e o item.
+    assert_eq!(
+        psql(&format!(
+            "SELECT slotnum||':'||shortcut_type||':'||shortcut_id FROM lin2world.shortcut_data
+              WHERE char_id = {} ORDER BY slotnum",
+            f.free
+        )),
+        "0:3:2\n1:2:1177\n3:3:5\n9:2:1216\n10:3:0\n11:1:".to_string()
+            + &psql(&format!(
+                "SELECT item_id FROM lin2world.user_item WHERE char_id = {} AND item_type = 5588",
+                f.free
+            )),
+        "o atalho 11 aponta para o tutorial_guide criado"
+    );
+}
+
+#[test]
+#[ignore]
+fn a_warrior_gets_no_skill_shortcut() {
+    let f = seed();
+    psql(&format!(
+        "UPDATE lin2world.user_data SET class = 0, subjob_id = 0 WHERE char_id = {};
+         DELETE FROM lin2world.shortcut_data WHERE char_id = {}",
+        f.free, f.free
+    ));
+    let mut link = Link::start();
+    let mut w = aden_proto::Writer::new();
+    w.write_c(0x05);
+    w.write_d(f.free);
+    w.write_d(62);
+    w.write_d(0);
+    for _ in 0..18 {
+        w.write_d(-1);
+    }
+    link.send(&w.into_bytes());
+    assert_eq!(link.read(), vec![0x05, 62, 0, 0, 0]);
+    assert_eq!(
+        psql(&format!(
+            "SELECT slotnum||':'||shortcut_type||':'||shortcut_id FROM lin2world.shortcut_data
+              WHERE char_id = {} ORDER BY slotnum",
+            f.free
+        )),
+        "0:3:2\n3:3:5\n10:3:0",
+        "so os tres de acao; sem itens, sem atalho de item"
     );
 }

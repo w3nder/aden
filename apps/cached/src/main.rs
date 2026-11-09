@@ -117,6 +117,17 @@ async fn handle(ctx: &Arc<Ctx>, opcode: u8, payload: &[u8]) -> Result<Vec<Vec<u8
                 handlers::create_character(&ctx.store, &request, ctx.name_charset_code).await?,
             ])
         }
+        opcodes::CREATE_INIT_ITEMS => {
+            let request = handlers::read_create_init_items(payload)?;
+            Ok(vec![
+                handlers::create_init_items(&ctx.store, &request).await?,
+            ])
+        }
+        opcodes::SAVE_CHARACTER_PACKET => {
+            let save = handlers::read_save_character(payload)?;
+            handlers::save_character(&ctx.store, &save).await?;
+            Ok(Vec::new())
+        }
         opcodes::DELETE_CHARACTER_PACKET => {
             let request = handlers::read_delete(payload)?;
             Ok(vec![

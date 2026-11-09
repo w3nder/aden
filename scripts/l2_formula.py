@@ -185,7 +185,11 @@ class Trace:
             self.branches.append(f"compara {left} com {right}")
             return
         if m.startswith("j") and m != "jmp":
-            self.branches.append(f"{m} em {ins.address:#x}")
+            # Desvio antes da primeira operacao de ponto flutuante e da guarda de pilha,
+            # nao da formula. Contar aquele dava "1 desvio nao resolvido" em funcao que
+            # na verdade e tronco reto.
+            if self.xmm:
+                self.branches.append(f"{m} em {ins.address:#x}")
             return
         if m == "xorpd" and len(ops) == 2 and ops[0] == ops[1]:
             self.xmm[target] = "0.0"

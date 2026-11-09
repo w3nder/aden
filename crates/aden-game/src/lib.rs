@@ -1,3 +1,4 @@
+pub mod generated;
 pub mod combat;
 pub mod geo;
 pub mod movement;

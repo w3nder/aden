@@ -10,12 +10,18 @@ Leia, nesta ordem:
 
 Ordem de autoridade, sem exceção:
 
-1. **Cliente C4 656** (`engine.dll`) — o contrato de fio.
-2. **Binários oficiais C4** (`../C4L2OFF/`) — o comportamento. Cita endereço em `docs/evidence/`.
+1. **Para pacote que o servidor EMITE, manda o emissor do servidor.** O cliente só diz o que ele
+   *tolera* ler, e os leitores do C4 aceitam corpo curto — então usar o cliente como fonte do
+   layout de emissão deixa passar erro. Isso já custou três: `LoginOk` de 49 bytes quando o C4
+   manda 37, entrada de `ServerList` de 21 bytes quando o `Frame3` tem 20, e deslocamento de
+   tamanho 0 quando o `PacketSizeType` da config é 3.
+2. **Cliente C4 656** (`engine.dll`) — o contrato de fio do que o servidor **recebe**, e
+   conferência cruzada do resto.
+3. **Binários oficiais C4** (`../C4L2OFF/`) — o comportamento. Cita endereço em `docs/evidence/`.
    Comece sempre por `docs/evidence/symbols/<binario>.tsv` e por
    `scripts/pe_probe.py --bin X string/xref/fn`. `L2AuthD.pdb` e `NPCExt.pdb` são PDBs reais.
-3. **Dado oficial C4** (`../C4L2OFF/Script/`, `ai.obj`, `dbscriptsSQL/`) — lido como é.
-4. **`../L2OFF162`** (fonte C++ oficial, Interlude) — mapa de arquitetura e nomes de função.
+4. **Dado oficial C4** (`../C4L2OFF/Script/`, `ai.obj`, `dbscriptsSQL/`) — lido como é.
+5. **`../L2OFF162`** (fonte C++ oficial, Interlude) — mapa de arquitetura e nomes de função.
 
 Oráculos, nunca verdade: L2J e forks, l2cpp, l2auth, NodeL2, `C4Extender`/`ExtC4.dll`.
 

@@ -52,16 +52,23 @@ pub struct ServerEntry {
     pub max_players: u16,
     pub online: bool,
     pub flags: u32,
-    pub brackets: bool,
 }
+
+pub const SERVER_ENTRY_LEN: usize = 20;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct LoginOk {
     pub key: SessionKey,
-    pub flags: u32,
-    pub forbidden: [u8; 16],
-    pub reserved: [i32; 5],
+    pub update_key: i32,
+    pub update_key2: i32,
+    pub flags: i32,
+    pub param4: i32,
+    pub param5: i32,
+    pub login_user_40: i32,
+    pub login_user_3c: i32,
 }
+
+pub const LOGIN_OK_LEN: usize = 37;
 
 pub fn init(session_id: u32, protocol: u32) -> Vec<u8> {
     let mut w = Writer::new();
@@ -76,13 +83,13 @@ pub fn login_ok(ok: &LoginOk) -> Vec<u8> {
     w.write_c(S_LOGIN_OK);
     w.write_d(ok.key.a as i32);
     w.write_d(ok.key.b as i32);
-    w.write_d(ok.reserved[0]);
-    w.write_d(ok.reserved[1]);
-    w.write_d(ok.flags as i32);
-    w.write_d(ok.reserved[2]);
-    w.write_d(ok.reserved[3]);
-    w.write_d(ok.reserved[4]);
-    w.write_b(&ok.forbidden);
+    w.write_d(ok.update_key);
+    w.write_d(ok.update_key2);
+    w.write_d(ok.flags);
+    w.write_d(ok.param4);
+    w.write_d(ok.param5);
+    w.write_d(ok.login_user_40);
+    w.write_d(ok.login_user_3c);
     w.into_bytes()
 }
 
@@ -118,11 +125,12 @@ pub fn server_fail(reason: u32) -> Vec<u8> {
     w.into_bytes()
 }
 
-pub fn play_ok(key: SessionKey) -> Vec<u8> {
+pub fn play_ok(game_token: i32, account_id: i32, server_id: u8) -> Vec<u8> {
     let mut w = Writer::new();
     w.write_c(S_PLAY_OK);
-    w.write_d(key.a as i32);
-    w.write_d(key.b as i32);
+    w.write_d(game_token);
+    w.write_d(account_id);
+    w.write_c(server_id);
     w.into_bytes()
 }
 
@@ -141,7 +149,6 @@ pub fn server_list(servers: &[ServerEntry], last: u8) -> Vec<u8> {
         w.write_h(s.max_players);
         w.write_c(u8::from(s.online));
         w.write_d(s.flags as i32);
-        w.write_c(u8::from(s.brackets));
     }
     w.into_bytes()
 }
@@ -238,7 +245,7 @@ mod tests {
     }
 
     #[test]
-    fn server_list_matches_the_layout_taken_from_the_client() {
+    fn server_list_entries_are_twenty_bytes_like_frame3() {
         let servers = [
             ServerEntry {
                 id: 9,
@@ -250,7 +257,6 @@ mod tests {
                 max_players: 0x5678,
                 online: false,
                 flags: 0x0403_0201,
-                brackets: true,
             },
             ServerEntry {
                 id: 3,
@@ -262,32 +268,51 @@ mod tests {
                 max_players: 0x1388,
                 online: true,
                 flags: 0x0807_0605,
-                brackets: false,
             },
         ];
+        let body = server_list(&servers, 9);
+        assert_eq!(body.len(), 3 + 2 * SERVER_ENTRY_LEN);
+        assert_eq!(&body[..3], &[S_SERVER_LIST, 2, 9]);
         let expected = [
-            4u8, 2, 9, 9, 127, 0, 0, 1, 0x61, 0x1e, 0, 0, 0, 1, 0x34, 0x12, 0x78, 0x56, 0, 1, 2, 3,
-            4, 1, 3, 10, 20, 30, 40, 0x62, 0x1e, 0, 0, 18, 0, 0x45, 0x03, 0x88, 0x13, 1, 5, 6, 7,
-            8, 0,
+            9u8, 127, 0, 0, 1, 0x61, 0x1e, 0, 0, 0, 1, 0x34, 0x12, 0x78, 0x56, 0, 1, 2, 3, 4, 3,
+            10, 20, 30, 40, 0x62, 0x1e, 0, 0, 18, 0, 0x45, 0x03, 0x88, 0x13, 1, 5, 6, 7, 8,
         ];
-        assert_eq!(server_list(&servers, 9), expected);
+        assert_eq!(&body[3..], expected);
     }
 
     #[test]
-    fn login_ok_matches_the_layout_taken_from_the_client() {
+    fn login_ok_is_nine_dwords_like_reg_account() {
         let ok = LoginOk {
-            key: SessionKey { a: 11, b: 22 },
+            key: SessionKey {
+                a: 990001,
+                b: 0xbeef,
+            },
+            update_key: 11,
+            update_key2: 22,
             flags: 0x3ea,
-            forbidden: std::array::from_fn(|i| i as u8 + 1),
-            reserved: [0, 0, 0, 0, 2],
+            param4: 33,
+            param5: 44,
+            login_user_40: 55,
+            login_user_3c: 66,
         };
-        let mut expected = vec![3u8];
-        for value in [11u32, 22, 0, 0, 0x3ea, 0, 0, 2] {
+        let body = login_ok(&ok);
+        assert_eq!(body.len(), LOGIN_OK_LEN);
+        assert_eq!(body[0], S_LOGIN_OK);
+        let mut expected = vec![S_LOGIN_OK];
+        for value in [990001i32, 0xbeef, 11, 22, 0x3ea, 33, 44, 55, 66] {
             expected.extend_from_slice(&value.to_le_bytes());
         }
-        expected.extend((0..16u8).map(|b| b + 1));
-        assert_eq!(login_ok(&ok), expected);
-        assert_eq!(login_ok(&ok).len(), 49);
+        assert_eq!(body, expected);
+    }
+
+    #[test]
+    fn play_ok_carries_the_game_token_the_account_and_the_server() {
+        let body = play_ok(0x1122_3344, 990001, 7);
+        assert_eq!(body.len(), 10);
+        assert_eq!(body[0], S_PLAY_OK);
+        assert_eq!(&body[1..5], &0x1122_3344i32.to_le_bytes());
+        assert_eq!(&body[5..9], &990001i32.to_le_bytes());
+        assert_eq!(body[9], 7);
     }
 
     #[test]

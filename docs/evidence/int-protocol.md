@@ -27,8 +27,12 @@ size = buf[0] + 1 + buf[1] * 0x100 - DAT_00478558
 ```
 
 Cabeçalho de 2 bytes little-endian; o **tamanho do payload é o cabeçalho + 1**, menos um
-deslocamento de configuração (`PacketSizeType` no `config.txt`; 0 nesta distribuição). Fora de
-`1..=0x2000` a conexão fecha com `"%d: bad packet size %d"`.
+deslocamento de configuração. Esse deslocamento é o `PacketSizeType` do `config.txt`, que nesta
+distribuição vale **3** — e com 3 a conta vira `cabeçalho = payload + 2`, isto é, "o tamanho
+inclui o cabeçalho", a mesma regra do canal do cliente. A prova de que o valor é 3 está em
+`FUN_438da3`, o handler do `RequestServerList`, que escreve o cabeçalho como
+`DAT_00478558 + tamanho_do_quadro`. Fora de `1..=0x2000` a conexão fecha com
+`"%d: bad packet size %d"`.
 
 De `CIPSocket::Send` (0x4262fa), o lado emissor confirma: escreve `tamanho - 1` nos dois bytes e
 manda `tamanho + 2` no total.
@@ -159,6 +163,18 @@ O porte faz igual — a conexão só é aceita se o IP de origem bate com um `[[
 | `the_game_server_can_refuse_and_the_reason_reaches_the_client` | `AuthPlayFail` razão 15 chega ao cliente como `PlayFail` 15 |
 | `without_a_game_server_the_client_gets_server_down` | servidor offline na lista e `PlayFail` razão 8 |
 | `the_game_server_ping_is_answered_with_the_same_token` | opcode 8 devolve opcode 4 com o mesmo dword |
+
+## Os quatro dwords do `AboutToPlay`
+
+`AccountDB::AboutToPlay` manda `(0, accountId, nome, param_3, param_4, param_5, param_9)`, e o
+mesmo pacote sai de `AccountDB::RegAccount` como
+`(0, accountId, nome, param_4, LoginUser+0x3c, LoginUser+0x40, LoginUser+0xc)`. Cruzando os dois,
+os três últimos dwords são campos do `LoginUser` e o primeiro é um parâmetro do chamador — e
+**nenhum deles é o md5key nem a chave de jogo**. O porte manda zero nos quatro e isso está
+anotado: a semântica fecha lendo `AccountDB::FindAccount` e o layout do `LoginUser`.
+
+O game server não precisa do md5key: quem confere o md5key é o AuthD, em `FUN_438a69`. O que o
+game server valida é o token que ele mesmo emitiu no `CDB::RequestLogin`.
 
 ## Em aberto, com o alvo nomeado
 

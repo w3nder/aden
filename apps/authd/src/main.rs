@@ -88,7 +88,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             max_players: s.max_players,
             online: true,
             flags: 0,
-            brackets: s.brackets,
         })
         .collect();
 
@@ -270,7 +269,9 @@ async fn serve(mut stream: TcpStream, peer: SocketAddr, ctx: Arc<Ctx>) -> Result
                     bound.account
                 );
                 let reply = match outcome {
-                    PlayOutcome::Ok => login::play_ok(bound.play_key),
+                    PlayOutcome::Ok { game_token } => {
+                        login::play_ok(game_token, bound.account_id, server_id)
+                    }
                     PlayOutcome::Fail(reason) => login::play_fail_code(reason),
                     PlayOutcome::Unreachable => login::play_fail_code(PLAY_FAIL_SERVER_DOWN),
                 };
@@ -284,14 +285,7 @@ async fn serve(mut stream: TcpStream, peer: SocketAddr, ctx: Arc<Ctx>) -> Result
 
 async fn handoff(ctx: &Arc<Ctx>, session: &Session, server_id: u8) -> PlayOutcome {
     let waiting = ctx.gate.park(session.account_id);
-    let payload = gs::about_to_play(
-        session.account_id,
-        session.account.as_bytes(),
-        0,
-        session.play_key.a as i32,
-        session.play_key.b as i32,
-        0,
-    );
+    let payload = gs::about_to_play(session.account_id, session.account.as_bytes(), 0, 0, 0, 0);
     if !ctx.links.send(server_id, payload) {
         ctx.gate.abandon(session.account_id);
         return PlayOutcome::Unreachable;

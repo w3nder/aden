@@ -5,7 +5,7 @@ use tokio::sync::{mpsc, oneshot};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlayOutcome {
-    Ok,
+    Ok { game_token: i32 },
     Fail(u8),
     Unreachable,
 }
@@ -159,10 +159,10 @@ mod tests {
         let gate = PlayGate::new();
         let rx = gate.park(990001);
         assert_eq!(gate.len(), 1);
-        assert!(gate.resolve(990001, PlayOutcome::Ok));
-        assert_eq!(rx.await.unwrap(), PlayOutcome::Ok);
+        assert!(gate.resolve(990001, PlayOutcome::Ok { game_token: 7 }));
+        assert_eq!(rx.await.unwrap(), PlayOutcome::Ok { game_token: 7 });
         assert!(gate.is_empty());
-        assert!(!gate.resolve(990001, PlayOutcome::Ok));
+        assert!(!gate.resolve(990001, PlayOutcome::Ok { game_token: 7 }));
         let _rx = gate.park(7);
         gate.abandon(7);
         assert!(gate.is_empty());

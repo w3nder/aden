@@ -6,11 +6,31 @@ Portado em `crates/aden-crypto`, `crates/aden-proto`, `crates/aden-auth` e `apps
 
 | O que | De onde |
 |---|---|
-| Formato dos pacotes de login | handlers do `engine.dll` do cliente C4, já extraídos em `killer-web/crates/l2-net/src/login/` |
+| Formato dos pacotes que o servidor **emite** | os emissores do próprio `L2AuthD.exe` (ver a seção de correção) |
+| Formato dos pacotes que o servidor **recebe** | handlers do `engine.dll` do cliente C4, extraídos em `killer-web/crates/l2-net/src/login/` |
 | Cripto do login | mesma origem: Blowfish-LE com chave estática de 21 bytes |
 | Verificação de senha | `CAccount::CheckPassword` em `0x401acf` e `EncPwd` no `L2AuthD.exe`, com os nomes do PDB de build original |
 | Estado da conta | `CAccount::Load` em `0x4012a9` → `{CALL dbo.ap_GStat (?,?,?,?,?,?,?,?,?,?) }` |
 | Configuração | `C4L2OFF/C4_L2AuthD/etc/config.txt` |
+
+## Correção: o cliente não serve de fonte para o que o servidor emite
+
+A primeira versão deste porte tirou os layouts de emissão do cliente. Os leitores do C4 toleram
+corpo curto, então o cliente aceitava tanto o layout certo quanto o errado, e três erros passaram:
+
+| O que eu fiz | O que o binário emite | Onde está a prova |
+|---|---|---|
+| `LoginOk` com 8 dwords e 16 bytes de nomes proibidos (49 bytes) | `"cddddddddd"` — opcode e **9 dwords**, 37 bytes, sem os 16 bytes | `AccountDB::RegAccount` (0x4025de), formato em 0x4672bc |
+| entrada de `ServerList` com 21 bytes, com um byte `brackets` no fim | **20 bytes**, sem `brackets` | `CServerList::MakeServerListFrame3` (0x434a4f), passo `0x14` |
+| deslocamento de tamanho 0 no canal do game server | **3**, de `PacketSizeType` | `FUN_438da3`: `local_24 = DAT_00478558 + tamanho_do_quadro` |
+
+A terceira é a que amarra tudo: com deslocamento 3, `cabeçalho = payload + 2` — ou seja "o tamanho
+inclui o cabeçalho", **a mesma regra nos dois canais**. Com 0 eu tinha duas regras diferentes e
+nenhuma das duas casava com o cliente.
+
+E o `Frame3` é o que o C4 usa: o handler do `RequestServerList` fixa o índice em `3`
+(`local_844 = '\x03'`) e indexa as tabelas de quadro em 0x480dec/0x480e14 com ele. `Frame1` tem
+passo 16 e `Frame2` tem 56 com nome em UTF-16 — são outras versões de protocolo.
 
 ## Envelope e cripto
 
@@ -114,8 +134,30 @@ servidor -> PlayOk (chave de jogo)
 Chave de login errada encerra a conexão. A sessão guarda conta, chave de login, chave de jogo e o
 servidor escolhido, com validade de 5 minutos — é ela que o `l2server` vai consultar.
 
-Do `LoginOk`, o cliente lê a chave (palavras 0 e 1), as marcas (palavra 4) e os 16 bytes de nomes
-proibidos; as palavras 2, 3, 5, 6 e 7 ele ignora, e o porte as expõe como `reserved`, em zero.
+### `LoginOk`, campo por campo, do emissor
+
+`AccountDB::RegAccount` monta `"cddddddddd"` com:
+
+| campo | origem |
+|---|---|
+| d1 | id da conta — é por ele que o `FindAccount` acha a conta depois |
+| d2 | **`CSocketServerEx::GetMd5Key(socket)`**, o campo `+0xa0` do socket do cliente |
+| d3, d4 | `g_updateKey`, `g_updateKey2` |
+| d5 | `LoginUser+0xc` — é o que o cliente lê como `flags` |
+| d6, d7 | `param_4`, `param_5` do `RegAccount` |
+| d8, d9 | `LoginUser+0x40`, `LoginUser+0x3c` |
+
+O `md5key` tem um segundo papel: `CSocketServerEx::OnCreate` (0x439c87) deriva dele a chave XOR
+com `chave_alta = (md5key >> 31) | 0x87546ca1` — **a mesma derivação do XOR do servidor de jogo**.
+É o caminho usado quando `NewEncrypt = true`; esta distribuição tem `false`, e aí o login usa o
+Blowfish estático e o `md5key` fica só como token da sessão.
+
+### `PlayOk` vem do canal do game server
+
+Formato `"cddc"` (0x46a194), emitido pelo handler do opcode 0 do canal do game server
+(`FUN_40f680`), com `(opcode 7, segundo dword que o servidor mandou, id da conta, id do servidor)`.
+Ou seja **o game server escolhe o token de jogo** — o AuthD só repassa. Ver
+[`int-protocol.md`](int-protocol.md).
 
 ## Teste de ponta a ponta
 

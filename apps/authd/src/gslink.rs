@@ -101,8 +101,11 @@ async fn pump_reads(
             }
             gs::GS_REQUEST_LOGIN => {
                 let account_id = fields.d()?;
-                let _ = fields.d();
-                if !shared.gate.resolve(account_id, PlayOutcome::Ok) {
+                let game_token = fields.d()?;
+                if !shared
+                    .gate
+                    .resolve(account_id, PlayOutcome::Ok { game_token })
+                {
                     log::debug!("server {id} acked account {account_id} with nobody waiting");
                 }
             }

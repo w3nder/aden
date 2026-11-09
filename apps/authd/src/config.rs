@@ -23,7 +23,7 @@ pub struct Net {
 pub struct Game {
     pub id: u32,
     pub protocol: u32,
-    #[serde(default)]
+    #[serde(default = "default_packet_size_offset")]
     pub packet_size_offset: u16,
     #[serde(default)]
     pub require_subscription: bool,
@@ -46,12 +46,14 @@ pub struct Server {
     pub pvp: bool,
     #[serde(default = "default_max")]
     pub max_players: u16,
-    #[serde(default)]
-    pub brackets: bool,
 }
 
 fn default_timeout() -> u64 {
     60
+}
+
+fn default_packet_size_offset() -> u16 {
+    3
 }
 
 fn default_max() -> u16 {
@@ -92,7 +94,7 @@ mod tests {
         assert_eq!(config.servers[0].port, 7777);
         assert_eq!(config.net.socket_timeout_secs, 60);
         assert_eq!(config.net.gs_bind, "0.0.0.0:2104");
-        assert_eq!(config.game.packet_size_offset, 0);
+        assert_eq!(config.game.packet_size_offset, 3);
     }
 
     #[test]

@@ -6,7 +6,7 @@ socket_timeout_secs = 60
 [game]
 id = 8
 protocol = 30810
-packet_size_offset = 0
+packet_size_offset = 3
 require_subscription = false
 
 [db]
@@ -20,4 +20,3 @@ port = 7777
 age = 0
 pvp = false
 max_players = 5000
-brackets = false

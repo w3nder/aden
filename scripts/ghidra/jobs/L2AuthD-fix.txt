@@ -1,0 +1,2 @@
+gregex ^CSocketServerEx::GetMd5Key
+gregex ^CServerList::MakeServerListFrame

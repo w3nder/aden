@@ -210,8 +210,9 @@ fn full_c4_login_handshake() {
     let ok = client.read();
     assert_eq!(ok[0], login::S_LOGIN_OK, "body {ok:02x?}");
     assert!(
-        ok.len() >= 49,
-        "LoginOk carries 49 bytes plus blowfish padding, got {}",
+        ok.len() >= login::LOGIN_OK_LEN,
+        "LoginOk carries {} bytes plus blowfish padding, got {}",
+        login::LOGIN_OK_LEN,
         ok.len()
     );
     let login_key = key_of(&ok);
@@ -242,7 +243,7 @@ fn full_c4_login_handshake() {
     game.send(&gs::assemble(&[
         gs::Field::C(gs::GS_REQUEST_LOGIN),
         gs::Field::D(account_id),
-        gs::Field::D(0),
+        gs::Field::D(1234),
     ]));
     let play = client.read();
     assert_eq!(play[0], login::S_PLAY_OK);
@@ -346,14 +347,14 @@ impl FakeGameServer {
 
     fn send(&mut self, payload: &[u8]) {
         self.stream
-            .write_all(&gs::encode(payload, 0).expect("frame"))
+            .write_all(&gs::encode(payload, 3).expect("frame"))
             .expect("gs write");
     }
 
     fn read(&mut self) -> Vec<u8> {
         let mut header = [0u8; gs::HEADER];
         self.stream.read_exact(&mut header).expect("gs header");
-        let len = gs::body_len(header, 0).expect("gs len");
+        let len = gs::body_len(header, 3).expect("gs len");
         let mut payload = vec![0u8; len];
         self.stream.read_exact(&mut payload).expect("gs body");
         payload
@@ -431,22 +432,30 @@ fn the_game_server_gates_play_ok_and_the_login_key_carries_the_account_id() {
     let mut fields = gs::Fields::after_opcode(&about);
     assert_eq!(fields.d().unwrap() as i64, uid);
     assert_eq!(fields.str().unwrap(), ACCOUNT.as_bytes());
-    assert_eq!(fields.d().unwrap(), 0, "user time");
-    let session_a = fields.d().unwrap();
-    let session_b = fields.d().unwrap();
-    assert_eq!(fields.d().unwrap(), 0, "pay stat");
+    for _ in 0..4 {
+        fields.d().expect("the four dwords RegAccount also sends");
+    }
 
+    let game_token = 0x0bad_c0de_u32 as i32;
     game.send(&gs::assemble(&[
         gs::Field::C(gs::GS_REQUEST_LOGIN),
         gs::Field::D(uid as i32),
-        gs::Field::D(0),
+        gs::Field::D(game_token),
     ]));
 
     let play = client.read();
     assert_eq!(play[0], login::S_PLAY_OK);
-    let play_key = key_of(&play);
-    assert_eq!(play_key.a as i32, session_a);
-    assert_eq!(play_key.b as i32, session_b);
+    assert_eq!(
+        i32::from_le_bytes([play[1], play[2], play[3], play[4]]),
+        game_token,
+        "the game server picks the play token"
+    );
+    assert_eq!(
+        i32::from_le_bytes([play[5], play[6], play[7], play[8]]) as i64,
+        uid,
+        "and the second dword is the account id"
+    );
+    assert_eq!(play[9], 1, "then the server id");
 }
 
 #[test]

@@ -52,6 +52,8 @@ pub type Mailbox = UnboundedSender<Outbound>;
 
 #[derive(Debug, Clone, Default)]
 pub struct Lobby {
+    pub target: i32,
+    pub attacking: bool,
     pub char_ids: Vec<i32>,
     pub selected: Option<Vec<u8>>,
     pub selected_char_id: i32,
@@ -67,6 +69,27 @@ pub struct Session {
     pub mailbox: Mailbox,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct Npc {
+    pub object_id: i32,
+    pub class_id: i32,
+    pub name: String,
+    pub x: i32,
+    pub y: i32,
+    pub z: i32,
+    pub heading: i32,
+    pub hp: f64,
+    pub max_hp: f64,
+    pub mp: f64,
+    pub max_mp: f64,
+}
+
+impl Npc {
+    pub fn alive(&self) -> bool {
+        self.hp > 0.0
+    }
+}
+
 #[derive(Default)]
 pub struct World {
     next_socket_id: AtomicU32,
@@ -77,6 +100,8 @@ pub struct World {
     by_socket: Mutex<FxHashMap<i32, Mailbox>>,
     lobby: Mutex<FxHashMap<i32, Lobby>>,
     account_of_socket: Mutex<FxHashMap<i32, i32>>,
+    npcs: Mutex<FxHashMap<i32, Npc>>,
+    npc_at: Mutex<FxHashMap<(String, i32, i32, i32), i32>>,
 }
 
 impl World {
@@ -298,6 +323,80 @@ impl World {
             .expect("account_of_socket")
             .get(&socket_id)
             .copied()
+    }
+
+    pub fn spawn_npc(&self, mut npc: Npc) -> Npc {
+        let key = (npc.name.clone(), npc.x, npc.y, npc.z);
+        let mut places = self.npc_at.lock().unwrap();
+        let mut living = self.npcs.lock().unwrap();
+        if let Some(object_id) = places.get(&key) {
+            if let Some(known) = living.get(object_id) {
+                return known.clone();
+            }
+        }
+        npc.object_id = self.next_object.fetch_add(1, Ordering::Relaxed);
+        places.insert(key, npc.object_id);
+        living.insert(npc.object_id, npc.clone());
+        npc
+    }
+
+    pub fn npc(&self, object_id: i32) -> Option<Npc> {
+        self.npcs.lock().unwrap().get(&object_id).cloned()
+    }
+
+    pub fn damage_npc(&self, object_id: i32, amount: f64) -> Option<Npc> {
+        let mut living = self.npcs.lock().unwrap();
+        let npc = living.get_mut(&object_id)?;
+        npc.hp = (npc.hp - amount).max(0.0);
+        Some(npc.clone())
+    }
+
+    pub fn forget_npc(&self, object_id: i32) -> Option<Npc> {
+        let gone = self.npcs.lock().unwrap().remove(&object_id);
+        if let Some(npc) = &gone {
+            let key = (npc.name.clone(), npc.x, npc.y, npc.z);
+            self.npc_at.lock().unwrap().remove(&key);
+        }
+        gone
+    }
+
+    pub fn set_target(&self, socket_id: i32, object_id: i32) {
+        self.lobby
+            .lock()
+            .unwrap()
+            .entry(socket_id)
+            .or_default()
+            .target = object_id;
+    }
+
+    pub fn target_of(&self, socket_id: i32) -> i32 {
+        self.lobby
+            .lock()
+            .unwrap()
+            .get(&socket_id)
+            .map(|l| l.target)
+            .unwrap_or(0)
+    }
+
+    pub fn set_attacking(&self, socket_id: i32, attacking: bool) -> bool {
+        let mut lobby = self.lobby.lock().unwrap();
+        let entry = lobby.entry(socket_id).or_default();
+        let was = entry.attacking;
+        entry.attacking = attacking;
+        was
+    }
+
+    pub fn attacking(&self, socket_id: i32) -> bool {
+        self.lobby
+            .lock()
+            .unwrap()
+            .get(&socket_id)
+            .map(|l| l.attacking)
+            .unwrap_or(false)
+    }
+
+    pub fn npc_count(&self) -> usize {
+        self.npcs.lock().unwrap().len()
     }
 
     pub fn players(&self) -> u16 {

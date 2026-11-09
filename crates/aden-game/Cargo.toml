@@ -10,3 +10,4 @@ aden-proto.workspace = true
 thiserror.workspace = true
 rustc-hash.workspace = true
 tokio = { workspace = true }
+rand.workspace = true

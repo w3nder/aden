@@ -1,12 +1,17 @@
 use crate::creation::Creation;
 use crate::link::Link;
 use aden_game::world::{Outbound, World};
+use aden_game::{combat, stats};
 use aden_proto::cached;
 use aden_proto::game;
 use aden_proto::gs::{self, AboutToPlay, Fields};
 use std::sync::Arc;
+use std::time::Duration;
 
 pub const PLAY_FAIL_ALREADY_IN_GAME: u8 = 0x0e;
+pub const MELEE_RANGE: i32 = 40;
+pub const ATTACK_TIME_CONSTANT: f64 = 500.0;
+pub const NO_SPEED_ATTACK_TIME: f64 = 1.8;
 pub const NPC_VIEW_RANGE: i32 = 3072;
 
 pub struct Channel {
@@ -437,9 +442,21 @@ impl Channel {
             let Some(npc) = self.creation.npcs.get(&npc_name) else {
                 continue;
             };
-            let object_id = self.world.next_object_id();
+            let living = self.world.spawn_npc(aden_game::world::Npc {
+                object_id: 0,
+                class_id: npc.class_id,
+                name: npc_name.clone(),
+                x: sx,
+                y: sy,
+                z: sz,
+                heading,
+                hp: npc.org_hp,
+                max_hp: npc.org_hp,
+                mp: npc.org_mp,
+                max_mp: npc.org_mp,
+            });
             let info = game::NpcInfoData {
-                object_id,
+                object_id: living.object_id,
                 npc_id: npc.class_id,
                 attackable: i32::from(npc.can_be_attacked),
                 x: sx,
@@ -468,7 +485,206 @@ impl Channel {
             let _ = mailbox.send(Outbound::Packet(game::npc_info(&info)));
             sent += 1;
         }
-        log::info!("socket {socket_id}: {sent} npc(s) around ({x}, {y}) within {range}");
+        log::info!(
+            "socket {socket_id}: {sent} npc(s) around ({x}, {y}) within {range}, {} vivo(s) no mundo",
+            self.world.npc_count()
+        );
+    }
+
+    pub fn attacker_of(&self, socket_id: i32) -> Option<(i32, stats::Stats, i32, i32)> {
+        let block = self.world.selected_block(socket_id)?;
+        let c = cached::read_loaded_character(&block).ok()?;
+        let class = self.creation.of_class(c.class_id);
+        let raw_stats = class.map(|k| k.stats).unwrap_or_default();
+        let attributes = self.creation.attributes_of(
+            c.class_id,
+            c.gender,
+            c.level,
+            &raw_stats,
+            &c.equip_type,
+        );
+        let weapon = c
+            .equip_type
+            .iter()
+            .filter(|t| **t > 0)
+            .filter_map(|t| self.creation.items.of_type(*t))
+            .find(|i| i.kind == aden_script::itemdata::IT_WEAPON);
+        let random_damage = weapon.map(|w| w.random_damage).unwrap_or(0);
+        let attack_range = weapon.map(|w| w.attack_range).unwrap_or(MELEE_RANGE);
+        Some((c.char_id, attributes.compute(), random_damage, attack_range))
+    }
+
+    pub fn target(&self, socket_id: i32, object_id: i32) {
+        let Some(mailbox) = self.world.mailbox_of(socket_id) else {
+            return;
+        };
+        self.world.set_target(socket_id, object_id);
+        let _ = mailbox.send(Outbound::Packet(game::my_target_selected(object_id, 0)));
+        if let Some(npc) = self.world.npc(object_id) {
+            let _ = mailbox.send(Outbound::Packet(game::status_update(
+                object_id,
+                &[
+                    (game::STATUS_CUR_HP, npc.hp as i32),
+                    (game::STATUS_MAX_HP, npc.max_hp as i32),
+                ],
+            )));
+            log::info!(
+                "socket {socket_id}: alvo {object_id} {:?} hp {:.0}/{:.0}",
+                npc.name,
+                npc.hp,
+                npc.max_hp
+            );
+        }
+    }
+
+    pub fn attack_once(&self, socket_id: i32, object_id: i32) -> bool {
+        let Some(mailbox) = self.world.mailbox_of(socket_id) else {
+            return false;
+        };
+        let Some(npc) = self.world.npc(object_id) else {
+            return false;
+        };
+        let Some(template) = self.creation.npcs.get(&npc.name) else {
+            return false;
+        };
+        if !template.can_be_attacked || !npc.alive() {
+            let _ = mailbox.send(Outbound::Packet(game::action_failed()));
+            return false;
+        }
+        let Some((char_id, computed, random_damage, _range)) = self.attacker_of(socket_id) else {
+            return false;
+        };
+        let attack = combat::Attack {
+            p_attack: computed.p_attack,
+            random_damage,
+            ..combat::Attack::default()
+        };
+        let defence = combat::Defence {
+            p_defend: template.base_defend,
+            shield_defend: f64::from(template.shield_defense),
+        };
+        let hit = combat::strike(&attack, &defence, template.base_critical, computed.p_critical);
+        let Some(after) = self.world.damage_npc(object_id, f64::from(hit.damage)) else {
+            return false;
+        };
+        let mut flags = 0u8;
+        if hit.critical {
+            flags |= game::HIT_CRITICAL;
+        }
+        if hit.shield {
+            flags |= game::HIT_SHIELD;
+        }
+        if hit.miss {
+            flags |= game::HIT_MISS;
+        }
+        let _ = mailbox.send(Outbound::Packet(game::attack(
+            char_id,
+            after.x,
+            after.y,
+            after.z,
+            &[game::AttackHit {
+                target_id: object_id,
+                damage: hit.damage,
+                flags,
+            }],
+        )));
+        let _ = mailbox.send(Outbound::Packet(game::status_update(
+            object_id,
+            &[
+                (game::STATUS_CUR_HP, after.hp as i32),
+                (game::STATUS_MAX_HP, after.max_hp as i32),
+            ],
+        )));
+        log::info!(
+            "socket {socket_id}: golpe em {object_id} {:?} dano {} {}hp {:.0}/{:.0}",
+            after.name,
+            hit.damage,
+            if hit.critical { "critico " } else { "" },
+            after.hp,
+            after.max_hp
+        );
+        if !after.alive() {
+            let _ = mailbox.send(Outbound::Packet(game::auto_attack_stop(char_id)));
+            let _ = mailbox.send(Outbound::Packet(game::die(object_id, false, true)));
+            self.world.forget_npc(object_id);
+            self.world.set_attacking(socket_id, false);
+            log::info!("socket {socket_id}: {:?} morreu", after.name);
+            return false;
+        }
+        true
+    }
+
+    pub fn start_attack(self: &Arc<Self>, socket_id: i32, object_id: i32) {
+        let Some(mailbox) = self.world.mailbox_of(socket_id) else {
+            return;
+        };
+        let Some(npc) = self.world.npc(object_id) else {
+            let _ = mailbox.send(Outbound::Packet(game::action_failed()));
+            return;
+        };
+        let attackable = self
+            .creation
+            .npcs
+            .get(&npc.name)
+            .map(|t| t.can_be_attacked)
+            .unwrap_or(false);
+        if !attackable || !npc.alive() {
+            let _ = mailbox.send(Outbound::Packet(game::action_failed()));
+            return;
+        }
+        self.world.set_target(socket_id, object_id);
+        if self.world.set_attacking(socket_id, true) {
+            return;
+        }
+        let Some((char_id, _, _, _)) = self.attacker_of(socket_id) else {
+            self.world.set_attacking(socket_id, false);
+            return;
+        };
+        let _ = mailbox.send(Outbound::Packet(game::auto_attack_start(char_id)));
+        let channel = Arc::clone(self);
+        let every = self.attack_time(socket_id);
+        tokio::spawn(async move {
+            loop {
+                if !channel.world.attacking(socket_id) {
+                    break;
+                }
+                let target = channel.world.target_of(socket_id);
+                if target != object_id || !channel.attack_once(socket_id, target) {
+                    break;
+                }
+                tokio::time::sleep(every).await;
+            }
+            if channel.world.set_attacking(socket_id, false) {
+                if let Some(mailbox) = channel.world.mailbox_of(socket_id) {
+                    let _ = mailbox.send(Outbound::Packet(game::auto_attack_stop(char_id)));
+                }
+            }
+        });
+    }
+
+    pub fn stop_attack(&self, socket_id: i32) {
+        if !self.world.set_attacking(socket_id, false) {
+            return;
+        }
+        let Some((char_id, _, _, _)) = self.attacker_of(socket_id) else {
+            return;
+        };
+        if let Some(mailbox) = self.world.mailbox_of(socket_id) {
+            let _ = mailbox.send(Outbound::Packet(game::auto_attack_stop(char_id)));
+        }
+    }
+
+    pub fn attack_time(&self, socket_id: i32) -> Duration {
+        let speed = self
+            .attacker_of(socket_id)
+            .map(|(_, s, _, _)| s.attack_speed)
+            .unwrap_or(0.0);
+        let seconds = if speed == 0.0 {
+            NO_SPEED_ATTACK_TIME
+        } else {
+            ATTACK_TIME_CONSTANT / speed
+        };
+        Duration::from_secs_f64(seconds.clamp(0.1, 10.0))
     }
 
     pub fn send_short_cut_init(&self, socket_id: i32) {

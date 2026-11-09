@@ -221,3 +221,79 @@ arquivo e lido por um parser gerado (o compilador em `yacc/` do fonte do C1) e n
 consegui confirmar a ordem no binario. Os dois offsets que **estao** confirmados sao
 `itemConstant[0xd0]` = hit_modify e `itemConstant[0xd8]` = avoid_modify, pelas duas
 funcoes acima, e `itemConstant[0x5c]` = grade.
+
+## ValidateAttackTime — 0x4d8e20, escreve 0x4d8e35 e 0x4d8e4f
+
+```
+se m_data[0x5d0] (velocidade de ataque) == 0.0:
+    m_data[0x548] = 1.8                      // 0x3ffccccccccccccd
+senao:
+    m_data[0x548] = 500.0 / m_data[0x5d0]
+```
+
+Em segundos. Confirmado pelas duas constantes vizinhas em `.rdata`: 500.0 em
+`0x9b1548` e 1.8 em `0x9b1550`, cada uma com um unico uso, os dois nessa funcao.
+
+Logo depois, em 0x4d8e60, o multiplicador de animacao:
+
+```
+se m_data[0x59c] (orgAttackSpeed) <= 0: retorna 1.0
+retorna 1.8 / m_data[0x548]
+```
+
+## Dano fisico — 0x7a6c00
+
+Achada por intersecao: e a funcao que le P.Atk (`m_data+0x5b0`, em 0x7a6eea) **e**
+P.Def do alvo (`m_data+0x5b8`, em 0x7a6ff0). Outras seis funcoes na mesma regiao
+(0x7a7ac0, 0x7ab125, 0x7ad47f, 0x7af188, 0x7b40ab) leem o mesmo par: sao as
+variantes por tipo de golpe.
+
+```
+pAtk        = atacante.m_data[0x5b0]
+randomDam   = (double) atacante.m_data[0x590]       // random_damage da arma
+pDef        = alvo.m_data[0x5b8]                     // se o alvo nao e criatura, usa pAtk
+
+// fator aleatorio da arma, 0x7a710a..0x7a713e
+baixo  = -0.0 - randomDam
+faixa  = randomDam - baixo                           // 2 * randomDam
+fator  = (rand() / 32767.0 * faixa + baixo) / 100.0 + 1.0
+
+// 0x7a71ec..0x7a7222
+dano = multiplicadorCritico * pAtk
+dano = dano + [descritor+0x10]                       // acrescimo de posicao
+dano = dano * fator
+dano = dano * 70.0                                   // 0xa073c0
+dano = dano / (pDef + defesaDeEscudo)
+dano = dano * bonusA                                 // 0x4e01f0
+dano = dano * bonusB                                 // 0x4d8f10
+se <condicao>: dano = dano * [rax+0xa68]
+
+// 0x7a724b..0x7a7292: sorteio do critico
+se prob * (double)[descritor+0x18] / 100.0 > rand()/32767.0*100.0:
+    dano = dano * 2.0
+```
+
+**A constante do dano no C4 e 70.0, uma so.** Nao existe 77.0 no binario: a busca
+por essa constante (`scripts/l2_const.py 77.0`) nao acha nada. A divisao 77.0
+corpo-a-corpo / 70.0 a distancia que o `L2OFF162` faz em `NewAction.cpp:990` e
+posterior ao C4.
+
+O multiplicador de critico vem de `[rax+0x360] + 1.0` (0x7a71b1), e a defesa de
+escudo entra somada a P.Def (0x7a7213), nao como reducao separada. O escudo e
+sorteado antes: `taxaDeEscudo * 2.0 >= rand()/32767.0*100.0` (0x7a7084..0x7a7090).
+
+Os bits do byte de acerto do `AttackPacket` (0x05) vem do lado do cliente, do
+`ReceiveAttack` em 0x10413aa0 do `engine.dll` e de quem consome o resultado
+(`Action_Attack` 0x105ed2d0): **0x80 errou, 0x40 escudo, 0x20 critico, 0x10
+soulshot**, nibble baixo = grau do soulshot. Registrado em
+`killer-web/docs/evidence/animation.md`.
+
+### O que ficou de fora, de proposito
+
+- `bonusA` (0x4e01f0) e `bonusB` (0x4d8f10): vao como 1.0. Nao li as duas funcoes.
+- `[descritor+0x10]` (acrescimo de posicao, costas/lado) e `[descritor+0x18]`
+  (taxa de critico do golpe): vao como 0 e `base_critical`. O descritor e o quarto
+  argumento da funcao e nao rastreei como e montado.
+- `[rax+0xa68]`: multiplicador extra condicional, nao identificado.
+
+Nenhum desses esta inventado com valor diferente de neutro.

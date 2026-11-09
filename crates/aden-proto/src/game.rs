@@ -17,6 +17,7 @@ pub const S_EQUIP_UPDATE: u8 = 0x4b;
 pub const EQUIP_CHANGE_EQUIP: i32 = 1;
 pub const EQUIP_CHANGE_UNEQUIP: i32 = 2;
 pub const C_VALIDATE_POSITION: u8 = 0x48;
+pub const C_ATTACK: u8 = 0x0a;
 pub const C_MOVE_BACKWARD_TO_LOCATION: u8 = 0x01;
 pub const S_COOL_TIME: u8 = 0xc1;
 pub const ENTER_WORLD_TOKENS: usize = 4;
@@ -45,6 +46,20 @@ pub const S_ACTION_FAILED: u8 = 0x25;
 pub const S_MOVE_TO_LOCATION: u8 = 0x01;
 pub const S_VALIDATE_LOCATION: u8 = 0x61;
 pub const S_MY_TARGET_SELECTED: u8 = 0xa6;
+pub const S_ATTACK: u8 = 0x05;
+pub const S_DIE: u8 = 0x06;
+pub const S_AUTO_ATTACK_START: u8 = 0x2b;
+pub const S_AUTO_ATTACK_STOP: u8 = 0x2c;
+pub const S_SETUP_GAUGE: u8 = 0x6d;
+
+pub const HIT_MISS: u8 = 0x80;
+pub const HIT_SHIELD: u8 = 0x40;
+pub const HIT_CRITICAL: u8 = 0x20;
+pub const HIT_SOULSHOT: u8 = 0x10;
+
+pub const GAUGE_BLUE: i32 = 0;
+pub const GAUGE_RED: i32 = 1;
+pub const GAUGE_CYAN: i32 = 2;
 pub const S_STOP_MOVE: u8 = 0x47;
 pub const NPC_TYPE_OFFSET: i32 = 1_000_000;
 pub const SHORTCUT_ITEM: i32 = 1;
@@ -448,6 +463,84 @@ pub fn read_action(body: &[u8]) -> Result<Action, GameError> {
         z: r.read_d()?,
         shift: r.read_c()?,
     })
+}
+
+pub fn read_attack_request(body: &[u8]) -> Result<Action, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != C_ATTACK && opcode != C_ACTION {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(Action {
+        object_id: r.read_d()?,
+        x: r.read_d()?,
+        y: r.read_d()?,
+        z: r.read_d()?,
+        shift: r.read_c().unwrap_or(0),
+    })
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct AttackHit {
+    pub target_id: i32,
+    pub damage: i32,
+    pub flags: u8,
+}
+
+pub fn attack(attacker_id: i32, x: i32, y: i32, z: i32, hits: &[AttackHit]) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_ATTACK);
+    let first = hits.first().copied().unwrap_or_default();
+    w.write_d(attacker_id);
+    w.write_d(first.target_id);
+    w.write_d(first.damage);
+    w.write_c(first.flags);
+    w.write_d(x);
+    w.write_d(y);
+    w.write_d(z);
+    w.write_h(hits.len().saturating_sub(1) as u16);
+    for hit in hits.iter().skip(1) {
+        w.write_d(hit.target_id);
+        w.write_d(hit.damage);
+        w.write_c(hit.flags);
+    }
+    w.into_bytes()
+}
+
+pub fn auto_attack_start(object_id: i32) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_AUTO_ATTACK_START);
+    w.write_d(object_id);
+    w.into_bytes()
+}
+
+pub fn auto_attack_stop(object_id: i32) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_AUTO_ATTACK_STOP);
+    w.write_d(object_id);
+    w.into_bytes()
+}
+
+pub fn setup_gauge(object_id: i32, color: i32, milliseconds: i32) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_SETUP_GAUGE);
+    w.write_d(object_id);
+    w.write_d(color);
+    w.write_d(milliseconds);
+    w.into_bytes()
+}
+
+pub fn die(object_id: i32, to_village: bool, sweepable: bool) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_DIE);
+    w.write_d(object_id);
+    w.write_d(i32::from(to_village));
+    w.write_d(0);
+    w.write_d(0);
+    w.write_d(0);
+    w.write_d(i32::from(sweepable));
+    w.write_d(0);
+    w.into_bytes()
 }
 
 pub fn target_selected(object_id: i32, target_id: i32, x: i32, y: i32, z: i32) -> Vec<u8> {

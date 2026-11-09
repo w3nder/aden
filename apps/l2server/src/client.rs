@@ -161,13 +161,29 @@ async fn read_loop(
             game::C_ACTION if account_id.is_some() => match game::read_action(&body) {
                 Ok(action) => {
                     log::info!("{peer}: action on object {}", action.object_id);
-                    let _ = mailbox.send(Outbound::Packet(game::my_target_selected(
-                        action.object_id,
-                        0,
-                    )));
+                    let already = channel.world.target_of(socket_id) == action.object_id;
+                    let attackable = channel
+                        .world
+                        .npc(action.object_id)
+                        .and_then(|n| channel.creation.npcs.get(&n.name).map(|t| t.can_be_attacked))
+                        .unwrap_or(false);
+                    if already && attackable {
+                        channel.start_attack(socket_id, action.object_id);
+                    } else {
+                        channel.target(socket_id, action.object_id);
+                    }
                 }
                 Err(e) => log::warn!("{peer}: malformed action: {e}"),
             },
+            game::C_ATTACK if account_id.is_some() => {
+                match game::read_attack_request(&body) {
+                    Ok(action) => {
+                        log::info!("{peer}: attack on object {}", action.object_id);
+                        channel.start_attack(socket_id, action.object_id);
+                    }
+                    Err(e) => log::warn!("{peer}: malformed attack: {e}"),
+                }
+            }
             game::C_VALIDATE_POSITION if account_id.is_some() => {
                 match game::read_validate_position(&body) {
                     Ok(p) => {
@@ -183,6 +199,7 @@ async fn read_loop(
             game::C_MOVE_BACKWARD_TO_LOCATION if account_id.is_some() => {
                 match game::read_move_request(&body) {
                     Ok(m) => {
+                        channel.stop_attack(socket_id);
                         if let Some(char_id) = channel.world.selected_char_id(socket_id) {
                             let _ = mailbox.send(Outbound::Packet(game::move_to_location(
                                 char_id,

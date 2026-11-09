@@ -206,6 +206,11 @@ def emit_writer(name, opcode, fmt):
             lines.append(f"        Field::F(p.field_{i}),")
         elif spec == "h":
             lines.append(f"        Field::H(p.field_{i}),")
+        elif spec == "c":
+            # O `else` pegava `c` junto com `d` e emitia Field::D num campo declarado
+            # como u8. O struct estava certo e o escritor errado: pacote de formato
+            # 'cdcb' saia com o terceiro campo de 4 bytes em vez de 1.
+            lines.append(f"        Field::C(p.field_{i}),")
         else:
             lines.append(f"        Field::D(p.field_{i}),")
     lines.append("    ])")

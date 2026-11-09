@@ -1,3 +1,4 @@
+pub mod generated;
 pub mod cached;
 pub mod frame;
 pub mod game;

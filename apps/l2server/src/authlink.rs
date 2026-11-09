@@ -425,8 +425,7 @@ impl Channel {
             return;
         };
         let mut sent = 0usize;
-        let mut wanted: Vec<(String, i32, i32, i32, i32)> = Vec::new();
-        let mut respawns: Vec<(String, i32)> = Vec::new();
+        let mut wanted: Vec<(String, i32, i32, i32, i32, i32)> = Vec::new();
         for spawn in self.creation.spawns.near(x, y, range) {
             wanted.push((
                 spawn.npc_name.clone(),
@@ -434,8 +433,8 @@ impl Channel {
                 spawn.y,
                 spawn.z,
                 spawn.heading,
+                spawn.respawn,
             ));
-            respawns.push((spawn.npc_name.clone(), spawn.respawn));
         }
         for (roaming, territory) in self.creation.spawns.roaming_near(x, y, range) {
             for n in 0..roaming.total.clamp(0, 64) {
@@ -443,10 +442,10 @@ impl Channel {
                     .wrapping_mul(2654435761)
                     .wrapping_add(n as u32);
                 let (px, py, pz) = territory.point(seed);
-                wanted.push((roaming.npc_name.clone(), px, py, pz, 0));
+                wanted.push((roaming.npc_name.clone(), px, py, pz, 0, roaming.respawn));
             }
         }
-        for (npc_name, sx, sy, sz, heading) in wanted {
+        for (npc_name, sx, sy, sz, heading, respawn) in wanted {
             let Some(npc) = self.creation.npcs.get(&npc_name) else {
                 continue;
             };
@@ -463,7 +462,7 @@ impl Channel {
                 mp: npc.org_mp,
                 max_mp: npc.org_mp,
                 corpse_time: npc.corpse_time,
-                respawn: respawn_of(&respawns, &npc_name),
+                respawn,
             });
             if !living.alive() {
                 continue;
@@ -1343,12 +1342,4 @@ fn game_time_minutes() -> i32 {
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0);
     ((seconds * GAME_TICKS_PER_MINUTE / 60) % GAME_DAY_MINUTES) as i32
-}
-
-fn respawn_of(respawns: &[(String, i32)], name: &str) -> i32 {
-    respawns
-        .iter()
-        .find(|(known, _)| known == name)
-        .map(|(_, seconds)| *seconds)
-        .unwrap_or(0)
 }

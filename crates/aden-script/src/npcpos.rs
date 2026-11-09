@@ -49,6 +49,8 @@ pub struct Roaming {
     pub npc_name: String,
     pub total: i32,
     pub territory: String,
+    pub respawn: i32,
+    pub respawn_rand: i32,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -164,6 +166,12 @@ impl NpcPos {
                                 npc_name: name,
                                 total,
                                 territory,
+                                respawn: value_of(&fields, "respawn")
+                                    .map(seconds_of)
+                                    .unwrap_or(0),
+                                respawn_rand: value_of(&fields, "respawn_rand")
+                                    .map(seconds_of)
+                                    .unwrap_or(0),
                             });
                         }
                     }

@@ -162,3 +162,23 @@ fn dataset_loads_every_script_file() {
     assert!(fs.by_id.len() > 1000, "only {} fstrings", fs.by_id.len());
     assert_eq!(fs.get(3), Some("Opening"));
 }
+
+#[test]
+fn roaming_groups_carry_respawn() {
+    let Some(dir) = script_dir() else {
+        return;
+    };
+    let spawns = NpcPos::load(&dir.join("npcpos.txt")).unwrap();
+    let gremlins: Vec<&aden_script::npcpos::Roaming> = spawns
+        .roaming
+        .iter()
+        .filter(|r| r.npc_name == "tutorial_gremlin")
+        .collect();
+    assert!(!gremlins.is_empty(), "nenhum tutorial_gremlin nomade");
+    assert_eq!(gremlins[0].respawn, 15, "respawn=15sec do npcpos.txt");
+    let with_respawn = spawns.roaming.iter().filter(|r| r.respawn > 0).count();
+    assert!(
+        with_respawn > 10000,
+        "only {with_respawn} roaming groups with respawn"
+    );
+}

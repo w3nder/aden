@@ -13,6 +13,8 @@ pub const PLAY_FAIL_ALREADY_IN_GAME: u8 = 0x0e;
 pub const MELEE_RANGE: i32 = 40;
 pub const CHASE_STEP_MS: u64 = 300;
 pub const CHASE_STEP_LIMIT: u32 = 120;
+pub const CHASE_STALL_LIMIT: u32 = 3;
+pub const CHASE_MIN_STEP: f64 = 1.0;
 pub const RUN_SPEED_INDEX: usize = 1;
 pub const ATTACK_TIME_CONSTANT: f64 = 500.0;
 pub const NO_SPEED_ATTACK_TIME: f64 = 1.8;
@@ -807,6 +809,7 @@ impl Channel {
         tokio::spawn(async move {
             let mut chasing = false;
             let mut steps = 0u32;
+            let mut stalled = 0u32;
             loop {
                 if !channel.world.attacking(socket_id) {
                     break;
@@ -817,8 +820,9 @@ impl Channel {
                 let Some(npc) = channel.world.npc(object_id) else {
                     break;
                 };
-                if !channel.in_reach(socket_id, &npc) {
-                    let reach = channel.reach_of(socket_id, &npc);
+                let reach = channel.reach_of(socket_id, &npc);
+                let distance = channel.distance_to(socket_id, &npc);
+                if distance > f64::from(reach) {
                     if !chasing {
                         if let Some(mailbox) = channel.world.mailbox_of(socket_id) {
                             let _ = mailbox.send(Outbound::Packet(game::move_to_pawn(
@@ -846,11 +850,23 @@ impl Channel {
                     }
                     let step = channel.run_speed_of(socket_id) * CHASE_STEP_MS as f64 / 1000.0;
                     channel.step_toward(socket_id, [npc.x, npc.y, npc.z], f64::from(reach), step);
-                    tokio::time::sleep(Duration::from_millis(CHASE_STEP_MS)).await;
-                    continue;
+                    let after = channel.distance_to(socket_id, &npc);
+                    if after + CHASE_MIN_STEP < distance {
+                        stalled = 0;
+                    } else {
+                        stalled += 1;
+                    }
+                    if stalled < CHASE_STALL_LIMIT {
+                        tokio::time::sleep(Duration::from_millis(CHASE_STEP_MS)).await;
+                        continue;
+                    }
+                    log::info!(
+                        "socket {socket_id}: nao chego mais perto de {object_id} que {after:.0} (alcance {reach}), bato daqui"
+                    );
                 }
                 chasing = false;
                 steps = 0;
+                stalled = 0;
                 let Some((_, hit)) = channel.swing(socket_id, object_id) else {
                     break;
                 };
@@ -923,10 +939,10 @@ impl Channel {
         if distance <= stop_at || distance == 0.0 {
             return;
         }
-        let travel = step.min(distance - stop_at);
+        let travel = step.min(distance - stop_at).max(CHASE_MIN_STEP);
         let at = [
-            from[0] + (dx / distance * travel) as i32,
-            from[1] + (dy / distance * travel) as i32,
+            from[0] + (dx / distance * travel).round() as i32,
+            from[1] + (dy / distance * travel).round() as i32,
             target[2],
         ];
         self.world.set_position(socket_id, at, 0);
@@ -965,9 +981,6 @@ impl Channel {
         (dx * dx + dy * dy).sqrt()
     }
 
-    pub fn in_reach(&self, socket_id: i32, npc: &aden_game::world::Npc) -> bool {
-        self.distance_to(socket_id, npc) <= f64::from(self.reach_of(socket_id, npc))
-    }
 
     pub fn run_speed_of(&self, socket_id: i32) -> f64 {
         self.world

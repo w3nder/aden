@@ -150,3 +150,39 @@ fn dex_index_is_the_fifth_stat() {
     attributes.stats[STAT_DEX] = 36;
     assert_eq!(attributes.compute().p_hit, 1.0 + 6.0 * 6.0);
 }
+
+#[test]
+fn a_one_unit_step_must_still_move() {
+    let step_toward = |from: [i32; 3], target: [i32; 3], stop_at: f64, step: f64| {
+        let dx = f64::from(target[0] - from[0]);
+        let dy = f64::from(target[1] - from[1]);
+        let distance = (dx * dx + dy * dy).sqrt();
+        if distance <= stop_at || distance == 0.0 {
+            return from;
+        }
+        let travel = step.min(distance - stop_at).max(1.0);
+        [
+            from[0] + (dx / distance * travel).round() as i32,
+            from[1] + (dy / distance * travel).round() as i32,
+            target[2],
+        ]
+    };
+    let mob = [-56459, -113732, -2948];
+    let mut me = [-56520, -113721, -2948];
+    let reach = 61.0;
+    let distance = |at: [i32; 3]| {
+        let dx = f64::from(mob[0] - at[0]);
+        let dy = f64::from(mob[1] - at[1]);
+        (dx * dx + dy * dy).sqrt()
+    };
+    assert!(distance(me) > reach, "cenario precisa comecar fora do alcance");
+    for _ in 0..200 {
+        if distance(me) <= reach {
+            return;
+        }
+        let before = me;
+        me = step_toward(me, mob, reach, 34.5);
+        assert_ne!(before, me, "passo nao andou: travado em {:.1}", distance(me));
+    }
+    panic!("nunca alcancou: parou em {:.1} com alcance {reach}", distance(me));
+}

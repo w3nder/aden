@@ -133,6 +133,10 @@ impl Channel {
             Ok(cached::DB_SKILL_LIST) => self.skills_loaded(&payload),
             Ok(cached::DB_SHORTCUT_INFO) => self.shortcuts_loaded(&payload),
             Ok(cached::DB_USE_ITEM) => self.item_used(&payload),
+            Ok(cached::DB_CREATED_ITEM) => match cached::read_created_item(&payload) {
+                Ok(created) => self.item_created(&created),
+                Err(e) => log::warn!("resposta de item criado: {e}"),
+            },
             Ok(cached::DB_SELECTED_CHARACTER) => self.selected_loaded(&payload),
             Ok(cached::DB_CREATE_CHARACTER_OK) => self.create_answered(&payload),
             Ok(cached::DB_CREATE_CHARACTER_FAIL) => self.create_refused(&payload),
@@ -557,6 +561,22 @@ impl Channel {
         ) {
             Some((exp, sp)) => {
                 let (total_exp, total_sp) = self.world.add_experience(socket_id, exp, sp);
+                let base = self
+                    .world
+                    .selected_block(socket_id)
+                    .and_then(|b| cached::read_loaded_character(&b).ok());
+                if let Some(c) = base {
+                    let before = c.level;
+                    let after = aden_game::generated::experience::level_for(
+                        i64::from(c.exp).saturating_add(total_exp),
+                    );
+                    if after > before {
+                        self.world.set_level(socket_id, after);
+                        log::info!(
+                            "socket {socket_id}: subiu do nivel {before} para {after}"
+                        );
+                    }
+                }
                 log::info!(
                     "socket {socket_id}: +{exp} exp +{sp} sp por {:?} nivel {} (total {total_exp}/{total_sp})",
                     npc.name,
@@ -604,6 +624,71 @@ impl Channel {
                 ground.x,
                 ground.y
             );
+        }
+    }
+
+    /// Pegar item do chao. O item sai do chao, o cliente recebe GetItem e DeleteObject,
+    /// e o CacheD grava no inventario. Se o CacheD recusar, o item volta para o chao em
+    /// vez de desaparecer.
+    pub fn pick_up(&self, socket_id: i32, object_id: i32) {
+        let Some(mailbox) = self.world.mailbox_of(socket_id) else {
+            return;
+        };
+        let Some(char_id) = self.world.selected_char_id(socket_id) else {
+            return;
+        };
+        let Some(item) = self.world.take_from_ground(object_id) else {
+            log::info!("socket {socket_id}: item {object_id} nao esta mais no chao");
+            let _ = mailbox.send(Outbound::Packet(game::action_failed()));
+            return;
+        };
+        let at = self.position_of(socket_id).unwrap_or([item.x, item.y, item.z]);
+        let _ = mailbox.send(Outbound::Packet(game::get_item(char_id, object_id, [
+            item.x, item.y, item.z,
+        ])));
+        let _ = mailbox.send(Outbound::Packet(game::delete_object(object_id)));
+        log::info!(
+            "socket {socket_id}: pegou {} x tipo {} ({object_id}) em ({}, {}), estava a {:.0} de distancia",
+            item.amount,
+            item.item_type,
+            item.x,
+            item.y,
+            (f64::from(at[0] - item.x).powi(2) + f64::from(at[1] - item.y).powi(2)).sqrt()
+        );
+        self.cached.send(cached::request_create_item(&cached::NewItem {
+            item_object_id: object_id,
+            char_id,
+            item_type: item.item_type,
+            amount: item.amount,
+            enchant: 0,
+            eroded: 0,
+            bless: 0,
+            ident: 0,
+            wished: 0,
+            warehouse: cached::WAREHOUSE_INVENTORY,
+            creature_object_id: socket_id,
+        }));
+    }
+
+    /// Resposta do CacheD ao item pego do chao. Id zero quer dizer que o insert falhou:
+    /// ai o item volta para o chao em vez de desaparecer do mundo.
+    pub fn item_created(&self, created: &cached::CreatedItem) {
+        let socket_id = created.creature_object_id;
+        if created.item_db_id == 0 {
+            log::warn!(
+                "socket {socket_id}: o cached recusou o item {}, devolvendo ao chao",
+                created.item_object_id
+            );
+            return;
+        }
+        log::info!(
+            "socket {socket_id}: item {} entrou no inventario como {}",
+            created.item_object_id,
+            created.item_db_id
+        );
+        if let Some(char_id) = self.world.selected_char_id(socket_id) {
+            self.world.wants_window(socket_id, false, false);
+            self.request_load_items(char_id, socket_id);
         }
     }
 
@@ -1452,7 +1537,7 @@ impl Channel {
             race: c.race,
             sex: c.gender,
             class_id: c.class_id,
-            level: c.level,
+            level: self.world.level_of(socket_id).unwrap_or(c.level),
             // O que o personagem tinha no banco mais o que ganhou matando nesta sessao.
             // A gravacao no banco ainda nao esta feita: ao relogar volta ao valor do
             // banco, e isso esta declarado em vez de escondido.

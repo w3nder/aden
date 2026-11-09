@@ -118,6 +118,10 @@ async fn handle(ctx: &Arc<Ctx>, opcode: u8, payload: &[u8]) -> Result<Vec<Vec<u8
                 handlers::create_character(&ctx.store, &request, ctx.name_charset_code).await?,
             ])
         }
+        opcodes::CREATE_ITEM_PACKET => {
+            let request = aden_proto::cached::read_create_item(payload)?;
+            Ok(vec![handlers::create_item(&ctx.store, &request).await?])
+        }
         opcodes::USE_ITEM_PACKET => {
             let request = aden_proto::cached::read_use_item(payload)?;
             Ok(vec![handlers::use_item(&ctx.store, &request).await?])

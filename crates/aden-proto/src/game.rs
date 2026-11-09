@@ -19,6 +19,7 @@ pub const EQUIP_CHANGE_UNEQUIP: i32 = 2;
 pub const C_VALIDATE_POSITION: u8 = 0x48;
 pub const C_ATTACK: u8 = 0x0a;
 pub const C_SAY2: u8 = 0x38;
+pub const C_GET_ITEM: u8 = 0x13;
 pub const C_REQUEST_LINK_HTML: u8 = 0x20;
 pub const C_REQUEST_BYPASS_TO_SERVER: u8 = 0x21;
 pub const C_MOVE_BACKWARD_TO_LOCATION: u8 = 0x01;
@@ -662,6 +663,14 @@ pub fn spawn_item(item: &GroundItem) -> Vec<u8> {
     w.write_d(item.amount);
     w.write_d(0);
     w.into_bytes()
+}
+
+pub fn read_get_item(body: &[u8]) -> Result<i32, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != C_GET_ITEM {
+        return Err(GameError::Unexpected(opcode));
+    }
+    Ok(Reader::new(&body[1..]).read_d()?)
 }
 
 pub fn get_item(taker_id: i32, object_id: i32, at: [i32; 3]) -> Vec<u8> {

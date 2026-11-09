@@ -249,6 +249,10 @@ async fn read_loop(
             game::C_REQUEST_SKILL_LIST if account_id.is_some() => {
                 channel.answer_skill_list(socket_id);
             }
+            game::C_GET_ITEM if account_id.is_some() => match game::read_get_item(&body) {
+                Ok(object_id) => channel.pick_up(socket_id, object_id),
+                Err(e) => log::warn!("{peer}: malformed get item: {e}"),
+            },
             game::C_SAY2 if account_id.is_some() => match game::read_say(&body) {
                 Ok(said) => channel.say(socket_id, &said),
                 Err(e) => log::warn!("{peer}: malformed say: {e}"),

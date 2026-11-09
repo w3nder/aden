@@ -10,6 +10,14 @@ pub const DB_LOAD_ITEMS: u8 = 0x04;
 pub const DB_ITEM_LIST: u8 = 0x02;
 pub const DB_LOAD_SKILL: u8 = 0x2d;
 pub const DB_USE_ITEM: u8 = 0x14;
+// CreateItemPacket: 0x03 do binario do C4 (handler 0x468390, formato de 11 dwords). Os
+// nomes dos campos vem do fonte revertido do C1, packet003_CreateItemPacket.cpp:
+// itemObjectId, characterId, itemType, amount, enchant, eroded, bless, ident, wished,
+// warehouseType, creatureObjectId. A resposta e 0x08 'cddd' com o id do item no banco,
+// ou zero quando falha.
+pub const DB_CREATE_ITEM: u8 = 0x03;
+pub const DB_CREATED_ITEM: u8 = 0x08;
+pub const WAREHOUSE_INVENTORY: i32 = 0;
 pub const DB_SHORTCUT_REQUEST: u8 = 0x0f;
 pub const DB_SHORTCUT_INFO: u8 = 0x0e;
 pub const DB_SKILL_LIST: u8 = 0x1c;
@@ -212,6 +220,80 @@ pub struct UseItem {
     pub char_id: i32,
     pub item_type: i32,
     pub socket_id: i32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct NewItem {
+    pub item_object_id: i32,
+    pub char_id: i32,
+    pub item_type: i32,
+    pub amount: i32,
+    pub enchant: i32,
+    pub eroded: i32,
+    pub bless: i32,
+    pub ident: i32,
+    pub wished: i32,
+    pub warehouse: i32,
+    pub creature_object_id: i32,
+}
+
+pub fn request_create_item(r: &NewItem) -> Vec<u8> {
+    assemble(&[
+        Field::C(DB_CREATE_ITEM),
+        Field::D(r.item_object_id),
+        Field::D(r.char_id),
+        Field::D(r.item_type),
+        Field::D(r.amount),
+        Field::D(r.enchant),
+        Field::D(r.eroded),
+        Field::D(r.bless),
+        Field::D(r.ident),
+        Field::D(r.wished),
+        Field::D(r.warehouse),
+        Field::D(r.creature_object_id),
+    ])
+}
+
+pub fn read_create_item(payload: &[u8]) -> Result<NewItem, GsError> {
+    let mut f = Fields::after_opcode(payload);
+    Ok(NewItem {
+        item_object_id: f.d()?,
+        char_id: f.d()?,
+        item_type: f.d()?,
+        amount: f.d()?,
+        enchant: f.d()?,
+        eroded: f.d()?,
+        bless: f.d()?,
+        ident: f.d()?,
+        wished: f.d()?,
+        warehouse: f.d()?,
+        creature_object_id: f.d()?,
+    })
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct CreatedItem {
+    pub item_object_id: i32,
+    pub item_db_id: i32,
+    pub creature_object_id: i32,
+}
+
+pub fn created_item(r: &CreatedItem) -> Vec<u8> {
+    assemble(&[
+        Field::C(DB_CREATED_ITEM),
+        Field::D(r.item_object_id),
+        Field::D(r.item_db_id),
+        Field::D(r.creature_object_id),
+    ])
+}
+
+pub fn read_created_item(payload: &[u8]) -> Result<CreatedItem, GsError> {
+    let mut f = Fields::after_opcode(payload);
+    Ok(CreatedItem {
+        item_object_id: f.d()?,
+        item_db_id: f.d()?,
+        creature_object_id: f.d()?,
+    })
 }
 
 pub fn request_use_item(r: &UseItem) -> Vec<u8> {

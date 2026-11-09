@@ -402,6 +402,42 @@ pub async fn shortcut_info(
 
 pub const CONSUME_TYPE_KEEP: i32 = 1;
 
+/// Grava no banco o item que o servidor pegou do chao e devolve o id novo. Quando o
+/// insert falha o id volta zero, e e assim que o servidor sabe que tem que devolver o
+/// item ao chao em vez de fazer ele desaparecer.
+pub async fn create_item(
+    store: &Store,
+    request: &aden_proto::cached::NewItem,
+) -> Result<Vec<u8>, crate::db::DbError> {
+    let item_db_id = store
+        .create_item(
+            request.char_id,
+            request.item_type,
+            request.amount,
+            request.enchant,
+            request.eroded,
+            request.bless,
+            request.ident,
+            request.wished,
+            request.warehouse,
+        )
+        .await
+        .unwrap_or(0);
+    log::info!(
+        "character {} got item type {} x{} as id {item_db_id}",
+        request.char_id,
+        request.item_type,
+        request.amount
+    );
+    Ok(aden_proto::cached::created_item(
+        &aden_proto::cached::CreatedItem {
+            item_object_id: request.item_object_id,
+            item_db_id,
+            creature_object_id: request.creature_object_id,
+        },
+    ))
+}
+
 pub async fn use_item(
     store: &Store,
     request: &aden_proto::cached::UseItem,

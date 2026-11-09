@@ -57,6 +57,7 @@ pub struct Lobby {
     pub at: [i32; 3],
     pub heading: i32,
     pub experience: i64,
+    pub level: i32,
     pub skill_points: i64,
     pub wants_item_window: bool,
     pub wants_skill_window: bool,
@@ -425,6 +426,15 @@ impl World {
         entry.experience += exp;
         entry.skill_points += sp;
         (entry.experience, entry.skill_points)
+    }
+
+    pub fn set_level(&self, socket_id: i32, level: i32) {
+        self.lobby.lock().unwrap().entry(socket_id).or_default().level = level;
+    }
+
+    pub fn level_of(&self, socket_id: i32) -> Option<i32> {
+        let lobby = self.lobby.lock().unwrap();
+        lobby.get(&socket_id).map(|l| l.level).filter(|l| *l > 0)
     }
 
     pub fn experience_of(&self, socket_id: i32) -> i64 {

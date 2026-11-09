@@ -4,6 +4,7 @@ pub const DB_LOAD_CHARACTER: u8 = 0x01;
 pub const DB_CREATE_CHARACTER: u8 = 0x02;
 pub const DB_DELETE_CHARACTER: u8 = 0x0a;
 pub const DB_RESTORE_CHARACTER: u8 = 0x3b;
+pub const DB_FRIEND_REMOVE_INFO: u8 = 0x2e;
 pub const DB_CREATE_CHARACTER_OK: u8 = 0x03;
 pub const DB_CREATE_CHARACTER_FAIL: u8 = 0x04;
 pub const DB_DELETE_CHARACTER_OK: u8 = 0x06;
@@ -27,6 +28,18 @@ pub fn request_delete_char(account_id: i32, char_id: i32, socket_id: i32) -> Vec
         Field::D(account_id),
         Field::D(char_id),
         Field::D(socket_id),
+    ])
+}
+
+/// `FriendRemoveInfo` (0x2e): `c d(char_id apagado) d(count) b(count x int32)`. O emissor esta
+/// em 0x497c6b, dentro da faxina do `LoadCharacterPacket`; o `b` grava os bytes crus, por isso o
+/// `count` vai explicito. O receptor (L2Server 0x578e20) le `"dd"` e depois `count` vezes `"d"`.
+pub fn friend_remove_info(char_id: i32, count: i32, block: &[u8]) -> Vec<u8> {
+    assemble(&[
+        Field::C(DB_FRIEND_REMOVE_INFO),
+        Field::D(char_id),
+        Field::D(count),
+        Field::Bytes(block),
     ])
 }
 

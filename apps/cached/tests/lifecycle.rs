@@ -525,3 +525,104 @@ fn the_eighth_character_is_refused() {
     assert_eq!(reply[0], 0x04);
     assert_eq!(i32::from_le_bytes(reply[1..5].try_into().unwrap()), 3);
 }
+
+#[test]
+#[ignore]
+fn a_character_past_seven_days_is_really_deleted_when_the_list_is_asked() {
+    let f = seed();
+    // O prazo e 604800 s, constante no binario (0x49793f e o double em 0x53a488). Oito dias.
+    psql(&format!(
+        "UPDATE lin2world.user_data SET temp_delete_date = now() - interval '8 days'
+          WHERE char_id = {};
+         DELETE FROM lin2world.user_friend WHERE char_id = {} OR friend_char_id = {};
+         INSERT INTO lin2world.user_friend (char_id, friend_char_id, friend_char_name)
+           VALUES ({}, {}, 'CdPledge'), ({}, {}, 'CdLivre')",
+        f.free, f.free, f.free, f.free, f.pledged, f.pledged, f.free
+    ));
+
+    let mut link = Link::start();
+    let mut request = vec![0x01u8];
+    request.extend_from_slice(&d(f.uid));
+    request.extend_from_slice(&d(31));
+    link.send(&request);
+
+    // Primeiro vem um FriendRemoveInfo por personagem purgado, depois a lista.
+    let purge = link.read();
+    assert_eq!(purge[0], 0x2e, "FriendRemoveInfo, corpo {purge:02x?}");
+    assert_eq!(&purge[1..5], &d(f.free), "o char_id apagado");
+    assert_eq!(&purge[5..9], &d(1), "um amigo orfao");
+    assert_eq!(&purge[9..13], &d(f.pledged), "e o id dele");
+
+    let reply = link.read();
+    let list = cached::read_character_list(&reply).unwrap();
+    assert_eq!(
+        (list.socket_id, list.count),
+        (31, 2),
+        "sobram os outros dois"
+    );
+
+    assert_eq!(
+        psql(&format!(
+            "SELECT char_name, account_id FROM lin2world.user_data WHERE char_id = {}",
+            f.free
+        )),
+        format!("CdLivre{}_{}_{}|-1", f.n, f.uid, f.free),
+        "o lin_DeleteChar renomeia e solta a conta"
+    );
+    assert_eq!(
+        psql(&format!(
+            "SELECT count(*) FROM lin2world.user_deleted WHERE char_id = {}",
+            f.free
+        )),
+        "1"
+    );
+    assert_eq!(
+        psql(&format!(
+            "SELECT count(*) FROM lin2world.user_friend WHERE char_id = {} OR friend_char_id = {}",
+            f.free, f.free
+        )),
+        "0",
+        "o lin_DeleteFriends apaga os dois lados"
+    );
+}
+
+#[test]
+#[ignore]
+fn a_pending_delete_inside_the_grace_period_survives_and_counts_down() {
+    let f = seed();
+    psql(&format!(
+        "UPDATE lin2world.user_data SET temp_delete_date = now() - interval '1 day'
+          WHERE char_id = {}",
+        f.free
+    ));
+    let mut link = Link::start();
+    let mut request = vec![0x01u8];
+    request.extend_from_slice(&d(f.uid));
+    request.extend_from_slice(&d(32));
+    link.send(&request);
+    let reply = link.read();
+    let list = cached::read_character_list(&reply).unwrap();
+    assert_eq!(list.count, 3, "ninguem foi apagado");
+
+    // Campo 66 = 604800 - decorrido, nao o decorrido.
+    let mut r = aden_proto::Reader::new(list.block);
+    r.read_s().unwrap();
+    assert_eq!(r.read_d().unwrap(), f.free);
+    r.read_s().unwrap();
+    for _ in 0..10 {
+        r.read_d().unwrap();
+    }
+    r.read_f().unwrap();
+    r.read_f().unwrap();
+    for _ in 0..48 {
+        r.read_d().unwrap();
+    }
+    r.read_f().unwrap();
+    r.read_f().unwrap();
+    let left = r.read_d().unwrap();
+    let um_dia = 86_400;
+    assert!(
+        (604_800 - um_dia - 120..=604_800 - um_dia + 120).contains(&left),
+        "faltam ~6 dias, veio {left}"
+    );
+}

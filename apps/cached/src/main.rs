@@ -109,7 +109,7 @@ async fn handle(ctx: &Arc<Ctx>, opcode: u8, payload: &[u8]) -> Result<Vec<Vec<u8
         }
         opcodes::LOAD_CHARACTER_PACKET => {
             let request = handlers::read_load_character(payload)?;
-            Ok(vec![handlers::load_character(&ctx.store, &request).await?])
+            Ok(handlers::load_character(&ctx.store, &request).await?)
         }
         opcodes::CREATE_CHARACTER_PACKET => {
             let request = handlers::read_create(payload)?;

@@ -70,11 +70,16 @@ pub struct DeleteTarget {
     pub builder: i32,
 }
 
-const CHARACTER_COLUMNS: &str = "char_name, char_id, account_name, account_id, pledge_id, \
-     builder, gender, race, class, world, xloc, yloc, zloc, hp, mp, max_hp, max_mp, sp, exp, \
-     lev, align, pk, duel, pkpardon, face_index, hair_shape_index, hair_color_index, \
-     coalesce(extract(epoch from now() - temp_delete_date)::integer, 0) AS delete_elapsed, \
-     login";
+const CHARACTER_COLUMNS: &str = "ud.char_name, ud.char_id, ud.account_name, ud.account_id, \
+     ud.pledge_id, ud.builder, ud.gender, ud.race, ud.class, ud.world, ud.xloc, ud.yloc, \
+     ud.zloc, ud.hp, ud.mp, ud.max_hp, ud.max_mp, ud.sp, ud.exp, \
+     ud.lev, ud.align, ud.pk, ud.duel, ud.pkpardon, ud.face_index, ud.hair_shape_index, \
+     ud.hair_color_index, \
+     CASE WHEN temp_delete_date IS NULL THEN -86400 \
+          ELSE least(604800, extract(epoch from now() - temp_delete_date)::integer) \
+     END AS delete_elapsed, \
+     coalesce(ub.status, 0) AS ban_status, coalesce(ub.ban_end, 0) AS ban_end, \
+     ud.login";
 
 impl Store {
     pub async fn connect(url: &str, max_characters: i64) -> Result<Self, DbError> {
@@ -363,11 +368,40 @@ impl Store {
         Ok(CreateOutcome::Created(char_id))
     }
 
+    /// `lin_DeleteFriends`: devolve os `friend_char_id` e apaga os dois lados. Num statement
+    /// so, para a leitura e a escrita nao poderem se separar.
+    pub async fn delete_friends(&self, char_id: i32) -> Result<Vec<i32>, DbError> {
+        let rows = self
+            .client
+            .query(
+                "WITH alvo AS (
+                     SELECT friend_char_id FROM lin2world.user_friend WHERE char_id = $1
+                 ), apagados AS (
+                     DELETE FROM lin2world.user_friend
+                      WHERE char_id = $1 OR friend_char_id = $1
+                  RETURNING char_id
+                 )
+                 SELECT friend_char_id FROM alvo
+                  WHERE (SELECT count(*) FROM apagados) >= 0",
+                &[&char_id],
+            )
+            .await?;
+        Ok(rows
+            .iter()
+            .map(|r| r.get::<_, i32>("friend_char_id"))
+            .collect())
+    }
+
     pub async fn characters_of(&self, account_id: i32) -> Result<Vec<Character>, DbError> {
-        let equip = EQUIP_COLUMNS.join(", ");
+        let equip = EQUIP_COLUMNS
+            .iter()
+            .map(|c| format!("ud.{c}"))
+            .collect::<Vec<_>>()
+            .join(", ");
         let sql = format!(
-            "SELECT {CHARACTER_COLUMNS}, {equip} FROM lin2world.user_data \
-             WHERE account_id = $1 ORDER BY char_id LIMIT $2"
+            "SELECT {CHARACTER_COLUMNS}, {equip} FROM lin2world.user_data ud \
+             LEFT JOIN lin2world.user_ban ub ON ub.char_id = ud.char_id \
+             WHERE ud.account_id = $1 ORDER BY ud.char_id LIMIT $2"
         );
         let rows = self
             .client
@@ -468,6 +502,8 @@ fn row_to_character(row: &Row) -> Character {
         hair_shape_index: int(row, "hair_shape_index"),
         hair_color_index: int(row, "hair_color_index"),
         delete_elapsed_seconds: int(row, "delete_elapsed"),
+        ban_status: int(row, "ban_status"),
+        ban_end: int(row, "ban_end"),
         ..Character::default()
     };
     for (slot, column) in EQUIP_COLUMNS.iter().enumerate() {

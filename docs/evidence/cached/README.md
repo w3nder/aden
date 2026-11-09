@@ -47,9 +47,28 @@ b(16: SYSTEMTIME de CAccount::GetWeekPlayTimeLastChanged), tamanho_do_bloco, b(b
 nao ha o que mandar, sai pela versao curta `"cdddbd"`, sem o bloco.
 
 Durante a montagem o CacheD tambem **apaga de verdade** os personagens cujo prazo de delete
-venceu (`CUser::GetDeletedElapsedSecond` + `CAccount::DeleteCharacter(id, true)`) e avisa o
-servidor com `Send("cddb", 0x2e, ...)` — opcode 0x2e = `FriendRemoveInfo`, para sair das listas
-de amigo.
+venceu, e avisa o servidor com `FriendRemoveInfo` (0x2e) para eles sairem das listas de amigo.
+
+**O prazo e 604800 s = 7 dias, constante no binario, nao configuracao.** Aparece duas vezes: como
+imediato em `cmp esi, 0x93a80` (0x49793f, a decisao de purgar) e como o double em 0x53a488, usado
+pelo `min` dentro de `CUser::GetDeletedElapsedSecond` (0x4a1d64). O `l2cache.ini` oficial
+(654 bytes) nao tem nenhuma chave de prazo, e a comparacao e contra imediato e `.rdata`, nao
+contra variavel global — nao ha como arquivo influenciar.
+
+`CUser::GetDeletedElapsedSecond` (0x4a1c30) em detalhe: se o ano do `temp_delete_date` e zero
+devolve **-86400** (`mov eax, 0xfffeae80` em 0x4a1cc4); senao devolve
+`min(604800, now - temp_delete_date)` — o `min` esta em 0x4a1d64..0x4a1d7b
+(`fld [0x53a488]; fcom st(1); fnstsw ax; test ah,5; jp`).
+
+A cadeia do delete real: `CAccount::DeleteCharacter(nCharID, true)` (0x403ec0) ->
+`CUserDb::DeleteChar` (0x4ae3f0) -> `CUser::Delete()` (0x4a74e0), que roda
+`EXEC lin_DeleteChar %d` (0x4a762b) e devolve os `item_id` orfaos. Depois
+`CFriendsDb` roda `EXEC lin_DeleteFriends %d` (0x4349ea), que devolve os `friend_char_id` e apaga
+os dois lados.
+
+O pacote: **`c(0x2e) d(char_id apagado) d(count) b(count x int32)`**, emitido em 0x497c6b, um por
+personagem purgado, e **mesmo quando `count` e zero** (nao ha teste). O receptor
+(L2Server 0x578e20) le `"dd"` e depois `count` vezes `"d"` — casa exatamente.
 
 ### Os 69 campos, um por um
 
@@ -82,7 +101,7 @@ offset -> getter de todo o `CUser` (em `cuser_layout.tsv`).
 | 62 | d | forma do cabelo | 0x1bc | `hair_shape_index` |
 | 63 | d | cor do cabelo | 0x1b8 | `hair_color_index` |
 | 64..65 | f | Max_HP / Max_MP, com piso | 0x140/0x148 | `max_hp/max_mp` |
-| 66 | d | segundos desde o pedido de delete | — | de `temp_delete_date` |
+| 66 | d | **segundos que FALTAM** para o delete real, com o bit 31 como flag de ban | — | de `temp_delete_date` e `user_ban` |
 | 67 | d | `CUser::GetClass` | 0x10c | `class` |
 | 68 | d | `1` se e o personagem usado por ultimo | — | de `login` |
 | 69 | c | `CItem::Enchant()` da arma | 0x28 do CItem | `user_item.enchant` |
@@ -102,6 +121,17 @@ Como cada linha foi estabelecida:
   0x128=HP, 0x130=MP, 0x138=CP, 0x140=Max_HP, 0x148=Max_MP, 0x150=Max_CP. O codigo em
   0x498833..0x498892 compara 0x140 contra 0x128 e 0x148 contra 0x130 com `fld1`, isto e, aplica
   um piso de 1.0 nos maximos — e o que o porte faz.
+- Campo 66 (**corrigido**): a primeira versao deste documento dizia "segundos desde o pedido de
+  delete". Esta errado. O codigo em 0x4986f2..0x49875d faz:
+  `elapsed = GetDeletedElapsedSecond()`; se `elapsed <= -86400` o campo e **0**
+  (0x4986f7/0x4986fc); senao e `604800 - elapsed` (`mov edi, 0x93a80; sub edi, eax` em
+  0x498702/0x498707). Depois, se o personagem esta banido, liga o **bit 31** com
+  `or edi, 0x80000000` (0x498757 para ban eterno, `[CUser+0x554] == 2`; 0x4987ba para ban
+  temporario ainda vigente, `== 1` com prazo em `[CUser+0x558]`). As duas strings de log confirmam
+  que sao grandezas diferentes: `deleted elapsed sec [%d]` (0x5382e0) na decisao de purga e
+  `deleted left sec [%d]` (0x538210) no campo. Como o getter satura em 604800, o campo fica em
+  `[0, 604800]`. `[CUser+0x554]`/`[+0x558]` sao `coalesce(ub.status,0)` e `coalesce(ub.ban_end,0)`
+  do `lin_GetUserDataByCharId`, isto e a tabela `user_ban`.
 - Campo 68: `cmp [esp+0xc0], ecx; sete al`, com `ecx = [esi+0xc4]` (char_id).
 - Campo 69: unica chamada a `CItem::Enchant()` no handler.
 

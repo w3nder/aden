@@ -37,16 +37,37 @@ pub fn read_load_character(payload: &[u8]) -> Result<LoadCharacterRequest, gs::G
     })
 }
 
-pub fn character_block(characters: &[Character]) -> Vec<u8> {
+pub fn now_seconds() -> i32 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs().min(i32::MAX as u64) as i32)
+        .unwrap_or(0)
+}
+
+pub fn character_block(characters: &[Character], now: i32) -> Vec<u8> {
     let mut block = Vec::new();
     for c in characters {
-        game::write_char_entry(&mut block, &c.to_entry());
+        game::write_char_entry(&mut block, &c.to_entry(now));
     }
     block
 }
 
-pub fn character_list_reply(socket_id: i32, characters: &[Character]) -> Vec<u8> {
-    let block = character_block(characters);
+/// O loop de purga oficial (0x497af0..0x497cdd) processa no maximo 7 indices
+/// (`cmp eax, 7; jl` em 0x497cd6). O append que o alimenta nao tem essa checagem e grava num
+/// array de 7 — ver a anomalia registrada no README. O porte respeita o teto do loop, que e o
+/// comportamento observavel, sem reproduzir o estouro.
+pub const PURGE_LIMIT: usize = 7;
+
+pub fn friend_remove_info(char_id: i32, friends: &[i32]) -> Vec<u8> {
+    let mut block = Vec::new();
+    for id in friends {
+        block.extend_from_slice(&id.to_le_bytes());
+    }
+    cached::friend_remove_info(char_id, friends.len() as i32, &block)
+}
+
+pub fn character_list_reply(socket_id: i32, characters: &[Character], now: i32) -> Vec<u8> {
+    let block = character_block(characters, now);
     cached::character_list(
         socket_id,
         characters.len() as i32,
@@ -56,18 +77,46 @@ pub fn character_list_reply(socket_id: i32, characters: &[Character]) -> Vec<u8>
     )
 }
 
+/// `LoadCharacterPacket` (0x4974a0) nao e so leitura: antes de montar a lista ele apaga de
+/// verdade os personagens cujo prazo de delete venceu, e para cada um manda ao servidor um
+/// `FriendRemoveInfo` (0x2e) com os amigos que ficaram orfaos.
 pub async fn load_character(
     store: &Store,
     request: &LoadCharacterRequest,
-) -> Result<Vec<u8>, crate::db::DbError> {
-    let characters = store.characters_of(request.account_id).await?;
+) -> Result<Vec<Vec<u8>>, crate::db::DbError> {
+    let now = now_seconds();
+    let found = store.characters_of(request.account_id).await?;
+    let (expired, alive): (Vec<Character>, Vec<Character>) =
+        found.into_iter().partition(Character::is_expired);
+
+    let mut out = Vec::new();
+    for c in expired.iter().take(PURGE_LIMIT) {
+        let items = store.hard_delete_character(c.char_id).await?;
+        let friends = store.delete_friends(c.char_id).await?;
+        log::info!(
+            "character is really deleted. id[{}] ({} item(ns) orfaos, {} amigo(s))",
+            c.char_id,
+            items.len(),
+            friends.len()
+        );
+        out.push(friend_remove_info(c.char_id, &friends));
+    }
+    if expired.len() > PURGE_LIMIT {
+        log::warn!(
+            "{} personagens vencidos na conta {}, o oficial so processa {PURGE_LIMIT}",
+            expired.len(),
+            request.account_id
+        );
+    }
+
     log::info!(
         "conta {} tem {} personagem(ns) para o socket {}",
         request.account_id,
-        characters.len(),
+        alive.len(),
         request.socket_id
     );
-    Ok(character_list_reply(request.socket_id, &characters))
+    out.push(character_list_reply(request.socket_id, &alive, now));
+    Ok(out)
 }
 
 pub const CREATE_FAIL_CANNOT: i32 = 3;
@@ -499,10 +548,30 @@ mod tests {
 
     #[test]
     fn an_account_with_no_character_still_gets_a_well_formed_reply() {
-        let reply = character_list_reply(3, &[]);
+        let reply = character_list_reply(3, &[], 0);
         let parsed = cached::read_character_list(&reply).unwrap();
         assert_eq!((parsed.socket_id, parsed.count), (3, 0));
         assert!(parsed.block.is_empty());
+    }
+
+    #[test]
+    fn the_friend_remove_packet_carries_one_dword_per_friend() {
+        let body = friend_remove_info(7, &[11, 22, 33]);
+        assert_eq!(body[0], replies::FRIEND_REMOVE_INFO);
+        assert_eq!(&body[1..5], &7i32.to_le_bytes());
+        assert_eq!(&body[5..9], &3i32.to_le_bytes());
+        assert_eq!(body.len(), 1 + 4 + 4 + 3 * 4);
+        assert_eq!(&body[9..13], &11i32.to_le_bytes());
+        assert_eq!(&body[17..21], &33i32.to_le_bytes());
+    }
+
+    #[test]
+    fn a_purged_character_with_no_friends_still_gets_a_packet() {
+        let body = friend_remove_info(7, &[]);
+        assert_eq!(
+            body,
+            vec![replies::FRIEND_REMOVE_INFO, 7, 0, 0, 0, 0, 0, 0, 0]
+        );
     }
 
     #[test]
@@ -521,7 +590,7 @@ mod tests {
                 ..Character::default()
             },
         ];
-        let reply = character_list_reply(9, &characters);
+        let reply = character_list_reply(9, &characters, 0);
         let parsed = cached::read_character_list(&reply).unwrap();
         assert_eq!(parsed.count, 2);
         assert_eq!(game::char_ids(parsed.block, 2).unwrap(), vec![1, 2]);

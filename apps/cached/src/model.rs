@@ -22,6 +22,35 @@ pub const EQUIP_COLUMNS: [&str; PAPERDOLL_SLOTS] = [
 pub const WEAPON_SLOT: usize = 7;
 pub const HP_FLOOR: f64 = 1.0;
 
+/// Sete dias, em segundos. **Constante no binario**, nao configuracao: aparece como imediato em
+/// `cmp esi, 0x93a80` (0x49793f, a decisao de purgar) e como o double em 0x53a488 usado pelo
+/// `min` dentro de `CUser::GetDeletedElapsedSecond` (0x4a1d64). O `l2cache.ini` oficial nao tem
+/// nenhuma chave de prazo.
+pub const DELETE_GRACE_SECONDS: i32 = 604_800;
+
+/// O que `CUser::GetDeletedElapsedSecond` devolve quando o ano do `temp_delete_date` e zero,
+/// isto e, quando nao ha delete pendente: `mov eax, 0xfffeae80` em 0x4a1cc4.
+pub const NO_PENDING_DELETE: i32 = -86_400;
+
+/// Bit 31 do campo 66, ligado com `or edi, 0x80000000` em 0x498757 e 0x4987ba.
+pub const BAN_FLAG: i32 = i32::MIN;
+
+pub const BAN_ETERNAL: i32 = 2;
+pub const BAN_TEMPORARY: i32 = 1;
+
+/// Campo 66 da entrada de personagem. **Nao e** o tempo decorrido desde o pedido de delete: e o
+/// que **falta** para o delete real (`604800 - elapsed`, em 0x498702/0x498707), zero quando nao
+/// ha delete pendente (0x4986f7/0x4986fc), e com o bit 31 ligado quando o personagem esta banido.
+pub fn delete_left_seconds(elapsed: i32, ban_status: i32, ban_end: i32, now: i32) -> i32 {
+    let left = if elapsed <= NO_PENDING_DELETE {
+        0
+    } else {
+        DELETE_GRACE_SECONDS - elapsed
+    };
+    let banned = ban_status == BAN_ETERNAL || (ban_status == BAN_TEMPORARY && ban_end > now);
+    if banned { left | BAN_FLAG } else { left }
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Character {
     pub char_name: String,
@@ -54,12 +83,18 @@ pub struct Character {
     pub hair_shape_index: i32,
     pub hair_color_index: i32,
     pub delete_elapsed_seconds: i32,
+    pub ban_status: i32,
+    pub ban_end: i32,
     pub last_used: bool,
     pub enchant_effect: u8,
 }
 
 impl Character {
-    pub fn to_entry(&self) -> CharEntry {
+    pub fn is_expired(&self) -> bool {
+        self.delete_elapsed_seconds >= DELETE_GRACE_SECONDS
+    }
+
+    pub fn to_entry(&self, now: i32) -> CharEntry {
         CharEntry {
             name: self.char_name.clone(),
             char_id: self.char_id,
@@ -87,7 +122,12 @@ impl Character {
             face: self.hair_color_index,
             max_hp: self.max_hp.max(HP_FLOOR),
             max_mp: self.max_mp.max(HP_FLOOR),
-            delete_days: self.delete_elapsed_seconds,
+            delete_days: delete_left_seconds(
+                self.delete_elapsed_seconds,
+                self.ban_status,
+                self.ban_end,
+                now,
+            ),
             class_id: self.class,
             last_used: i32::from(self.last_used),
             enchant_effect: self.enchant_effect,
@@ -134,14 +174,14 @@ mod tests {
             face_index: 21,
             hair_shape_index: 22,
             hair_color_index: 23,
-            delete_elapsed_seconds: 99,
+            delete_elapsed_seconds: DELETE_GRACE_SECONDS - 99,
             last_used: true,
             enchant_effect: 4,
             ..Character::default()
         };
         c.equip[WEAPON_SLOT] = 900;
         c.equip_type[WEAPON_SLOT] = 2369;
-        let e = c.to_entry();
+        let e = c.to_entry(0);
         assert_eq!(
             (e.name.as_str(), e.char_id, e.login.as_str()),
             ("Heroi", 7, "conta")
@@ -169,13 +209,56 @@ mod tests {
     }
 
     #[test]
+    fn the_delete_field_counts_down_and_carries_the_ban_bit() {
+        // sem delete pendente
+        assert_eq!(delete_left_seconds(NO_PENDING_DELETE, 0, 0, 100), 0);
+        // pedido agora: falta o prazo inteiro
+        assert_eq!(delete_left_seconds(0, 0, 0, 100), DELETE_GRACE_SECONDS);
+        // um dia depois
+        assert_eq!(
+            delete_left_seconds(86_400, 0, 0, 100),
+            DELETE_GRACE_SECONDS - 86_400
+        );
+        // prazo vencido: o getter oficial satura em 604800, entao sobra zero
+        assert_eq!(delete_left_seconds(DELETE_GRACE_SECONDS, 0, 0, 100), 0);
+        // ban eterno liga o bit 31 sem mexer no resto
+        let banido = delete_left_seconds(86_400, BAN_ETERNAL, 0, 100);
+        assert!(banido < 0, "o bit 31 torna o valor negativo");
+        assert_eq!(banido & !BAN_FLAG, DELETE_GRACE_SECONDS - 86_400);
+        // ban temporario ainda vigente liga; expirado nao
+        assert!(delete_left_seconds(0, BAN_TEMPORARY, 200, 100) < 0);
+        assert_eq!(
+            delete_left_seconds(0, BAN_TEMPORARY, 50, 100),
+            DELETE_GRACE_SECONDS
+        );
+        // sem delete pendente, mas banido: so o bit
+        assert_eq!(
+            delete_left_seconds(NO_PENDING_DELETE, BAN_ETERNAL, 0, 100),
+            BAN_FLAG
+        );
+    }
+
+    #[test]
+    fn a_character_past_the_grace_period_is_flagged_for_the_purge() {
+        let mut c = Character {
+            delete_elapsed_seconds: NO_PENDING_DELETE,
+            ..Character::default()
+        };
+        assert!(!c.is_expired());
+        c.delete_elapsed_seconds = DELETE_GRACE_SECONDS - 1;
+        assert!(!c.is_expired());
+        c.delete_elapsed_seconds = DELETE_GRACE_SECONDS;
+        assert!(c.is_expired());
+    }
+
+    #[test]
     fn the_maxima_never_go_below_the_floor_the_binary_enforces() {
         let c = Character {
             max_hp: 0.0,
             max_mp: -5.0,
             ..Character::default()
         };
-        let e = c.to_entry();
+        let e = c.to_entry(0);
         assert_eq!((e.max_hp, e.max_mp), (HP_FLOOR, HP_FLOOR));
     }
 }

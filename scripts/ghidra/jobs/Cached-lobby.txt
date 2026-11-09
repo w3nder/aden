@@ -1,0 +1,12 @@
+# Caminho do lobby: versao, criar/apagar/restaurar personagem, login/logout, salvar.
+addr 0x490b40
+addr 0x4689a0
+addr 0x468f40
+addr 0x4997d0
+addr 0x46bf90
+addr 0x46c130
+addr 0x469830
+addr 0x4675f0
+addr 0x469300
+gregex ^CAccount::Load
+gregex ^CUserDbHelper::LoadUserFromDb

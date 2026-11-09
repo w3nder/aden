@@ -2,7 +2,7 @@
 -- gerado por scripts/sql_port.py; nao edite a mao
 
 ALTER TABLE "lin2comm"."board_list"  ADD
-	CONSTRAINT "PK_board_list" PRIMARY KEY
+	CONSTRAINT "pk_board_list" PRIMARY KEY
 	(
 		"bid"
 	);

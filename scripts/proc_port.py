@@ -44,6 +44,17 @@ TYPE_WORDS = (
 )
 UNBRACKET_TYPE = re.compile(r"(\]\s+)\[(" + TYPE_WORDS + r")\]", re.I)
 
+PROC_NAMES = set()
+
+
+def unquoted_case(name):
+    """Identificador de tabela/coluna vai para minuscula, como no schema; nome de
+    procedure fica como esta, porque e assim que ela foi criada e e assim que o
+    Rust a chama."""
+    if name in PROC_NAMES:
+        return name
+    return name.lower()
+
 STARTERS = (
     "select|insert|update|delete|set|declare|if|else|while|begin|end|exec|execute|return|goto|"
     "create|drop|truncate|print|raiserror|fetch|open|close|deallocate|commit|rollback|alter|"
@@ -241,7 +252,7 @@ def traduz_ddl_literal(lit):
     )
     corpo = re.sub(r"(?i)\[dbo\]\s*\.\s*", "", corpo)
     corpo = re.sub(r"(?i)\bdbo\s*\.\s*", "", corpo)
-    corpo = re.sub(r"\[([^\]]+)\]", lambda m: '"' + m.group(1) + '"', corpo)
+    corpo = re.sub(r"\[([^\]]+)\]", lambda m: '"' + unquoted_case(m.group(1)) + '"', corpo)
     # identificador partido entre dois literais: `... [' || v_x || '] ...`
     corpo = corpo.replace("[", '"').replace("]", '"')
     corpo = map_types(corpo)

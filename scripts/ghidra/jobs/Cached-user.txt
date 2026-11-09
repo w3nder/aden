@@ -1,0 +1,4 @@
+# Carga do personagem no cache.
+addr 0x4a6cc0
+addr 0x4ad080
+addr 0x4a5300

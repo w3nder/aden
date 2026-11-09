@@ -1,37 +1,37 @@
 -- lin2db: index (19), traduzido de dbscriptsSQL/3_lin2db.sql
 -- gerado por scripts/sql_port.py; nao edite a mao
 
-CREATE INDEX "IX_block_account" ON "lin2db"."block_history"
+CREATE INDEX "ix_block_account" ON "lin2db"."block_history"
   ("account");
 
-CREATE INDEX "IX_blocked_pay_id" ON "lin2db"."block_history"
+CREATE INDEX "ix_blocked_pay_id" ON "lin2db"."block_history"
   ("blocked_pay_id");
 
-CREATE INDEX "IX_account" ON "lin2db"."block_msg"
+CREATE INDEX "ix_account" ON "lin2db"."block_msg"
   ("account");
 
-CREATE INDEX "IX_block_msg" ON "lin2db"."block_msg"
+CREATE INDEX "ix_block_msg" ON "lin2db"."block_msg"
   ("uid");
 
-CREATE INDEX "IX_block_reason" ON "lin2db"."block_reason_code"
+CREATE INDEX "ix_block_reason" ON "lin2db"."block_reason_code"
   ("block_reason");
 
-CREATE INDEX "IX1_change_ssn_history" ON "lin2db"."change_ssn_history"
+CREATE INDEX "ix1_change_ssn_history" ON "lin2db"."change_ssn_history"
   ("account");
 
 CREATE INDEX "ix1_check_sms" ON "lin2db"."check_sms"
   ("mobile");
 
-CREATE INDEX "PK_item_id" ON "lin2db"."item_code"
+CREATE INDEX "pk_item_id" ON "lin2db"."item_code"
   ("item_id");
 
 CREATE INDEX "ix1_key_email" ON "lin2db"."key_email"
   ("email");
 
-CREATE INDEX "IX1_pay_master" ON "lin2db"."pay_master"
+CREATE INDEX "ix1_pay_master" ON "lin2db"."pay_master"
   ("account");
 
-CREATE INDEX "IX_serial" ON "lin2db"."user_block_daily"
+CREATE INDEX "ix_serial" ON "lin2db"."user_block_daily"
   ("serial");
 
 CREATE INDEX "idx_dayofweek" ON "lin2db"."user_count"

@@ -2,4 +2,4 @@
 -- gerado por scripts/sql_port.py; nao edite a mao
 
 ALTER TABLE "lin2clancomm"."clanbbs_intro"
-ADD CONSTRAINT "IX_clanbbs_intro" UNIQUE  ("pledge_id", "world_id");
+ADD CONSTRAINT "ix_clanbbs_intro" UNIQUE  ("pledge_id", "world_id");

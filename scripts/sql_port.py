@@ -155,7 +155,9 @@ def to_pg(stmt, schema):
     s = mssql_funcs(s)
     for pat, repl in TYPES:
         s = re.sub(pat, repl, s, flags=re.I)
-    s = re.sub(r"\[([^\]]+)\]", lambda m: '"' + m.group(1) + '"', s)
+    # MSSQL nao distingue caso em identificador; no PostgreSQL "A" != a. Dobrar tudo
+    # para minuscula e o que faz a referencia sem quote das procedures resolver.
+    s = re.sub(r"\[([^\]]+)\]", lambda m: '"' + m.group(1).lower() + '"', s)
     s = re.sub(r"\bcreate\s+table\s+", f'CREATE TABLE "{schema}".', s, flags=re.I)
     s = re.sub(r"\balter\s+table\s+", f'ALTER TABLE "{schema}".', s, flags=re.I)
     s = re.sub(

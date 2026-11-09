@@ -1,0 +1,394 @@
+pub const STAT_INT: usize = 0;
+pub const STAT_STR: usize = 1;
+pub const STAT_CON: usize = 2;
+pub const STAT_MEN: usize = 3;
+pub const STAT_DEX: usize = 4;
+pub const STAT_WIT: usize = 5;
+pub const STAT_COUNT: usize = 6;
+
+pub const DEX_HIT_FACTOR: f64 = 6.0;
+pub const P_CRITICAL_CAP: f64 = 50.0;
+pub const USE_SPEED_UNIT: f64 = 333.0;
+pub const CRITICAL_WIRE_FACTOR: f64 = 10.0;
+pub const OVER_GRADE_CAST_PENALTY: f64 = 1.2;
+pub const WEAPON_GRADE_HIT_PENALTY: f64 = -20.0;
+pub const ARMOR_GRADE_PENALTY_CAP: i32 = 4;
+pub const RIDE_STRIDER: i32 = 1;
+pub const RIDE_WYVERN: i32 = 2;
+pub const WYVERN_ATTACK_SPEED_FACTOR: f64 = 0.5;
+
+pub const ITEM_KIND_WEAPON: i32 = 0;
+pub const ITEM_KIND_ARMOR: i32 = 1;
+pub const ITEM_KIND_ACCESSORY: i32 = 2;
+
+pub const SLOT_ONE_PIECE: usize = 15;
+pub const SLOT_COUNT: usize = 18;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Modifier {
+    pub per: f64,
+    pub diff: f64,
+}
+
+impl Default for Modifier {
+    fn default() -> Self {
+        Self { per: 1.0, diff: 0.0 }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Bonus {
+    pub level: f64,
+    pub strength: f64,
+    pub intellect: f64,
+    pub constitution: f64,
+    pub mentality: f64,
+    pub dexterity: f64,
+    pub wit: f64,
+}
+
+impl Default for Bonus {
+    fn default() -> Self {
+        Self {
+            level: 1.0,
+            strength: 1.0,
+            intellect: 1.0,
+            constitution: 1.0,
+            mentality: 1.0,
+            dexterity: 1.0,
+            wit: 1.0,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct OrgParam {
+    pub p_attack: i32,
+    pub p_defend: i32,
+    pub m_attack: i32,
+    pub m_defend: i32,
+    pub attack_speed: i32,
+    pub p_critical: f64,
+    pub base_p_attack: i32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Modifiers {
+    pub p_attack: Modifier,
+    pub p_defend: Modifier,
+    pub m_attack: Modifier,
+    pub m_defend: Modifier,
+    pub attack_speed: Modifier,
+    pub p_hit: Modifier,
+    pub p_hit_at_night: Modifier,
+    pub p_defend_add: f64,
+    pub m_defend_add: f64,
+    pub attack_speed_factor: f64,
+    pub base_hit_modify: f64,
+    pub base_avoid_modify: f64,
+    pub p_avoid_add: f64,
+    pub p_critical: Modifier,
+    pub p_use_speed_factor: f64,
+    pub m_use_speed: Modifier,
+}
+
+impl Default for Modifiers {
+    fn default() -> Self {
+        Self {
+            p_attack: Modifier::default(),
+            p_defend: Modifier::default(),
+            m_attack: Modifier::default(),
+            m_defend: Modifier::default(),
+            attack_speed: Modifier::default(),
+            p_hit: Modifier::default(),
+            p_hit_at_night: Modifier::default(),
+            p_defend_add: 0.0,
+            m_defend_add: 0.0,
+            attack_speed_factor: 1.0,
+            base_hit_modify: 0.0,
+            base_avoid_modify: 0.0,
+            p_avoid_add: 0.0,
+            p_critical: Modifier::default(),
+            p_use_speed_factor: 1.0,
+            m_use_speed: Modifier::default(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Equipped {
+    pub kind: i32,
+    pub grade: i32,
+    pub hit_modify: f64,
+    pub avoid_modify: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Stats {
+    pub p_attack: f64,
+    pub p_defend: f64,
+    pub m_attack: f64,
+    pub m_defend: f64,
+    pub attack_speed: f64,
+    pub p_hit: f64,
+    pub p_avoid: f64,
+    pub p_critical: f64,
+    pub p_use_speed: f64,
+    pub m_use_speed: f64,
+}
+
+pub fn p_attack(bonus: &Bonus, org: i32, modifier: Modifier) -> f64 {
+    let base = bonus.strength * f64::from(org);
+    bonus.level * base * modifier.per + modifier.diff
+}
+
+pub fn p_defend(bonus: &Bonus, org: i32, add: f64, modifier: Modifier) -> f64 {
+    let base = f64::from(org) + add;
+    bonus.level * base * modifier.per + modifier.diff
+}
+
+pub fn m_attack(bonus: &Bonus, org: i32, modifier: Modifier) -> f64 {
+    let base = bonus.intellect * f64::from(org);
+    let squared = bonus.intellect * base;
+    let once = bonus.level * squared;
+    bonus.level * once * modifier.per + modifier.diff
+}
+
+pub fn m_defend(bonus: &Bonus, org: i32, add: f64, modifier: Modifier) -> f64 {
+    let base = bonus.mentality * (f64::from(org) + add);
+    bonus.level * base * modifier.per + modifier.diff
+}
+
+pub fn attack_speed(bonus: &Bonus, org: i32, factor: f64, modifier: Modifier) -> f64 {
+    let base = bonus.dexterity * f64::from(org);
+    base * factor * modifier.per + modifier.diff
+}
+
+pub fn ridden_attack_speed(speed: f64, ride_type: i32, wyvern_speed: f64, halve: bool) -> f64 {
+    match ride_type {
+        RIDE_STRIDER if halve => speed * WYVERN_ATTACK_SPEED_FACTOR,
+        RIDE_WYVERN => wyvern_speed,
+        _ => speed,
+    }
+}
+
+fn level_and_dexterity(level: i32, dexterity: i32) -> f64 {
+    f64::from(level) + f64::from(dexterity).sqrt() * DEX_HIT_FACTOR
+}
+
+pub fn p_hit(
+    level: i32,
+    dexterity: i32,
+    weapon_hit_modify: f64,
+    weapon_grade_penalty: f64,
+    modifier: Modifier,
+    at_night: Modifier,
+) -> f64 {
+    let base = level_and_dexterity(level, dexterity);
+    let with_weapon = weapon_hit_modify + base;
+    let with_penalty = weapon_grade_penalty + with_weapon;
+    let hit = with_penalty * modifier.per + modifier.diff;
+    at_night.per * hit + at_night.diff
+}
+
+pub fn p_avoid(
+    level: i32,
+    dexterity: i32,
+    add: f64,
+    armor_avoid_modify: f64,
+    armor_grade_penalty: f64,
+) -> f64 {
+    let base = level_and_dexterity(level, dexterity) + add;
+    (armor_avoid_modify + base) - armor_grade_penalty
+}
+
+pub fn p_critical(bonus: &Bonus, org: f64, modifier: Modifier) -> f64 {
+    let candidate = bonus.dexterity * org * modifier.per + modifier.diff;
+    if candidate >= P_CRITICAL_CAP {
+        P_CRITICAL_CAP
+    } else {
+        candidate
+    }
+}
+
+pub fn p_use_speed(bonus: &Bonus, org_attack_speed: i32, factor: f64) -> f64 {
+    bonus.dexterity * (f64::from(org_attack_speed) / USE_SPEED_UNIT) * factor
+}
+
+pub fn m_use_speed(bonus: &Bonus, grade_penalty: f64, modifier: Modifier) -> f64 {
+    let scale = 1.0 / grade_penalty;
+    bonus.wit * scale * modifier.per + modifier.diff
+}
+
+pub fn cast_grade_penalty(equipment: &[Option<Equipped>], max_grade: i32) -> f64 {
+    let mut scale = 1.0;
+    for item in equipment.iter().take(SLOT_COUNT).flatten() {
+        let armor = item.kind == ITEM_KIND_ARMOR || item.kind == ITEM_KIND_ACCESSORY;
+        if armor && item.grade <= 5 && item.grade > max_grade {
+            scale *= OVER_GRADE_CAST_PENALTY;
+        }
+    }
+    scale
+}
+
+pub fn weapon_hit_modify(base: f64, equipment: &[Option<Equipped>]) -> f64 {
+    for item in equipment.iter().take(SLOT_COUNT).flatten() {
+        if item.kind == ITEM_KIND_WEAPON {
+            return base + item.hit_modify;
+        }
+    }
+    base
+}
+
+pub fn weapon_grade_hit_penalty(equipment: &[Option<Equipped>], max_grade: i32) -> f64 {
+    for item in equipment.iter().take(SLOT_COUNT).flatten() {
+        if item.kind == ITEM_KIND_WEAPON {
+            if item.grade > max_grade {
+                return WEAPON_GRADE_HIT_PENALTY;
+            }
+            return 0.0;
+        }
+    }
+    0.0
+}
+
+pub fn armor_avoid_modify(base: f64, equipment: &[Option<Equipped>]) -> f64 {
+    let mut total = base;
+    for (slot, item) in equipment.iter().take(SLOT_COUNT).enumerate() {
+        if slot == SLOT_ONE_PIECE {
+            continue;
+        }
+        if let Some(item) = item {
+            if item.kind == ITEM_KIND_ARMOR {
+                total += item.avoid_modify;
+            }
+        }
+    }
+    total
+}
+
+pub fn armor_grade_penalty(equipment: &[Option<Equipped>], max_grade: i32) -> f64 {
+    let mut count = 0i32;
+    for item in equipment.iter().take(SLOT_COUNT).flatten() {
+        let armor = item.kind == ITEM_KIND_ARMOR || item.kind == ITEM_KIND_ACCESSORY;
+        if armor && item.grade <= 5 && item.grade > max_grade {
+            count += 1;
+        }
+    }
+    f64::from(count.min(ARMOR_GRADE_PENALTY_CAP))
+}
+
+#[derive(Debug, Clone)]
+pub struct Attributes {
+    pub level: i32,
+    pub stats: [i32; STAT_COUNT],
+    pub org: OrgParam,
+    pub bonus: Bonus,
+    pub modifiers: Modifiers,
+    pub max_grade: i32,
+    pub ride_type: i32,
+    pub wyvern_attack_speed: f64,
+    pub equipment: [Option<Equipped>; SLOT_COUNT],
+}
+
+impl Default for Attributes {
+    fn default() -> Self {
+        Self {
+            level: 1,
+            stats: [0; STAT_COUNT],
+            org: OrgParam::default(),
+            bonus: Bonus::default(),
+            modifiers: Modifiers::default(),
+            max_grade: 0,
+            ride_type: 0,
+            wyvern_attack_speed: 0.0,
+            equipment: [None; SLOT_COUNT],
+        }
+    }
+}
+
+impl Attributes {
+    pub fn compute(&self) -> Stats {
+        let dexterity = self.stats[STAT_DEX];
+        let hit_modify = weapon_hit_modify(self.modifiers.base_hit_modify, &self.equipment);
+        let hit_penalty = weapon_grade_hit_penalty(&self.equipment, self.max_grade);
+        let avoid_modify = armor_avoid_modify(self.modifiers.base_avoid_modify, &self.equipment);
+        let avoid_penalty = armor_grade_penalty(&self.equipment, self.max_grade);
+        let speed = attack_speed(
+            &self.bonus,
+            self.org.attack_speed,
+            self.modifiers.attack_speed_factor,
+            self.modifiers.attack_speed,
+        );
+        let org_p_attack = if self.org.p_attack == 0 {
+            self.org.base_p_attack
+        } else {
+            self.org.p_attack
+        };
+        Stats {
+            p_attack: p_attack(&self.bonus, org_p_attack, self.modifiers.p_attack),
+            p_defend: p_defend(
+                &self.bonus,
+                self.org.p_defend,
+                self.modifiers.p_defend_add,
+                self.modifiers.p_defend,
+            ),
+            m_attack: m_attack(&self.bonus, self.org.m_attack, self.modifiers.m_attack),
+            m_defend: m_defend(
+                &self.bonus,
+                self.org.m_defend,
+                self.modifiers.m_defend_add,
+                self.modifiers.m_defend,
+            ),
+            attack_speed: ridden_attack_speed(
+                speed,
+                self.ride_type,
+                self.wyvern_attack_speed,
+                false,
+            ),
+            p_hit: p_hit(
+                self.level,
+                dexterity,
+                hit_modify,
+                hit_penalty,
+                self.modifiers.p_hit,
+                self.modifiers.p_hit_at_night,
+            ),
+            p_avoid: p_avoid(
+                self.level,
+                dexterity,
+                self.modifiers.p_avoid_add,
+                avoid_modify,
+                avoid_penalty,
+            ),
+            p_critical: p_critical(&self.bonus, self.org.p_critical, self.modifiers.p_critical),
+            p_use_speed: p_use_speed(
+                &self.bonus,
+                self.org.attack_speed,
+                self.modifiers.p_use_speed_factor,
+            ),
+            m_use_speed: m_use_speed(
+                &self.bonus,
+                cast_grade_penalty(&self.equipment, self.max_grade),
+                self.modifiers.m_use_speed,
+            ),
+        }
+    }
+}
+
+impl Stats {
+    pub fn wire(&self) -> [i32; 10] {
+        [
+            self.p_attack as i32,
+            self.attack_speed as i32,
+            self.p_defend as i32,
+            self.p_avoid as i32,
+            self.p_hit as i32,
+            (self.p_critical * CRITICAL_WIRE_FACTOR) as i32,
+            self.m_attack as i32,
+            (self.m_use_speed * USE_SPEED_UNIT) as i32,
+            (self.p_use_speed * USE_SPEED_UNIT) as i32,
+            self.m_defend as i32,
+        ]
+    }
+}

@@ -16,6 +16,34 @@ pub struct Npc {
     pub org_hp: f64,
     pub org_mp: f64,
     pub can_be_attacked: bool,
+    pub org_hp_regen: f64,
+    pub org_mp_regen: f64,
+    pub strength: i32,
+    pub intellect: i32,
+    pub dexterity: i32,
+    pub wit: i32,
+    pub constitution: i32,
+    pub mentality: i32,
+    pub base_physical_attack: f64,
+    pub base_magic_attack: f64,
+    pub base_defend: f64,
+    pub base_magic_defend: f64,
+    pub base_critical: i32,
+    pub physical_hit_modify: f64,
+    pub physical_avoid_modify: f64,
+    pub base_attack_range: i32,
+    pub base_rand_dam: i32,
+    pub base_damage_range: [i32; 4],
+    pub base_reuse_delay: i32,
+    pub hit_time_factor: f64,
+    pub shield_defense: i32,
+    pub shield_defense_rate: i32,
+    pub agro_range: i32,
+    pub corpse_time: i32,
+    pub acquire_exp_rate: f64,
+    pub acquire_sp: i32,
+    pub exp: i32,
+    pub race: String,
     pub slot_rhand: String,
     pub slot_lhand: String,
     pub slot_chest: String,
@@ -97,6 +125,50 @@ impl NpcData {
                     "org_hp" => npc.org_hp = value.parse().unwrap_or(0.0),
                     "org_mp" => npc.org_mp = value.parse().unwrap_or(0.0),
                     "can_be_attacked" => npc.can_be_attacked = value != "0",
+                    "org_hp_regen" => npc.org_hp_regen = value.parse().unwrap_or(0.0),
+                    "org_mp_regen" => npc.org_mp_regen = value.parse().unwrap_or(0.0),
+                    "str" => npc.strength = value.parse().unwrap_or(0),
+                    "int" => npc.intellect = value.parse().unwrap_or(0),
+                    "dex" => npc.dexterity = value.parse().unwrap_or(0),
+                    "wit" => npc.wit = value.parse().unwrap_or(0),
+                    "con" => npc.constitution = value.parse().unwrap_or(0),
+                    "men" => npc.mentality = value.parse().unwrap_or(0),
+                    "base_physical_attack" => {
+                        npc.base_physical_attack = value.parse().unwrap_or(0.0)
+                    }
+                    "base_magic_attack" => npc.base_magic_attack = value.parse().unwrap_or(0.0),
+                    "base_defend" => npc.base_defend = value.parse().unwrap_or(0.0),
+                    "base_magic_defend" => npc.base_magic_defend = value.parse().unwrap_or(0.0),
+                    "base_critical" => npc.base_critical = value.parse().unwrap_or(0),
+                    "physical_hit_modify" => {
+                        npc.physical_hit_modify = value.parse().unwrap_or(0.0)
+                    }
+                    "physical_avoid_modify" => {
+                        npc.physical_avoid_modify = value.parse().unwrap_or(0.0)
+                    }
+                    "base_attack_range" => npc.base_attack_range = value.parse().unwrap_or(0),
+                    "base_rand_dam" => npc.base_rand_dam = value.parse().unwrap_or(0),
+                    "base_reuse_delay" => npc.base_reuse_delay = value.parse().unwrap_or(0),
+                    "hit_time_factor" => npc.hit_time_factor = value.parse().unwrap_or(0.0),
+                    "shield_defense" => npc.shield_defense = value.parse().unwrap_or(0),
+                    "shield_defense_rate" => {
+                        npc.shield_defense_rate = value.parse().unwrap_or(0)
+                    }
+                    "agro_range" => npc.agro_range = value.parse().unwrap_or(0),
+                    "corpse_time" => npc.corpse_time = value.parse().unwrap_or(0),
+                    "acquire_exp_rate" => npc.acquire_exp_rate = value.parse().unwrap_or(0.0),
+                    "acquire_sp" => npc.acquire_sp = value.parse().unwrap_or(0),
+                    "exp" => npc.exp = value.parse().unwrap_or(0),
+                    "race" => npc.race = value.to_owned(),
+                    "base_damage_range" => {
+                        for (slot, text) in npc
+                            .base_damage_range
+                            .iter_mut()
+                            .zip(value.trim_start_matches('{').trim_end_matches('}').split(';'))
+                        {
+                            *slot = text.trim().parse().unwrap_or(0);
+                        }
+                    }
                     "slot_rhand" => npc.slot_rhand = unbracket(value).to_owned(),
                     "slot_lhand" => npc.slot_lhand = unbracket(value).to_owned(),
                     "slot_chest" => npc.slot_chest = unbracket(value).to_owned(),

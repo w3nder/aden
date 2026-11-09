@@ -57,16 +57,81 @@ fn slot_mask(name: &str) -> Option<u32> {
         .map(|(_, bit)| *bit)
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub const IT_WEAPON: i32 = 0;
+pub const IT_ARMOR: i32 = 1;
+pub const IT_ACCESSARY: i32 = 2;
+pub const IT_QUESTITEM: i32 = 3;
+pub const IT_ASSET: i32 = 4;
+pub const IT_ETCITEM: i32 = 5;
+
+pub const ITEM_KINDS: [&str; 6] = [
+    "weapon",
+    "armor",
+    "accessary",
+    "questitem",
+    "asset",
+    "etcitem",
+];
+
+pub const CRYSTAL_TYPES: [&str; 6] = ["none", "d", "c", "b", "a", "s"];
+
+pub const WEAPON_TYPES: [&str; 11] = [
+    "none",
+    "sword",
+    "blunt",
+    "dagger",
+    "bow",
+    "pole",
+    "fist",
+    "dual",
+    "dualfist",
+    "etc",
+    "fishingrod",
+];
+
+pub const ARMOR_TYPES: [&str; 4] = ["none", "light", "heavy", "magic"];
+
+fn code_of(table: &[&str], name: &str) -> i32 {
+    table
+        .iter()
+        .position(|known| *known == name)
+        .map(|i| i as i32)
+        .unwrap_or(0)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Item {
     pub item_type: i32,
     pub slot_bits: u32,
     pub consume_type: i32,
+    pub kind: i32,
+    pub crystal_type: i32,
+    pub weapon_type: i32,
+    pub armor_type: i32,
+    pub physical_damage: f64,
+    pub magical_damage: f64,
+    pub physical_defense: f64,
+    pub magical_defense: f64,
+    pub random_damage: i32,
+    pub critical: i32,
+    pub hit_modify: f64,
+    pub avoid_modify: f64,
+    pub shield_defense: i32,
+    pub shield_defense_rate: i32,
+    pub attack_range: i32,
+    pub attack_speed: i32,
+    pub reuse_delay: i32,
+    pub mp_consume: i32,
+    pub mp_bonus: i32,
+    pub weight: i32,
+    pub can_penetrate: bool,
+    pub damage_range: [i32; 4],
 }
 
 #[derive(Debug, Clone, Default)]
 pub struct ItemData {
     pub by_name: HashMap<String, Item>,
+    pub by_type: HashMap<i32, Item>,
 }
 
 fn unbracket(value: &str) -> &str {
@@ -104,53 +169,82 @@ impl ItemData {
                 msg: format!("{:?}: {e}", fields[2]),
             })?;
             let name = unbracket(fields[3]).to_owned();
-            let mut slot_bits = 0u32;
-            let mut consume_type = 0i32;
-            for field in &fields[4..] {
+            let mut item = Item {
+                item_type,
+                kind: code_of(&ITEM_KINDS, fields[1]),
+                ..Item::default()
+            };
+            for field in fields[4..].iter().flat_map(|f| f.split_whitespace()) {
                 let Some((key, value)) = field.split_once('=') else {
                     continue;
                 };
-                if key.trim() == "consume_type" {
-                    consume_type = match value.trim() {
-                        "consume_type_normal" => 0,
-                        "consume_type_stackable" => 1,
-                        "consume_type_asset" => 2,
-                        _ => 0,
-                    };
-                    continue;
-                }
-                if key.trim() != "slot_bit_type" {
-                    continue;
-                }
-                for part in unbrace(value).split(';') {
-                    let part = part.trim();
-                    if part.is_empty() || part == "none" {
-                        continue;
+                let value = value.trim();
+                match key.trim() {
+                    "consume_type" => {
+                        item.consume_type = match value {
+                            "consume_type_stackable" => 1,
+                            "consume_type_asset" => 2,
+                            _ => 0,
+                        }
                     }
-                    let Some(bit) = slot_mask(part) else {
-                        return Err(Error::Parse {
-                            path: path.to_owned(),
-                            line: no + 1,
-                            msg: format!("unknown slot {part:?}"),
-                        });
-                    };
-                    slot_bits |= bit;
+                    "crystal_type" => item.crystal_type = code_of(&CRYSTAL_TYPES, value),
+                    "weapon_type" => item.weapon_type = code_of(&WEAPON_TYPES, value),
+                    "armor_type" => item.armor_type = code_of(&ARMOR_TYPES, value),
+                    "physical_damage" => item.physical_damage = value.parse().unwrap_or(0.0),
+                    "magical_damage" => item.magical_damage = value.parse().unwrap_or(0.0),
+                    "physical_defense" => item.physical_defense = value.parse().unwrap_or(0.0),
+                    "magical_defense" => item.magical_defense = value.parse().unwrap_or(0.0),
+                    "random_damage" => item.random_damage = value.parse().unwrap_or(0),
+                    "critical" => item.critical = value.parse().unwrap_or(0),
+                    "hit_modify" => item.hit_modify = value.parse().unwrap_or(0.0),
+                    "avoid_modify" => item.avoid_modify = value.parse().unwrap_or(0.0),
+                    "shield_defense" => item.shield_defense = value.parse().unwrap_or(0),
+                    "shield_defense_rate" => item.shield_defense_rate = value.parse().unwrap_or(0),
+                    "attack_range" => item.attack_range = value.parse().unwrap_or(0),
+                    "attack_speed" => item.attack_speed = value.parse().unwrap_or(0),
+                    "reuse_delay" => item.reuse_delay = value.parse().unwrap_or(0),
+                    "mp_consume" => item.mp_consume = value.parse().unwrap_or(0),
+                    "mp_bonus" => item.mp_bonus = value.parse().unwrap_or(0),
+                    "weight" => item.weight = value.parse().unwrap_or(0),
+                    "can_penetrate" => item.can_penetrate = value != "0",
+                    "damage_range" => {
+                        for (slot, text) in
+                            item.damage_range.iter_mut().zip(unbrace(value).split(';'))
+                        {
+                            *slot = text.trim().parse().unwrap_or(0);
+                        }
+                    }
+                    "slot_bit_type" => {
+                        for part in unbrace(value).split(';') {
+                            let part = part.trim();
+                            if part.is_empty() || part == "none" {
+                                continue;
+                            }
+                            let Some(bit) = slot_mask(part) else {
+                                return Err(Error::Parse {
+                                    path: path.to_owned(),
+                                    line: no + 1,
+                                    msg: format!("unknown slot {part:?}"),
+                                });
+                            };
+                            item.slot_bits |= bit;
+                        }
+                    }
+                    _ => {}
                 }
             }
-            out.by_name.insert(
-                name,
-                Item {
-                    item_type,
-                    slot_bits,
-                    consume_type,
-                },
-            );
+            out.by_type.insert(item.item_type, item);
+            out.by_name.insert(name, item);
         }
         Ok(out)
     }
 
     pub fn get(&self, name: &str) -> Option<Item> {
         self.by_name.get(name).copied()
+    }
+
+    pub fn of_type(&self, item_type: i32) -> Option<Item> {
+        self.by_type.get(&item_type).copied()
     }
 }
 

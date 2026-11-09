@@ -587,6 +587,15 @@ impl Channel {
         let body = class.map(|k| k.body[sexed]).unwrap_or_default();
         let speeds = class.map(|k| k.speeds[sexed]).unwrap_or_default();
         let stats = class.map(|k| k.wire_stats).unwrap_or_default();
+        let raw_stats = class.map(|k| k.stats).unwrap_or_default();
+        let attributes = self.creation.attributes_of(
+            c.class_id,
+            c.gender,
+            c.level,
+            &raw_stats,
+            &c.equip_type,
+        );
+        let computed = attributes.compute();
         let info = game::UserInfoData {
             x: c.x,
             y: c.y,
@@ -609,7 +618,7 @@ impl Channel {
             max_load: 0,
             equip: c.equip,
             equip_type: c.equip_type,
-            combat: [0; game::COMBAT_FIELDS],
+            combat: computed.wire(),
             pvp_flag: 0,
             karma: c.align,
             speeds,
@@ -638,6 +647,19 @@ impl Channel {
             info.collision_radius,
             info.collision_height,
             packet.len()
+        );
+        log::info!(
+            "socket {socket_id}: atributos pAtk {:.2} pDef {:.2} mAtk {:.2} mDef {:.2} \
+             velocidade {:.2} precisao {:.2} evasao {:.2} critico {:.2} (org {:?})",
+            computed.p_attack,
+            computed.p_defend,
+            computed.m_attack,
+            computed.m_defend,
+            computed.attack_speed,
+            computed.p_hit,
+            computed.p_avoid,
+            computed.p_critical,
+            attributes.org,
         );
         let _ = mailbox.send(Outbound::Packet(packet));
         let _ = mailbox.send(Outbound::Packet(game::status_update(

@@ -1,5 +1,6 @@
+use aden_game::stats::{Attributes, Bonus, Equipped, OrgParam, SLOT_COUNT};
 use aden_proto::game::CharTemplate;
-use aden_script::itemdata::{ItemData, Paperdoll};
+use aden_script::itemdata::{IT_ACCESSARY, IT_ARMOR, IT_WEAPON, ItemData, Paperdoll};
 use aden_script::npcdata::NpcData;
 use aden_script::npcpos::NpcPos;
 use aden_script::pc_parameter::{BODY_KINDS, BaseCombat, CollisionBox, PcParameter, SPEEDS};
@@ -9,8 +10,12 @@ use aden_script::setting::{
 use std::path::Path;
 
 pub const START_LEVEL: i32 = 1;
+pub const STAT_INT: usize = 0;
+pub const STAT_STR: usize = 1;
 pub const STAT_CON: usize = 2;
 pub const STAT_MEN: usize = 3;
+pub const STAT_DEX: usize = 4;
+pub const STAT_WIT: usize = 5;
 pub const MAX_CHARACTERS: usize = 7;
 
 #[derive(Debug, Clone)]
@@ -36,6 +41,8 @@ pub struct Creation {
     pub item_consume: std::collections::HashMap<i32, i32>,
     pub npcs: NpcData,
     pub spawns: NpcPos,
+    pub items: ItemData,
+    pub params: PcParameter,
 }
 
 impl ClassCreation {
@@ -57,7 +64,11 @@ impl Creation {
         let npcs = NpcData::load(&script_dir.join("npcdata.txt")).map_err(|e| e.to_string())?;
         let spawns = NpcPos::load(&script_dir.join("npcpos.txt")).map_err(|e| e.to_string())?;
 
-        let mut out = Self::default();
+        let mut out = Self {
+            items: items.clone(),
+            params: params.clone(),
+            ..Self::default()
+        };
         out.npcs = npcs;
         out.spawns = spawns;
         for item in items.by_name.values() {
@@ -163,6 +174,104 @@ impl Creation {
             .iter()
             .find(|c| c.class_id == class_id)
             .map(|c| c.stats)
+    }
+
+    pub fn bonus_of(&self, level: i32, stats: &[i32; STATS]) -> Bonus {
+        let p = &self.params;
+        let pick = |table: &[f64], value: i32| {
+            usize::try_from(value)
+                .ok()
+                .and_then(|i| table.get(i).copied())
+                .unwrap_or(1.0)
+        };
+        Bonus {
+            level: pick(&p.level_bonus, level),
+            strength: pick(&p.str_bonus, stats[STAT_STR]),
+            intellect: pick(&p.int_bonus, stats[STAT_INT]),
+            constitution: pick(&p.con_bonus, stats[STAT_CON]),
+            mentality: pick(&p.men_bonus, stats[STAT_MEN]),
+            dexterity: pick(&p.dex_bonus, stats[STAT_DEX]),
+            wit: pick(&p.wit_bonus, stats[STAT_WIT]),
+        }
+    }
+
+    pub fn equipped_of(&self, slots: &[i32]) -> [Option<Equipped>; SLOT_COUNT] {
+        let mut out = [None; SLOT_COUNT];
+        for (place, item_type) in out.iter_mut().zip(slots) {
+            if *item_type <= 0 {
+                continue;
+            }
+            let Some(item) = self.items.of_type(*item_type) else {
+                continue;
+            };
+            *place = Some(Equipped {
+                kind: item.kind,
+                grade: item.crystal_type,
+                hit_modify: item.hit_modify,
+                avoid_modify: item.avoid_modify,
+            });
+        }
+        out
+    }
+
+    pub fn org_of(&self, class_id: i32, sex: i32, slots: &[i32]) -> OrgParam {
+        let base = self
+            .of_class(class_id)
+            .map(|k| k.combat[usize::from(sex != 0)])
+            .unwrap_or_default();
+        let mut org = OrgParam {
+            base_p_attack: base.physical_attack,
+            p_defend: base.defend,
+            m_defend: base.magic_defend,
+            p_critical: f64::from(base.critical),
+            attack_speed: base.attack_speed,
+            ..OrgParam::default()
+        };
+        let mut weapon = None;
+        for item_type in slots {
+            if *item_type <= 0 {
+                continue;
+            }
+            let Some(item) = self.items.of_type(*item_type) else {
+                continue;
+            };
+            match item.kind {
+                IT_WEAPON if weapon.is_none() => weapon = Some(item),
+                IT_ARMOR | IT_ACCESSARY => {
+                    org.p_defend += item.physical_defense as i32;
+                    org.m_defend += item.magical_defense as i32;
+                }
+                _ => {}
+            }
+        }
+        if let Some(item) = weapon {
+            org.p_attack = item.physical_damage as i32;
+            org.m_attack = item.magical_damage as i32;
+            org.attack_speed = item.attack_speed;
+            org.p_critical = f64::from(item.critical);
+        } else {
+            org.p_attack = base.physical_attack;
+            org.m_attack = base.magic_attack;
+        }
+        org
+    }
+
+    pub fn attributes_of(
+        &self,
+        class_id: i32,
+        sex: i32,
+        level: i32,
+        stats: &[i32; STATS],
+        slots: &[i32],
+    ) -> Attributes {
+        Attributes {
+            level,
+            stats: *stats,
+            org: self.org_of(class_id, sex, slots),
+            bonus: self.bonus_of(level, stats),
+            equipment: self.equipped_of(slots),
+            ..Attributes::default()
+        }
     }
 }
 

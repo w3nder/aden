@@ -1,0 +1,6 @@
+# F2-F4: sessao, personagem, mundo, item, e os leitores de pacote do lado servidor.
+regex ::Disassemble$
+regex ^User::
+regex ^CWorld::
+regex ^CItem::
+regex ^CInventory::

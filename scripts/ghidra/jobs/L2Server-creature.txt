@@ -1,0 +1,3 @@
+# F5: combate, stats, skills.
+regex ^CCreature(Controller)?::
+regex ^CPet::

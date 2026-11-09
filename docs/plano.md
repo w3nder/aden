@@ -63,13 +63,19 @@ contra a mesma DLL.
 
 ### F0 — Evidência (atual)
 
-1. `scripts/pdbdump.py` — extrai do `L2AuthD.pdb` e `NPCExt.pdb` os símbolos, classes e layouts.
-   Saída em `docs/evidence/symbols/`. **Prova:** todo símbolo do PDB aparece no índice.
-2. Projeto Ghidra dos quatro binários. Índice de funções em `docs/evidence/INDEX.md`, com o
-   mapeamento para o arquivo `.cpp` correspondente do `L2OFF162` quando existir.
-3. `scripts/pe_probe.py` — sonda rápida (disasm, string→VA, xref, vtable) nos binários C4, no
-   mesmo molde do `dllprobe.py` do `killer-web`. Evita abrir o Ghidra para conferência pontual.
+1. ~~Sonda dos PEs.~~ **Feito.** `scripts/pe_probe.py` (`string`/`xref`/`disasm`/`fn` com limites
+   exatos pelo `.pdata`), x86 e x64, nos 8 binários.
+2. ~~Tabela de símbolos.~~ **Feito.** `scripts/symbols.py` extrai **7.162 funções nomeadas** das
+   assinaturas que os binários carregam embutidas (`docs/evidence/symbols/*.tsv`). Mais os PDBs de
+   build originais do `L2AuthD` e do `NPCExt`.
+3. ~~Lote do Ghidra.~~ **Feito.** `scripts/ghidra/run.sh` importa, aplica nome qualificado +
+   protótipo + `__thiscall` + plate comment, e decompila por alvo em
+   `docs/evidence/decompiled/<Bin>/` com `INDEX.md`. Retomável. Alvos divididos por fase em
+   `scripts/ghidra/jobs/`. Ver [`docs/evidence/symbols.md`](evidence/symbols.md).
+   **Próximo passo:** rodar `L2Server-creature`, `L2Server-db`, `L2Server-social` e `L2NPC-npc`.
 4. Portar `scripts/packet_audit.py` para auditar os writers deste repo contra o `engine.dll`.
+5. Fechar as 9 colunas restantes do `skill_pch2` com o decompilado dos 8
+   `CPrecompiledHeaderDB::Skill_Get*` (o alvo já está em `jobs/L2NPC.txt`).
 
 ### F1 — Dados
 

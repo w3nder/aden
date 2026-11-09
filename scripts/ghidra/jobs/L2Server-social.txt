@@ -1,0 +1,11 @@
+# F7: cla, castelo, siege, party, olimpiada, seven signs, manor.
+regex ^CPledge::
+regex ^CCastle::
+regex ^CResidence::
+regex ^CAgit|^CAuctionAgit::|^CTeamBattleAgit::
+regex ^CParty|^CPartyMatchingRequest::|^CPartyRoomRegistry::
+regex ^COlympiadField::|^CHeroSystem::
+regex ^SSQSystem::|^SSQPart::
+regex ^CManor::
+regex ^CEventMatch
+regex ^CMonRaceDB::

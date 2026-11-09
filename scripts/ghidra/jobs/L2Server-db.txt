@@ -1,0 +1,2 @@
+# A fronteira com o CacheD: 272 metodos de CDB.
+regex ^CDB::

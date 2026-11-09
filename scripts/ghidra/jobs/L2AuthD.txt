@@ -1,0 +1,4 @@
+# O L2AuthD tem o PDB de build original da NCSoft: os nomes vem do proprio Ghidra,
+# nao do tsv. Por isso gregex.
+gregex ^C(IO|IP|Auth|Account|Wanted|Server)
+gregex ^(Auth|Login|Key|Blowfish|Crypt)

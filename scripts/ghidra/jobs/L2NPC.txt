@@ -1,0 +1,10 @@
+# F6 (AI de NPC) e o fechamento do skill_pch2.
+regex ^CPrecompiledHeaderDB::
+regex ^CNPCEventFactory::
+regex ^CDesirePQ::
+regex ^CScriptAccessible::
+regex ^CNpcMaker(DB)?::
+regex ^CNpcSpawnDefine|^NpcSpawnDefineEx::
+regex ^NPCServer::
+regex ^CDBNPC::
+regex ^GlobalObject::

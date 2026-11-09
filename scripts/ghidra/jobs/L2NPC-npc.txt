@@ -1,0 +1,3 @@
+# O nucleo do NPC: 452 metodos de CNPC. Rode depois do L2NPC.txt.
+regex ^CNPC::
+regex ^CLottoGameManager::

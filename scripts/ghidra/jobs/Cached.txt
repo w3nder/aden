@@ -1,0 +1,3 @@
+# Toda a camada de banco oficial: CUser, CWareHouse, CItem, CAccount, CPledgeDb, CManor...
+# Alimenta a F1 (schema) e a F3 (personagem/lobby).
+all

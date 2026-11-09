@@ -137,9 +137,24 @@ nos dois pontos em que o oficial derruba (no `AboutToPlay` e no `AuthLogin`).
 **Prova:** sete testes de ponta a ponta em `apps/l2server/tests/login_e2e.rs` rodando o binário
 de verdade, sem banco.
 
-**Falta:** `apps/cached` falando PostgreSQL — é ele que monta o bloco de 69 campos por personagem
-(`write_char_entry`), que lê `lin2user`/`lin2world` e que cria personagem com os stats iniciais do
-`PC_parameter.txt`. **Prova pendente:** `killer` lista, cria e entra.
+**`apps/cached` de pé.** O protocolo dele está inteiro mapeado: as duas tabelas de opcode são
+preenchidas em runtime por código, não por array de dados, então foi preciso varrer o `.text`.
+São **251 opcodes** no sentido L2Server→CacheD (todos com nome recuperado da assinatura embutida,
+251 de 251) e **214** no sentido de volta. Estão em
+[`docs/evidence/cached/`](evidence/cached/README.md) e viram tabela em Rust gerada
+(`apps/cached/src/opcodes.rs`, `replies.rs`): nenhum opcode do oficial fica anônimo, mesmo os que
+ainda não têm handler portado.
+
+Portados e provados contra o PostgreSQL real: `CacheVersionPacket` (0x00) e `LoadCharacterPacket`
+(0x01), este último com os **69 campos** da entrada de personagem mapeados um por um, cada um com
+a evidência de onde saiu. **Prova:** `the_three_processes_deliver_a_character_from_postgres` sobe
+`cached` + `authd` + `l2server` de verdade e confere os 69 campos byte a byte.
+
+**Falta:** os outros 249 handlers, todos enumerados com nome, endereço e formato de request. A
+fila do lobby é 0x02 `CreateCharacterPacket`, 0x0a `DeleteCharacterPacket`, 0x3b
+`RequestRestoreCharacter`, 0x16/0x17 `RequestCharacterLogin`/`Logout`, 0x08 `SaveCharacterPacket`,
+0x04 `LoadItemsPacket`, 0x05 `CreateInitItems` (stats iniciais do `PC_parameter.txt`).
+**Prova pendente:** `killer` lista, cria e entra.
 
 ### F4 — Mundo mínimo
 
@@ -164,6 +179,11 @@ do `ai.obj` carregam; os handlers de uma lista de NPCs rodam igual ao servidor o
 Clã, castelo/siege, loja privada, warehouse, party, pet, barco, pesca, manor, olimpíada.
 
 ## Decisões tomadas
+
+- **Banco:** o `cached` fala SQL direto nas tabelas, não chama as procedures `lin_*`. As 754
+  continuam portadas e aplicadas, como registro do que o original faz — foi lendo o T-SQL delas
+  que o SQL do Rust foi escrito — mas estão fora do caminho de runtime. A modernização do banco
+  vem depois.
 
 - **Repo independente** (não crate do `killer-web`). O protocolo é conferido contra o `engine.dll`
   em cada repo; divergência entre os dois é bug detectável, não deriva silenciosa.

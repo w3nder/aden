@@ -61,23 +61,27 @@ fn psql(sql: &str) {
 }
 
 fn seed_account() {
+    seed_named_account(ACCOUNT, UID)
+}
+
+fn seed_named_account(account: &str, uid: i32) {
     let mut buf = password::from_packet(PASSWORD);
     password::enc_pwd(GAME_ID, &mut buf);
     let hex: String = buf.iter().map(|b| format!("{b:02x}")).collect();
     psql(&format!(
-        "DELETE FROM lin2db.user_auth WHERE account = '{ACCOUNT}'"
+        "DELETE FROM lin2db.user_auth WHERE account = '{account}'"
     ));
     psql(&format!(
-        "DELETE FROM lin2db.user_account WHERE account = '{ACCOUNT}'"
+        "DELETE FROM lin2db.user_account WHERE account = '{account}'"
     ));
     psql(&format!(
         "INSERT INTO lin2db.user_auth (account, password, quiz1, quiz2, answer1, answer2)
-         VALUES ('{ACCOUNT}', decode('{hex}','hex'), '', '', ''::bytea, ''::bytea)"
+         VALUES ('{account}', decode('{hex}','hex'), '', '', ''::bytea, ''::bytea)"
     ));
     psql(&format!(
         "INSERT INTO lin2db.user_account (uid, account, pay_stat, login_flag, warn_flag,
              block_flag, block_flag2, subscription_flag, last_world)
-         VALUES ({UID}, '{ACCOUNT}', 0, 0, 0, 0, 0, 0, 1)"
+         VALUES ({uid}, '{account}', 0, 0, 0, 0, 0, 0, 1)"
     ));
 }
 
@@ -205,6 +209,216 @@ impl GameClient {
         }
         body
     }
+}
+
+struct Trio {
+    auth_client_port: u16,
+    game_port: u16,
+    dir: PathBuf,
+}
+
+fn start_trio(account: &str, uid: i32) -> (Trio, Vec<Process>) {
+    let auth_client_port = free_port();
+    let auth_gs_port = free_port();
+    let game_port = free_port();
+    let cached_port = free_port();
+    let user = env("ADEN_PG_USER").unwrap_or_else(|| "postgres".into());
+    let db = env("ADEN_PG_DB").unwrap_or_else(|| "lineage".into());
+    let secret = env("PGPASSWORD").unwrap_or_default();
+    let url = format!("postgres://{user}:{secret}@127.0.0.1:5432/{db}");
+    let dir = std::env::temp_dir().join(format!("aden-trio-{game_port}"));
+    std::fs::create_dir_all(&dir).unwrap();
+    let _ = account;
+    let _ = uid;
+
+    let cached_config = dir.join("cached.toml");
+    std::fs::write(
+        &cached_config,
+        format!(
+            "[net]\nbind = \"127.0.0.1:{cached_port}\"\npacket_size_offset = {OFFSET}\n\
+             [db]\nurl = \"{url}\"\n[cache]\nmax_characters_per_account = 10\n"
+        ),
+    )
+    .unwrap();
+    let auth_config = dir.join("authd.toml");
+    std::fs::write(
+        &auth_config,
+        format!(
+            "[net]\nclient_bind = \"127.0.0.1:{auth_client_port}\"\n\
+             gs_bind = \"127.0.0.1:{auth_gs_port}\"\nsocket_timeout_secs = 30\n\
+             [game]\nid = {GAME_ID}\nprotocol = 30810\npacket_size_offset = {OFFSET}\n\
+             [db]\nurl = \"{url}\"\n\
+             [[servers]]\nid = 1\nname = \"Aden\"\nip = \"127.0.0.1\"\nport = {game_port}\n\
+             max_players = 5000\n"
+        ),
+    )
+    .unwrap();
+    let game_config = dir.join("l2server.toml");
+    std::fs::write(
+        &game_config,
+        format!(
+            "[net]\nclient_bind = \"127.0.0.1:{game_port}\"\n\
+             auth_addr = \"127.0.0.1:{auth_gs_port}\"\n\
+             cached_addr = \"127.0.0.1:{cached_port}\"\n\
+             packet_size_offset = {OFFSET}\nsocket_timeout_secs = 30\n\
+             [game]\nserver_id = 1\nmax_players = 5000\nping_every_secs = 3600\n"
+        ),
+    )
+    .unwrap();
+
+    let cached_log = dir.join("cached.log");
+    let auth_log = dir.join("authd.log");
+    let game_log = dir.join("l2server.log");
+    let cached = spawn(binary("cached"), &cached_config, cached_log.clone());
+    wait_for(cached_port, "cached", &cached_log);
+    let authd = spawn(binary("authd"), &auth_config, auth_log.clone());
+    wait_for(auth_client_port, "authd", &auth_log);
+    let l2server = spawn(binary("l2server"), &game_config, game_log.clone());
+    wait_for(game_port, "l2server", &game_log);
+    (
+        Trio {
+            auth_client_port,
+            game_port,
+            dir,
+        },
+        vec![cached, authd, l2server],
+    )
+}
+
+fn walk_to_character_selection(trio: &Trio, account: &str, uid: i32) -> Vec<u8> {
+    let mut client = LoginClient::connect(trio.auth_client_port);
+    let init = client.read_raw();
+    assert_eq!(init[0], login::S_INIT);
+    client.send(&login::auth_login_request(account.as_bytes(), PASSWORD));
+    let ok = client.read();
+    assert_eq!(ok[0], login::S_LOGIN_OK, "corpo {ok:02x?}");
+    let (key_a, key_b) = pair(&ok);
+    assert_eq!(key_a, uid);
+
+    let mut body = vec![login::C_REQUEST_SERVER_LOGIN];
+    body.extend_from_slice(&key_a.to_le_bytes());
+    body.extend_from_slice(&key_b.to_le_bytes());
+    body.push(1);
+    client.send(&body);
+    let play = client.read();
+    assert_eq!(
+        play[0],
+        login::S_PLAY_OK,
+        "log em {}: {}",
+        trio.dir.display(),
+        std::fs::read_to_string(trio.dir.join("l2server.log")).unwrap_or_default()
+    );
+    let (one_time_key, account_id) = pair(&play);
+
+    let mut game_client = GameClient::connect(trio.game_port);
+    let mut hello = vec![game::C_PROTOCOL_VERSION];
+    hello.extend_from_slice(&game::PROTOCOL_VERSION.to_le_bytes());
+    hello.extend_from_slice(&[0u8; 8]);
+    game_client.send(&hello);
+    let key_packet = game_client.read();
+    assert_eq!(key_packet[1], 1);
+    let seed = u32::from_le_bytes([key_packet[2], key_packet[3], key_packet[4], key_packet[5]]);
+    game_client.crypt = Some(GameCrypt::from_seed(seed));
+
+    let mut auth = vec![game::C_AUTH_LOGIN];
+    for unit in account.encode_utf16() {
+        auth.extend_from_slice(&unit.to_le_bytes());
+    }
+    auth.extend_from_slice(&[0, 0]);
+    for value in [account_id, one_time_key, 0, 0, 0] {
+        auth.extend_from_slice(&value.to_le_bytes());
+    }
+    game_client.send(&auth);
+    game_client.read()
+}
+
+#[test]
+#[ignore]
+fn the_three_processes_deliver_a_character_from_postgres() {
+    let account = "aden_trio";
+    let uid = 990_003;
+    seed_named_account(account, uid);
+    psql(&format!(
+        "DELETE FROM lin2world.user_item WHERE char_id = 990303;
+         DELETE FROM lin2world.user_data WHERE char_id = 990303;
+         INSERT INTO lin2world.user_data
+           (char_id, char_name, account_id, account_name, gender, race, class, world,
+            xloc, yloc, zloc, hp, mp, max_hp, max_mp, sp, exp, lev, align,
+            face_index, hair_shape_index, hair_color_index, st_right_hand, login)
+         VALUES (990303, 'TrioHeroi', {uid}, '{account}', 1, 2, 3, 0,
+                 -71338, 258271, -3104, 123.5, 77.25, 300, 200, 55, 66, 12, -7,
+                 2, 1, 3, 990304, now());
+         INSERT INTO lin2world.user_item (item_id, char_id, item_type, amount, enchant,
+            eroded, bless, ident, wished, warehouse)
+         VALUES (990304, 990303, 2369, 1, 5, 0, 0, 0, 0, 0)"
+    ));
+
+    let (trio, _running) = start_trio(account, uid);
+    let selection = walk_to_character_selection(&trio, account, uid);
+
+    assert_eq!(selection[0], game::S_CHAR_SELECT_INFO);
+    assert_eq!(&selection[1..5], &1i32.to_le_bytes(), "um personagem");
+    let block = &selection[5..];
+    assert_eq!(game::char_ids(block, 1).unwrap(), vec![990303]);
+
+    let mut r = aden_proto::Reader::new(block);
+    assert_eq!(r.read_s().unwrap(), "TrioHeroi");
+    assert_eq!(r.read_d().unwrap(), 990303);
+    assert_eq!(r.read_s().unwrap(), account);
+    assert_eq!(r.read_d().unwrap(), uid, "campo 4 e o account_id");
+    assert_eq!(r.read_d().unwrap(), 0, "pledge_id");
+    assert_eq!(r.read_d().unwrap(), 0, "builder");
+    assert_eq!(r.read_d().unwrap(), 1, "gender");
+    assert_eq!(r.read_d().unwrap(), 2, "race");
+    assert_eq!(r.read_d().unwrap(), 3, "class");
+    assert_eq!(r.read_d().unwrap(), 0, "world");
+    assert_eq!(r.read_d().unwrap(), -71338, "x");
+    assert_eq!(r.read_d().unwrap(), 258271, "y");
+    assert_eq!(r.read_d().unwrap(), -3104, "z");
+    assert_eq!(r.read_f().unwrap(), 123.5, "hp");
+    assert_eq!(r.read_f().unwrap(), 77.25, "mp");
+    assert_eq!(r.read_d().unwrap(), 55, "sp");
+    assert_eq!(r.read_d().unwrap(), 66, "exp");
+    assert_eq!(r.read_d().unwrap(), 12, "level");
+    assert_eq!(r.read_d().unwrap(), -7, "align");
+    for _ in 0..3 {
+        r.read_d().unwrap();
+    }
+    for _ in 0..6 {
+        assert_eq!(r.read_d().unwrap(), 0, "os seis zeros literais");
+    }
+    let objects: Vec<i32> = (0..game::PAPERDOLL_SLOTS)
+        .map(|_| r.read_d().unwrap())
+        .collect();
+    assert_eq!(objects[7], 990304, "a arma na mao direita");
+    let types: Vec<i32> = (0..game::PAPERDOLL_SLOTS)
+        .map(|_| r.read_d().unwrap())
+        .collect();
+    assert_eq!(types[7], 2369, "o item_type da arma veio do user_item");
+    assert_eq!(r.read_d().unwrap(), 2, "face_index");
+    assert_eq!(r.read_d().unwrap(), 1, "hair_shape_index");
+    assert_eq!(r.read_d().unwrap(), 3, "hair_color_index");
+    assert_eq!(r.read_f().unwrap(), 300.0, "max_hp");
+    assert_eq!(r.read_f().unwrap(), 200.0, "max_mp");
+    assert_eq!(r.read_d().unwrap(), 0, "sem delete pendente");
+    assert_eq!(r.read_d().unwrap(), 3, "class_id");
+    assert_eq!(r.read_d().unwrap(), 1, "e o ultimo usado");
+    assert_eq!(r.read_c().unwrap(), 5, "o enchant da arma");
+    assert_eq!(r.remaining(), 0, "o bloco acaba exatamente aqui");
+}
+
+#[test]
+#[ignore]
+fn an_account_with_no_character_gets_an_empty_list() {
+    let account = "aden_vazia";
+    let uid = 990_004;
+    seed_named_account(account, uid);
+    psql(&format!(
+        "DELETE FROM lin2world.user_data WHERE account_id = {uid}"
+    ));
+    let (trio, _running) = start_trio(account, uid);
+    let selection = walk_to_character_selection(&trio, account, uid);
+    assert_eq!(selection, vec![game::S_CHAR_SELECT_INFO, 0, 0, 0, 0]);
 }
 
 #[test]

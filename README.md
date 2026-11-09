@@ -80,6 +80,7 @@ cliente C4 ──XOR 656────────▶ l2server ◀──▶ cached
 |---|---|---|
 | `aden-proto` | pacotes 656 tipados, canal interno, canal do CacheD | emissores do `L2AuthD.exe`, `L2Server.exe`, `Cached.exe` |
 | `aden-game` | estado do mundo no `l2server` (one-time key, sessões) | `L2Server.exe` (`db.cpp`, `DBSocket.cpp`) |
+| `aden-db` | schema portado e as 754 procedures (registro, fora do runtime) | `dbscriptsSQL/*.sql` |
 | `aden-crypto` | Blowfish do login, XOR do jogo | `engine.dll`, `L2AuthD.exe` |
 | `aden-script` | leitor dos `.txt` UTF-16 oficiais | `Script/`, `CachedScript/` |
 | `aden-nasc` | leitor e VM do IR do `ai.obj` | `ai.obj`, `L2NPC.exe` |
@@ -90,7 +91,7 @@ cliente C4 ──XOR 656────────▶ l2server ◀──▶ cached
 | Binário | Porta o | Símbolos |
 |---|---|---|
 | `authd` | `L2AuthD.exe` + `AuthGate` | **PDB original** |
-| `cached` | `Cached.exe` | 655 funções |
+| `cached` | `Cached.exe` | 655 funções, 251 opcodes nomeados |
 | `l2server` | `L2Server.exe` | 4.938 funções |
 | `l2npc` | `L2NPC.exe` | 1.382 funções |
 | `comm` | `L2Comm.exe` | 111 funções |

@@ -1,0 +1,731 @@
+procedure	schema	binarios
+DB_BACKUP	lin2world	
+LIN_MakeNewBlankItem	lin2world	Cached
+Lin_EnchantItem	lin2world	Cached
+Lin_GetSummary	lin2world	
+SP_DBCC	lin2world	
+STAT_ITEM_ACC	lin2world	
+TranLogBackup	lin2comm	
+ap_GPwd	lin2db	L2AuthD
+ap_GStat	lin2db	L2AuthD
+ap_GUserTime	lin2db	L2AuthD
+ap_SLog	lin2db	L2AuthD
+ap_SUserTime	lin2db	L2AuthD
+dp_BlockAdd	lin2db	
+dp_BlockRemove	lin2db	
+dp_CheckPayAbility	lin2db	
+dp_CheckTelnumAbility	lin2db	
+dp_GetAccountInfo	lin2db	
+dp_GetItemListByAccount	lin2world	
+dp_GetItemListByPledge	lin2world	
+dp_GetItemListByUserID	lin2world	
+dp_GetUserPay	lin2db	
+dp_SetUserDuration	lin2db	
+dp_SetUserDurationByArsCypass	lin2db	
+dp_SetUserDurationByArsInfo	lin2db	
+dp_SetUserDurationByCard	lin2db	
+dp_SetUserDurationByDeposit	lin2db	
+dp_SetUserDurationByHp	lin2db	
+dp_SetUserDurationByHpBack	lin2db	
+dp_SetUserDurationByiBanking	lin2db	
+dp_SetUserDurationOrTimeByCoupon	lin2db	
+dp_SetUserTime	lin2db	
+dp_SetUserTimeByArsCypass	lin2db	
+dp_SetUserTimeByArsInfo	lin2db	
+dp_SetUserTimeByCard	lin2db	
+dp_SetUserTimeByHp	lin2db	
+dp_SetUserTimeByHpBack	lin2db	
+dp_adena_rank	lin2world	
+dp_outsideraccount	lin2db	
+dt_addtosourcecontrol	lin2user	
+dt_addtosourcecontrol_u	lin2user	
+dt_adduserobject	lin2user	
+dt_adduserobject_vcs	lin2user	
+dt_checkinobject	lin2user	
+dt_checkinobject_u	lin2user	
+dt_checkoutobject	lin2user	
+dt_checkoutobject_u	lin2user	
+dt_displayoaerror	lin2user	
+dt_displayoaerror_u	lin2user	
+dt_droppropertiesbyid	lin2user	
+dt_dropuserobjectbyid	lin2user	
+dt_generateansiname	lin2user	
+dt_getobjwithprop	lin2user	
+dt_getobjwithprop_u	lin2user	
+dt_getpropertiesbyid	lin2user	
+dt_getpropertiesbyid_u	lin2user	
+dt_getpropertiesbyid_vcs	lin2user	
+dt_getpropertiesbyid_vcs_u	lin2user	
+dt_isundersourcecontrol	lin2user	
+dt_isundersourcecontrol_u	lin2user	
+dt_removefromsourcecontrol	lin2user	
+dt_setpropertybyid	lin2user	
+dt_setpropertybyid_u	lin2user	
+dt_validateloginparams	lin2user	
+dt_validateloginparams_u	lin2user	
+dt_vcsenabled	lin2user	
+dt_verstamp006	lin2user	
+dt_whocheckedout	lin2user	
+dt_whocheckedout_u	lin2user	
+give_lotto_price	lin2world	
+l2p_TempCreateAccount	lin2db	
+lin_AddAccountList	lin2comm	
+lin_AddAllOlympiadBonusPoint	lin2world	Cached
+lin_AddAnnounce	lin2comm	
+lin_AddBlockList	lin2world	Cached
+lin_AddBookMark	lin2world	Cached
+lin_AddFavorite	lin2comm	
+lin_AddLottoItem	lin2world	Cached
+lin_AddOlympiadPoint	lin2world	
+lin_AddProhibit	lin2world	Cached
+lin_AddPunishmentHistory	lin2world	Cached
+lin_AddSubJob	lin2world	Cached
+lin_AddSubJobHenna	lin2world	Cached
+lin_AddUserLog	lin2world	Cached
+lin_AdenaChange	lin2world	Cached
+lin_AllianceWarChallengeRejected	lin2world	Cached
+lin_AmountChange	lin2world	Cached
+lin_ApproveBattle	lin2world	Cached
+lin_ArchiveMail	lin2world	Cached
+lin_BetaAddItem	lin2world	
+lin_BreakFriendship	lin2world	Cached
+lin_BulkInsert	lin2log	L2LogD
+lin_CancelAgitAuction	lin2world	Cached
+lin_CancelWar	lin2world	Cached
+lin_ChallengeRejected	lin2world	Cached
+lin_ChangeCharacterLocation	lin2world	Cached
+lin_ChangeCharacterName	lin2world	Cached
+lin_ChangeCharacterName2	lin2world	Cached
+lin_ChangeSubJob	lin2world	Cached
+lin_ChangeSubJobBySubJobId	lin2world	Cached
+lin_ChangeTimeData	lin2world	Cached
+lin_CharLogin	lin2world	Cached
+lin_CharLogout	lin2world	Cached
+lin_CheckLogTimeTable2	lin2log	L2LogD
+lin_CheckPetName	lin2world	Cached
+lin_CheckPreviousAllianceWarHistory	lin2world	Cached
+lin_CheckPreviousWarHistory	lin2world	Cached
+lin_CheckReportTable	lin2report	
+lin_CheckReserved	lin2world	Cached
+lin_CheckReservedCharName	lin2comm	
+lin_CleanUpGhostData	lin2world	
+lin_ClearGroupPoint 	lin2world	Cached
+lin_CommentDelete	lin2world	Cached
+lin_CommentSearch	lin2world	Cached
+lin_CommentWrite	lin2world	Cached
+lin_CopyChar	lin2world	Cached
+lin_CreateAccount	lin2db	
+lin_CreateActiveSkill	lin2world	Cached
+lin_CreateAgitAuction	lin2world	Cached
+lin_CreateAgitBid	lin2world	Cached
+lin_CreateAgitIfNotExist	lin2world	Cached
+lin_CreateAlliance	lin2world	Cached
+lin_CreateCastle	lin2world	Cached
+lin_CreateChar	lin2world	Cached
+lin_CreateCharWithSubjob	lin2world	Cached
+lin_CreateDoorDataIfNotExist	lin2world	Cached
+lin_CreateDummyAccount	lin2db	
+lin_CreateGroupPoint	lin2world	Cached
+lin_CreateItem	lin2world	Cached
+lin_CreateLottoGame	lin2world	Cached
+lin_CreateLottoItem	lin2world	
+lin_CreateMacro	lin2world	Cached
+lin_CreateMacroInfo	lin2world	Cached
+lin_CreateMemo	lin2comm	Cached,L2Comm
+lin_CreateMonRace	lin2world	Cached
+lin_CreateMonRaceMon	lin2world	Cached
+lin_CreateMonRaceTicket	lin2world	Cached
+lin_CreateNewbieData	lin2world	Cached
+lin_CreatePet	lin2world	Cached
+lin_CreatePledge	lin2world	Cached
+lin_CreateSSQRound	lin2world	Cached
+lin_CreateSSQTopPointUser	lin2world	
+lin_CreateSSQUserInfo	lin2world	
+lin_CreateSubJob	lin2world	Cached
+lin_CreateTimeAttackRecord	lin2world	Cached
+lin_DeclareWar	lin2world	Cached
+lin_DelAquireSkill	lin2world	Cached
+lin_DelArticle	lin2clancomm	
+lin_DelArticlesInItemMarket	lin2comm	
+lin_DelBoard	lin2clancomm	Cached,L2Comm
+lin_DelBookMark	lin2world	Cached
+lin_DelComment	lin2clancomm	
+lin_DelFavorite	lin2comm	Cached,L2Comm
+lin_DelIntervalAnnounce	lin2world	Cached
+lin_DelLoginAnnounce	lin2world	Cached
+lin_DelMonRaceTicket	lin2world	Cached
+lin_DelPledgeCrest	lin2world	Cached
+lin_DelProhibit	lin2world	Cached
+lin_DelRecipeInfo	lin2world	Cached
+lin_DelSubJobHenna	lin2world	Cached
+lin_Delete	lin2clancomm	Cached,L2Comm
+lin_DeleteAccount	lin2db	
+lin_DeleteAgitBid	lin2world	Cached
+lin_DeleteAllResidenceGuard	lin2world	Cached
+lin_DeleteBBSBoard	lin2world	
+lin_DeleteBlockList	lin2world	Cached
+lin_DeleteCastleIncome	lin2world	Cached
+lin_DeleteCastleWar	lin2world	Cached
+lin_DeleteChar	lin2world	Cached
+lin_DeleteCharClearPledge	lin2world	Cached
+lin_DeleteFriends	lin2world	Cached
+lin_DeleteItem	lin2world	Cached
+lin_DeleteMacro	lin2world	Cached
+lin_DeleteMail	lin2world	Cached
+lin_DeleteMasterRelatedCastleWar	lin2world	Cached
+lin_DeleteMemo	lin2comm	Cached,L2Comm
+lin_DeleteMercenary	lin2world	Cached
+lin_DeleteNotOwnedItem	lin2world	Cached
+lin_DeletePet	lin2world	Cached
+lin_DeletePledge	lin2world	Cached
+lin_DeletePledgeContribution	lin2world	Cached
+lin_DeletePreviousOlympiadPoint	lin2world	Cached
+lin_DeleteReportTable	lin2report	
+lin_DeleteResidenceGuard	lin2world	Cached
+lin_DeleteSiegeAgitPledge	lin2world	Cached
+lin_DeleteSubJob	lin2world	Cached
+lin_DeleteSubJobSkill	lin2world	Cached
+lin_DeleteSurrenderWar	lin2world	Cached
+lin_DeleteTeamBattleAgitMember	lin2world	Cached
+lin_DeleteTeamBattleAgitPledge	lin2world	Cached
+lin_DepositBank	lin2world	Cached
+lin_DisableChar	lin2world	Cached
+lin_DismissAlliance	lin2world	Cached
+lin_DropItem	lin2world	Cached
+lin_DropLogTable	lin2log	
+lin_EnableChar	lin2world	Cached
+lin_EnableChar2	lin2world	Cached
+lin_Err	lin2world	
+lin_Err2	lin2world	
+lin_ErrItem	lin2world	
+lin_EstablishFriendship	lin2world	Cached
+lin_EventChangeGender	lin2world	
+lin_FinishPledgeWar	lin2world	Cached
+lin_FlushItemName	lin2world	Cached
+lin_FlushQuestName	lin2world	Cached
+lin_FlushSkillName	lin2world	Cached
+lin_GetAgitAdena	lin2world	Cached
+lin_GetAgitBid	lin2world	Cached
+lin_GetAgitBidOne	lin2world	Cached
+lin_GetAgitList	lin2world	Cached
+lin_GetAllCastleSiege	lin2world	Cached
+lin_GetAllGroupPoint	lin2world	Cached
+lin_GetAllHeroes	lin2world	Cached
+lin_GetAllMemberPledge	lin2world	Cached
+lin_GetAllNobless	lin2world	Cached
+lin_GetAnnounce	lin2comm	Cached,L2Comm
+lin_GetAnnounceList	lin2comm	Cached,L2Comm
+lin_GetAquireSkill	lin2world	Cached
+lin_GetArticleList	lin2clancomm	Cached,L2Comm
+lin_GetBBSBoard	lin2world	Cached
+lin_GetBID	lin2clancomm	
+lin_GetBbsTGSList	lin2world	Cached
+lin_GetBbsallList	lin2world	Cached
+lin_GetBlockCount	lin2world	Cached
+lin_GetBoardAdmin	lin2clancomm	Cached,L2Comm
+lin_GetBoardID	lin2clancomm	
+lin_GetBoardList	lin2comm	Cached,L2Comm
+lin_GetBoardPage	lin2clancomm	Cached,L2Comm
+lin_GetBoardPermission	lin2clancomm	
+lin_GetBoardRights	lin2clancomm	Cached,L2Comm
+lin_GetBoardTree	lin2clancomm	Cached,L2Comm
+lin_GetBoardl2off	lin2comm	
+lin_GetBookMark	lin2world	Cached
+lin_GetBuilderAccount	lin2world	Cached
+lin_GetCastleList	lin2world	Cached
+lin_GetCharByAccountId	lin2world	Cached
+lin_GetClanBoardList	lin2clancomm	L2Comm
+lin_GetClassAmount	lin2report	
+lin_GetContributionRelatedPledge	lin2world	Cached
+lin_GetContributionWinnerPledge	lin2world	Cached
+lin_GetDBIDByCharName	lin2world	Cached
+lin_GetDbRelatedCounts	lin2world	Cached
+lin_GetDefaultBuilder	lin2world	
+lin_GetExpBySubjob	lin2world	Cached
+lin_GetFavorite	lin2comm	Cached,L2Comm
+lin_GetGroupPoint	lin2world	Cached
+lin_GetHeroByClassId	lin2world	Cached
+lin_GetHeroById	lin2world	Cached
+lin_GetInitBoard	lin2world	Cached
+lin_GetIntervalAnnounce	lin2world	Cached
+lin_GetIntro	lin2clancomm	Cached,L2Comm
+lin_GetItem	lin2world	Cached
+lin_GetItemAmount	lin2report	
+lin_GetItemData	lin2world	Cached
+lin_GetItemType	lin2world	Cached
+lin_GetKeyword	lin2clancomm	Cached,L2Comm
+lin_GetKeywordArticleList	lin2comm	
+lin_GetLevAmount	lin2report	
+lin_GetListBookMark	lin2world	Cached
+lin_GetLocation	lin2comm	Cached,L2Comm
+lin_GetLoginAnnounce	lin2world	Cached
+lin_GetMacro	lin2world	Cached
+lin_GetMacroCount	lin2world	Cached
+lin_GetMail	lin2world	Cached
+lin_GetMailCount	lin2world	Cached
+lin_GetMailList	lin2world	Cached
+lin_GetMemo	lin2comm	Cached,L2Comm
+lin_GetMemoList	lin2comm	Cached,L2Comm
+lin_GetMonRaceBet	lin2world	Cached
+lin_GetMonRaceResult	lin2world	Cached
+lin_GetMonRaceTaxSum	lin2world	Cached
+lin_GetMonRaceTicket	lin2world	Cached
+lin_GetNoblessAchievements	lin2world	Cached
+lin_GetNoblessById	lin2world	Cached
+lin_GetNoblessTop10	lin2world	Cached
+lin_GetOneMacro	lin2world	Cached
+lin_GetPetitionMsg	lin2world	Cached
+lin_GetPledgeAdena 	lin2world	Cached
+lin_GetPledgeKillDeathCount	lin2world	Cached
+lin_GetPledgeList	lin2clancomm	Cached,L2Comm
+lin_GetPunish	lin2world	Cached
+lin_GetRelatedCastleSiege	lin2world	Cached
+lin_GetSSQMainEventRecord	lin2world	Cached
+lin_GetSSQStatus	lin2world	Cached
+lin_GetSendMailCount	lin2world	Cached
+lin_GetShortCut	lin2world	Cached
+lin_GetSiegeRelatedAlliancePledge	lin2world	Cached
+lin_GetSubJobLevel	lin2world	Cached
+lin_GetSurrenderWarId	lin2world	Cached
+lin_GetTempMail	lin2world	Cached
+lin_GetUnreadMailCount	lin2world	Cached
+lin_GetUserDataByCharId	lin2world	Cached
+lin_GetUserDataByCharName	lin2world	Cached
+lin_GetUserLogTime	lin2world	Cached
+lin_GetWarDeclare	lin2world	Cached
+lin_GetWearingItemList	lin2world	
+lin_GetWorldNames	lin2comm	L2Comm
+lin_GetWorldSnap	lin2log	
+lin_InitAllOlympiadPoint	lin2world	Cached
+lin_InitNewArticles	lin2clancomm	L2Comm
+lin_InitPledgeCrest	lin2world	Cached
+lin_InitPledgeEmblem	lin2world	Cached
+lin_InsertAgitAdena	lin2world	Cached
+lin_InsertIntoControlTower	lin2world	Cached
+lin_InsertIntoMercenary	lin2world	Cached
+lin_InsertIntoResidenceGuard	lin2world	Cached
+lin_InsertIntoTeamBattleAgitMember	lin2world	Cached
+lin_InsertIntoTeamBattleAgitPledge	lin2world	Cached
+lin_InsertItemName	lin2world	Cached
+lin_InsertQuestName	lin2world	Cached
+lin_InsertSkillName	lin2world	Cached
+lin_InsertUserHistory	lin2world	
+lin_InsertUserLog	lin2world	
+lin_InstallBattleCamp	lin2world	Cached
+lin_JoinAlliance	lin2world	Cached
+lin_JoinPledgeMember	lin2world	Cached
+lin_LoadAccount	lin2world	Cached
+lin_LoadAgit	lin2world	Cached
+lin_LoadAgitDeco	lin2world	Cached
+lin_LoadAllAgit	lin2world	Cached
+lin_LoadAllAllianceId	lin2world	Cached
+lin_LoadAllAllianceWarData	lin2world	Cached
+lin_LoadAllCastle	lin2world	Cached
+lin_LoadAllPledge	lin2world	Cached
+lin_LoadAllWarData	lin2world	Cached
+lin_LoadAlliance	lin2world	Cached
+lin_LoadAllianceWar	lin2world	Cached
+lin_LoadBlockList	lin2world	Cached
+lin_LoadBoardID	lin2clancomm	L2Comm
+lin_LoadBuilderAccountByAccountName	lin2world	Cached
+lin_LoadCastle	lin2world	Cached
+lin_LoadCastleCrop	lin2world	
+lin_LoadCastleWarRelatedPledge	lin2world	Cached
+lin_LoadControlTowerByName	lin2world	Cached
+lin_LoadControlTowerByResidenceId	lin2world	
+lin_LoadDayUsedTime	lin2world	Cached
+lin_LoadDismissReservedPledge	lin2world	Cached
+lin_LoadDoor	lin2world	Cached
+lin_LoadFriends	lin2world	Cached
+lin_LoadHenna	lin2world	Cached
+lin_LoadItemByItemId	lin2world	Cached
+lin_LoadItems	lin2world	Cached
+lin_LoadLastLogout	lin2world	Cached
+lin_LoadLastTaxUpdate	lin2world	Cached
+lin_LoadLottoGame	lin2world	Cached
+lin_LoadLottoItems	lin2world	Cached
+lin_LoadManorInfo	lin2world	Cached
+lin_LoadManorSeed	lin2world	Cached
+lin_LoadManorSeed_N	lin2world	Cached
+lin_LoadMarketPriceList	lin2world	Cached
+lin_LoadMercenary	lin2world	Cached
+lin_LoadNewbieData	lin2world	Cached
+lin_LoadNpcBoss	lin2world	Cached
+lin_LoadOlympiad	lin2world	Cached
+lin_LoadPet	lin2world	Cached
+lin_LoadPetItems	lin2world	Cached
+lin_LoadPledgeAnnounce	lin2world	Cached
+lin_LoadPledgeById	lin2world	Cached
+lin_LoadPledgeByName	lin2world	Cached
+lin_LoadPledgeCrest	lin2world	Cached
+lin_LoadPledgeMember	lin2world	Cached
+lin_LoadPledgeWar	lin2world	Cached
+lin_LoadQuest	lin2world	Cached
+lin_LoadRecipeInfo	lin2world	Cached
+lin_LoadResidenceGuard	lin2world	Cached
+lin_LoadSSQJoinInfo	lin2world	Cached
+lin_LoadSSQSystemInfo	lin2world	Cached
+lin_LoadSSQTopPointUser	lin2world	
+lin_LoadSSQUserInfo	lin2world	Cached
+lin_LoadSiegeAgitPledge	lin2world	Cached
+lin_LoadSociality	lin2world	Cached
+lin_LoadTeamBattleAgitMember	lin2world	Cached
+lin_LoadTeamBattleAgitPledge	lin2world	Cached
+lin_LoadTeamBattleAgitStatus	lin2world	Cached
+lin_LoadTimeAttackRecord	lin2world	Cached
+lin_LoginAccount	lin2db	
+lin_LogoutAccount	lin2db	
+lin_MakeBBSBoard	lin2world	
+lin_MakeBoard	lin2clancomm	Cached,L2Comm
+lin_MakeCharacterCheck	lin2comm	Cached
+lin_MakeCharacterCheckDelete	lin2comm	Cached
+lin_MakeChatLogTable	lin2log	
+lin_MakeDailyWorldSnap	lin2report	
+lin_MakeHourlyReport	lin2report	
+lin_MakeItemLogTable	lin2log	
+lin_MakeLogTable	lin2log	
+lin_MakeReport	lin2report	
+lin_MakeReportTable	lin2report	
+lin_MakeSnapTable	lin2world	
+lin_ManBookMark	lin2world	Cached
+lin_ManageUserNameReserved	lin2world	Cached
+lin_ModArticle	lin2clancomm	Cached,L2Comm
+lin_ModBoard	lin2clancomm	Cached,L2Comm
+lin_ModChar	lin2world	Cached
+lin_ModChar2	lin2world	Cached
+lin_ModChar3	lin2world	Cached
+lin_ModItemOwner	lin2world	Cached
+lin_ModOlympiadPoint	lin2world	Cached
+lin_ModSubJobAbility	lin2world	Cached
+lin_ModSubJobAbilityAbsolutely	lin2world	Cached
+lin_ModSubJobClass	lin2world	Cached
+lin_ModifyAllianceName	lin2world	Cached
+lin_ModifyPledgeName	lin2world	Cached
+lin_ModifySendTempMail	lin2world	Cached
+lin_ModifyTempMail	lin2world	Cached
+lin_MoveCharClear	lin2comm	
+lin_MoveCharCopyChar	lin2comm	
+lin_MoveCharCopyPledge	lin2comm	
+lin_MoveCharPlg	lin2comm	
+lin_MoveCharSvr	lin2comm	
+lin_MoveCharacter	lin2comm	
+lin_NewNobless	lin2world	Cached
+lin_NewTeamBattleAgitMember	lin2world	Cached
+lin_NewTeamBattleAgitPledge	lin2world	Cached
+lin_NominateHeroes	lin2world	Cached
+lin_OustMemberPledge	lin2world	Cached
+lin_OustPledgeMember	lin2world	Cached
+lin_ProcessLog	lin2report	
+lin_ProcessLog2	lin2report	
+lin_ProcessLog3	lin2report	
+lin_ProcessLog4	lin2report	
+lin_ProcessLogNew	lin2report	
+lin_RPAccountPlayTime	lin2report	
+lin_RPAchieveMaxLevel	lin2report	
+lin_RPAdenaIncDec	lin2report	
+lin_RPAdenaIncDecByChar	lin2report	
+lin_RPAdenaStatus	lin2report	
+lin_RPAsset	lin2report	
+lin_RPAuthStat	lin2report	
+lin_RPAuthStatAge	lin2report	
+lin_RPAuthStatSex	lin2report	
+lin_RPAuthed	lin2report	
+lin_RPAuthed2	lin2report	
+lin_RPBeginQuest	lin2report	
+lin_RPCastSkill	lin2report	
+lin_RPCastSpoil	lin2report	
+lin_RPCastleTax	lin2report	
+lin_RPCastleTaxIncome	lin2report	
+lin_RPCastleTaxInfo	lin2report	
+lin_RPCastleTaxTribute	lin2report	
+lin_RPCastleWar	lin2report	
+lin_RPChangeClass	lin2report	
+lin_RPChangeClassByClassRace	lin2report	
+lin_RPCharPlay	lin2report	
+lin_RPCharPlayTime	lin2report	
+lin_RPCheckTable	lin2report	
+lin_RPClass 	lin2report	
+lin_RPClassBySubJob	lin2report	
+lin_RPClassDec 	lin2report	
+lin_RPClassInc 	lin2report	
+lin_RPConcurrent	lin2report	
+lin_RPCreateSubJobBySubJob	lin2report	
+lin_RPCreateSubJobCount	lin2report	
+lin_RPCrystalize	lin2report	
+lin_RPDailyLevUp	lin2report	
+lin_RPDieDrop	lin2report	
+lin_RPDieDuration	lin2report	
+lin_RPEarnAdena	lin2report	
+lin_RPEarnSP	lin2report	
+lin_RPEnchant 	lin2report	
+lin_RPEnchantFail 	lin2report	
+lin_RPEnchantItemByEnchantType	lin2report	
+lin_RPEnchantItemIncDec	lin2report	
+lin_RPEndQuest	lin2report	
+lin_RPEquipItem	lin2report	
+lin_RPEquipped 	lin2report	
+lin_RPExp	lin2report	
+lin_RPFishingStatus	lin2report	
+lin_RPGetItem	lin2report	
+lin_RPHuntCount	lin2report	
+lin_RPItem	lin2report	
+lin_RPItemBuy	lin2report	
+lin_RPItemDec 	lin2report	
+lin_RPItemInc 	lin2report	
+lin_RPItemIncDec	lin2report	
+lin_RPItemSell	lin2report	
+lin_RPJoinSSQ	lin2report	
+lin_RPJoinSSQMainEvent	lin2report	
+lin_RPJoinSSQMember	lin2report	
+lin_RPKillPCCount	lin2report	
+lin_RPKillPCCount2	lin2report	
+lin_RPLearnSkillLev	lin2report	
+lin_RPLevDec 	lin2report	
+lin_RPLevInc 	lin2report	
+lin_RPLevUp	lin2report	
+lin_RPLevUp2	lin2report	
+lin_RPLocSweeper	lin2report	
+lin_RPLoginCount	lin2report	
+lin_RPLoginCountByRaceLevel	lin2report	
+lin_RPManorInfo	lin2report	
+lin_RPNPCDieLoc	lin2report	
+lin_RPNPCDieLoc2	lin2report	
+lin_RPNPCDrop	lin2report	
+lin_RPNPCDrop2	lin2report	
+lin_RPNPCDropItem	lin2report	
+lin_RPNPCDropLoc	lin2report	
+lin_RPNPCHunted	lin2report	
+lin_RPNewAccount	lin2report	
+lin_RPPCDie	lin2report	
+lin_RPPCDieLoc	lin2report	
+lin_RPPCDieLoc2	lin2report	
+lin_RPPCKillNPC	lin2report	
+lin_RPPCKillPC	lin2report	
+lin_RPPlayAge	lin2report	
+lin_RPPlaySex	lin2report	
+lin_RPPlayStat	lin2report	
+lin_RPPlayTime	lin2report	
+lin_RPPledgeUp	lin2report	
+lin_RPPrivateStore	lin2report	
+lin_RPQuestAssetByChar	lin2report	
+lin_RPRankDailyAdena	lin2report	
+lin_RPRankDailyCrystal	lin2report	
+lin_RPRankDailyExp	lin2report	
+lin_RPRankDailyGetExp	lin2report	
+lin_RPRankDailyOlympiadPoint	lin2report	
+lin_RPRankDailySealStone	lin2report	
+lin_RPRankRecommendation	lin2report	
+lin_RPRecipe	lin2report	
+lin_RPRecipeShopGetItem	lin2report	
+lin_RPRegionalStatByPartyMemberCount	lin2report	
+lin_RPSSQSealSelection	lin2report	
+lin_RPSayCount	lin2report	
+lin_RPSellPrivate	lin2report	
+lin_RPSetHero	lin2report	
+lin_RPSkillEnchant 	lin2report	
+lin_RPSnapSSQData	lin2report	
+lin_RPSnapSSQJoinData	lin2report	
+lin_RPSnapTimeAttackRecord	lin2report	
+lin_RPStand	lin2report	
+lin_RPStopQuest	lin2report	
+lin_RPSvrStart	lin2report	
+lin_RPTblCastleWar	lin2report	
+lin_RPTblDailyAdenaUp	lin2report	
+lin_RPTblDailyCountItem	lin2report	
+lin_RPTblGetQuestItem	lin2report	
+lin_RPTblGetQuestItemChar	lin2report	
+lin_RPTblHourlyAdenaCount	lin2report	
+lin_RPTblHourlyAncientAdenaCount	lin2report	
+lin_RPTblHourlySealStoneCount	lin2report	
+lin_RPTblPartyInfoByClass	lin2report	
+lin_RPTblPledgeLevUp	lin2report	
+lin_RPTblQuestBegin	lin2report	
+lin_RPTblQuestEnd	lin2report	
+lin_RPTblQuestSettle	lin2report	
+lin_RPTblQuestStop	lin2report	
+lin_RPTradeGet	lin2report	
+lin_RPTradeGive	lin2report	
+lin_RPTradeItem	lin2report	
+lin_RPUseSkill	lin2report	
+lin_RPWareDeposit	lin2report	
+lin_RPWareRetrieve	lin2report	
+lin_RPWorldSnap	lin2report	
+lin_ReadArticle	lin2clancomm	Cached,L2Comm
+lin_ReadArticle2	lin2comm	
+lin_ReadArticleThread	lin2clancomm	Cached,L2Comm
+lin_ReadBbsTGS	lin2world	Cached
+lin_ReadBbsall	lin2world	Cached
+lin_ReadComment	lin2clancomm	Cached,L2Comm
+lin_RefreshCharacterByName	lin2world	Cached
+lin_RegisterAccount	lin2world	Cached
+lin_RegisterSiegeAgitPledge	lin2world	Cached
+lin_ReloadOlympiadPoint	lin2world	Cached
+lin_RenewAgitDeco	lin2world	Cached
+lin_RenewSubjob	lin2world	Cached
+lin_RequestCharCheck	lin2comm	
+lin_RequestCharMove	lin2comm	
+lin_ResetAgitDeco	lin2world	Cached
+lin_ResetOlympiadPoint	lin2world	
+lin_ResetSociality	lin2world	Cached
+lin_RestoreChar 	lin2world	Cached
+lin_RestoreChar2 	lin2world	Cached
+lin_SaveCastleIncome	lin2world	Cached
+lin_SaveCastleSiegeElapsedTime	lin2world	Cached
+lin_SaveCastleStatus	lin2world	Cached
+lin_SaveCharacter	lin2world	Cached
+lin_SaveCharacterPledge	lin2world	Cached
+lin_SaveCharacter_temp	lin2world	
+lin_SaveCharacter_temp2	lin2world	
+lin_SaveCropData	lin2world	
+lin_SaveDoorStatus	lin2world	Cached
+lin_SaveDropExp	lin2world	Cached
+lin_SaveHenna	lin2world	Cached
+lin_SaveHeroType	lin2world	Cached
+lin_SaveKillDeath	lin2world	Cached
+lin_SaveMail	lin2world	Cached
+lin_SaveManorInfo	lin2world	Cached
+lin_SaveManorSeed	lin2world	Cached
+lin_SaveManorSeed_N	lin2world	Cached
+lin_SaveNoblessType	lin2world	Cached
+lin_SaveNpcBoss	lin2world	Cached
+lin_SaveObjectHp	lin2world	Cached
+lin_SaveOlympiadRecord	lin2world	Cached
+lin_SaveOlympiadTerm	lin2world	Cached
+lin_SavePet	lin2world	Cached
+lin_SavePledgeContribution	lin2world	Cached
+lin_SaveRecipeInfo	lin2world	Cached
+lin_SaveSSQJoinInfo	lin2world	Cached
+lin_SaveSSQSystemInfo	lin2world	Cached
+lin_SaveSSQTopPointUser	lin2world	
+lin_SaveSSQUserInfo	lin2world	Cached
+lin_SaveSeasonStartTime	lin2world	Cached
+lin_SaveTimeAttackRecord	lin2world	Cached
+lin_SaveTimeData	lin2world	Cached
+lin_SearchArticle	lin2clancomm	Cached,L2Comm
+lin_SearchArticle2	lin2clancomm	
+lin_SearchArticle_web	lin2comm	
+lin_SeizeItem	lin2world	Cached
+lin_SeizeItem2	lin2world	Cached
+lin_SendMail	lin2world	Cached
+lin_SendMailToReceiver	lin2world	
+lin_SetAgitAuction	lin2world	Cached
+lin_SetAgitDeco	lin2world	Cached
+lin_SetAgitNextCost	lin2world	Cached
+lin_SetAgitOwner2	lin2world	Cached
+lin_SetAllianceInfo	lin2world	Cached
+lin_SetAnnounce	lin2comm	
+lin_SetAquireSkill	lin2world	Cached
+lin_SetBoardAdmin	lin2clancomm	
+lin_SetBoardPer	lin2clancomm	L2Comm
+lin_SetBoardRights	lin2clancomm	
+lin_SetBoardl2off	lin2comm	
+lin_SetBuilderAccount 	lin2world	Cached
+lin_SetBuilderCharacter	lin2world	Cached
+lin_SetCastleOwner2	lin2world	Cached
+lin_SetCharacterDelete	lin2world	Cached
+lin_SetCharacterDeleteRestore	lin2world	Cached
+lin_SetClass	lin2world	Cached
+lin_SetFavorite	lin2clancomm	Cached,L2Comm
+lin_SetHistoryOpen	lin2world	Cached
+lin_SetInserted	lin2log	L2LogD
+lin_SetIntervalAnnounce	lin2world	Cached
+lin_SetIntro	lin2clancomm	Cached,L2Comm
+lin_SetLastTaxUpdate	lin2world	Cached
+lin_SetLoginAnnounce	lin2world	Cached
+lin_SetMacro	lin2world	Cached
+lin_SetNewbieStat	lin2world	Cached
+lin_SetPetitionMsg	lin2world	Cached
+lin_SetPledgeAnnounce	lin2world	Cached
+lin_SetPledgeCrest	lin2world	Cached
+lin_SetPledgeInfo	lin2world	Cached
+lin_SetPunish	lin2world	Cached
+lin_SetQuest	lin2world	Cached
+lin_SetRest	lin2clancomm	
+lin_SetShortCut	lin2world	Cached
+lin_SetSiegeTime	lin2world	Cached
+lin_SetSkillCoolTime	lin2world	Cached
+lin_SetSubJobAcquireSkill	lin2world	Cached
+lin_SetTeamBattleNpcType	lin2world	Cached
+lin_SetTeamBattleStatus	lin2world	Cached
+lin_SetTeamBattleWinner	lin2world	Cached
+lin_SetUserBan	lin2world	Cached
+lin_SetUserDataEx	lin2world	Cached
+lin_SetUserNickname	lin2world	Cached
+lin_SetUserSSQDawnRound	lin2world	Cached
+lin_StartAllianceWar	lin2world	Cached
+lin_StartOlympiadSeason	lin2world	L2Server,Cached
+lin_StartPledgeWar	lin2world	Cached
+lin_StopAllianceWar	lin2world	Cached
+lin_StopPledgeWar	lin2world	Cached
+lin_SurrenderAllianceWar	lin2world	Cached
+lin_SurrenderPersonally	lin2world	Cached
+lin_SurrenderPledgeWar	lin2world	Cached
+lin_SwitchPledgeAnnounceShowFlag	lin2world	
+lin_TrasferWarehouseNewAll	lin2world	
+lin_TrasferWarehouseNewPartial	lin2world	
+lin_UninstallAllBattleCamp	lin2world	Cached
+lin_UninstallBattleCamp	lin2world	Cached
+lin_UnregisterSiegeAgitPledge	lin2world	Cached
+lin_UnregisterTeamBattleAgitMember	lin2world	Cached
+lin_UnregisterTeamBattleAgitPledge	lin2world	Cached
+lin_UpdateActiveSkill	lin2world	Cached
+lin_UpdateCastle	lin2world	Cached
+lin_UpdateCastleWar	lin2world	Cached
+lin_UpdateControlTower	lin2world	Cached
+lin_UpdateJournal	lin2world	
+lin_UpdateLottoGame	lin2world	Cached
+lin_UpdateLottoGameState	lin2world	
+lin_UpdateMarketPrice	lin2world	Cached
+lin_UpdateMemo	lin2comm	Cached,L2Comm
+lin_UpdateMercenary	lin2world	Cached
+lin_UpdateMonRace	lin2world	Cached
+lin_UpdateMonRaceInfo	lin2world	Cached
+lin_UpdateMonRaceMon	lin2world	Cached
+lin_UpdateNewbieCharData	lin2world	Cached
+lin_UpdateNpcBossVariable	lin2world	Cached
+lin_UpdatePledgeInfo	lin2world	Cached
+lin_UpdateUseTime	lin2world	Cached
+lin_UpdateUserItem	lin2world	Cached
+lin_UpdateWarehouseItem	lin2world	Cached
+lin_ViewSiegeList	lin2world	Cached
+lin_WithdrawAlliance	lin2world	Cached
+lin_WithdrawPledgeMember	lin2world	Cached
+lin_WriteArticle	lin2clancomm	Cached,L2Comm
+lin_WriteArticle2	lin2comm	
+lin_WriteArticle3	lin2comm	
+lin_WriteCastleTax	lin2world	Cached
+lin_WriteComment	lin2clancomm	Cached,L2Comm
+lin_WriteComment2	lin2comm	
+lin_WriteHeroWords	lin2world	Cached
+lin_WriteNoblessAchievement	lin2world	Cached
+lin_addnewcreateaccount	lin2db	
+lin_changemasteraccount	lin2db	
+lin_changepassword	lin2db	
+lin_changepassword2	lin2db	
+lin_changequiz	lin2db	
+lin_changeuserinfo	lin2db	
+lin_checkanswer	lin2db	
+lin_checkmasteraccount	lin2db	
+lin_checkssn	lin2db	
+lin_getquiz	lin2db	
+lin_getquiz2	lin2db	
+lin_getuserinfo	lin2db	
+lin_newcreateaccount	lin2db	
+lin_setAgitOwner	lin2world	Cached
+lin_setCastleOwner	lin2world	Cached
+lin_updateSociality	lin2world	Cached
+lin_updateSulffrageUsed	lin2world	Cached
+lin_writeBbsTGS	lin2world	Cached
+lin_writeBbsall	lin2world	Cached
+lp_CreateAccount_temp	lin2db	
+lp_L2statisticConn	lin2db	
+lp_L2statisticConn_HH	lin2db	
+lp_del_account	lin2db	
+lp_del_account2	lin2db	
+lp_l2staticUsetime	lin2db	
+lp_l2statisticAgeGender	lin2db	
+set_index	lin2comm	
+spCopyXYZlocForDummy	lin2world	
+sp_test	lin2world	
+sp_updateindex	lin2comm	
+table_info	lin2comm	

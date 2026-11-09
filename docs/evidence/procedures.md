@@ -7,12 +7,14 @@ banco e mente.
 
 | | |
 |---|---|
-| Procedures traduzidas | **767** |
-| Criadas no PostgreSQL 16 | **631 (82%)** |
-| Falham ao criar | 136 |
+| Procedures no MSSQL oficial | 768 |
+| Fora de escopo (ver abaixo) | 14 |
+| **Portadas** | **754** |
+| **Criam no PostgreSQL 16** | **754 (100%)** |
+| Falham ao criar | **0** |
 
 Progressão das rodadas, cada uma guiada pela classe de erro dominante:
-233 → 327 → 464 → 509 → 590 → 628 → **631**.
+233 → 327 → 464 → 509 → 590 → 628 → 631 → 667 → 701 → 727 → 743 → 748 → 753 → **754 de 754**.
 
 ## Não é regex: é parser
 
@@ -56,7 +58,18 @@ O parser não entende expressão, só **fronteira de comando e fluxo de controle
 | `DELETE t WHERE …` | `DELETE FROM t WHERE …` |
 | `SELECT TOP n` | `LIMIT n` |
 | `#tmp` | `tmp_…`, e `SELECT … INTO #t FROM` → `CREATE TEMP TABLE t AS SELECT` |
-| `(nolock)`, `WITH (NOLOCK)` | removido (MVCC) |
+| `(nolock)`, `WITH (NOLOCK)`, `READPAST`, `UPDLOCK`, `TABLOCKX`… | removido (MVCC) |
+| `DECLARE x CURSOR FOR (SELECT …)` | declaração de cursor no bloco `DECLARE`; `FETCH NEXT FROM x` → `FETCH x`, `DEALLOCATE` removido |
+| `SET @x = CURSOR … FOR SELECT …` (cursor como variável) | idem |
+| `@@FETCH_STATUS` | `(CASE WHEN FOUND THEN 0 ELSE -1 END)` |
+| `UPDATE/DELETE … LIMIT n` (de `TOP`) | `WHERE ctid IN (SELECT ctid FROM t WHERE … LIMIT n)` |
+| `SELECT TOP n` em subconsulta | `LIMIT n` no fim **da subconsulta**, não do comando |
+| `GOTO` / label | máquina de estado: laço rotulado com um `IF` por segmento |
+| `BREAK` / `CONTINUE` | `EXIT` / `CONTINUE` |
+| `CHAR(n)`, `NCHAR(n)` (função) | `chr(n)` |
+| `DBCC`, `BACKUP DATABASE` | `RAISE EXCEPTION` dizendo que não há equivalente |
+| `banco..tabela` | `"banco"."tabela"` |
+| `master..xp_sscanf` | `mssql.xp_sscanf` |
 | `'a' + @b` | `'a' \|\| v_b` |
 | `NCHAR(n)` (função) | `chr(n)` |
 | `CHARINDEX(a, b)` | `position(a in b)` |
@@ -70,6 +83,40 @@ O parser não entende expressão, só **fronteira de comando e fluxo de controle
 Procedure que devolve conjunto (237 das 767) vira `RETURNS SETOF record`: o chamador informa a
 lista de colunas. Procedure com parâmetro `OUTPUT` não declara `RETURNS` — o Postgres deriva dos
 `INOUT`.
+
+## As 14 que ficam fora, e por quê
+
+Critério, nos dois eixos ao mesmo tempo:
+
+1. **Nenhum binário oficial nomeia a procedure.** `scripts/proc_xref.py` procura o nome de cada
+   uma das 730 procedures como string (ASCII e UTF-16) nos 8 PEs oficiais, somando 16 MiB de
+   seções. Resultado em `crates/aden-db/sql/xref.tsv`: **426 são nomeadas por algum binário, 304
+   não**. O servidor não chama o que não nomeia.
+2. **Dependem de recurso exclusivo do MSSQL**, sem equivalente — portar seria inventar semântica,
+   o que a regra do projeto proíbe.
+
+| Procedures | Motivo |
+|---|---|
+| `dt_addtosourcecontrol`, `dt_checkinobject`, `dt_checkoutobject`, `dt_isundersourcecontrol` (e os `_u`), `dt_setpropertybyid_u` | Integração com Visual SourceSafe por **OLE Automation** (`sp_OACreate`, `sp_OAMethod`): instanciam objetos COM no host do SQL Server |
+| `DB_BACKUP` | `BACKUP DATABASE`; no PostgreSQL isso é `pg_dump`/`pg_basebackup`, fora do servidor |
+| `SP_DBCC` | `DBCC` do MSSQL |
+| `table_info` (`lin2comm` e `lin2world`) | Relatório de tamanho sobre `sysobjects`/`sysindexes`/`master.spt_values` — contabilidade de página do MSSQL |
+| `STAT_ITEM_ACC` | Job de estatística que escreve noutro banco por nome de três partes (`LIN2AUDIT..`) |
+
+O T-SQL original de cada uma fica em `crates/aden-db/sql/<schema>/9_fora_de_escopo.sql`,
+comentado, com o motivo no cabeçalho. **Nenhuma é chamada por `L2Server`, `Cached`, `L2NPC`,
+`L2AuthD`, `L2Comm` ou `L2LogD`.**
+
+## Camada de compatibilidade
+
+`crates/aden-db/sql/mssql/0_compat.sql` (escrito à mão, não gerado) tem as extended procedures do
+MSSQL que o servidor **realmente chama**:
+
+- **`mssql.xp_sscanf(src, fmt)`** → `text[]`. Lê campos por formato como o `sscanf` do C: `%s` lê
+  campo delimitado por espaço, espaço no formato casa qualquer quantidade de espaço, e campo que
+  falta fica `NULL` em vez de abortar o resto — o preenchimento parcial do original. Usada por
+  `lin2world.lin_ModifySendTempMail` para separar a lista de destinatários.
+  Conferido: `mssql.xp_sscanf('ana ; bia ; cris', '%s ; %s ; %s ; %s ; %s')` → `{ana,bia,cris,NULL,NULL}`.
 
 ## Onde a semântica muda — leia antes de confiar
 
@@ -87,9 +134,7 @@ teste contra o `Cached.exe`/`L2Server.exe` antes de valer como porte:
    sintaxe MSSQL no texto da string — o tradutor não entra dentro de literais. Precisa de
    tradução à parte.
 4. **`sp_OA*`** (OLE Automation do MSSQL, 47 ocorrências) não tem equivalente no Postgres.
-5. **Cursores** (14 `DECLARE … CURSOR`) são declarados e usados, mas não foram convertidos para a
-   forma de cursor do PL/pgSQL.
-6. O **`COLLATE Korean_Wansung_CI_AS`** removido no DDL vale aqui também: comparação de nome no
+5. O **`COLLATE Korean_Wansung_CI_AS`** removido no DDL vale aqui também: comparação de nome no
    original ignora caixa. Ver [`schema.md`](schema.md).
 
 ## Como rodar

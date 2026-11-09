@@ -1,0 +1,930 @@
+-- lin2user: 9 procedure(s) do MSSQL que NAO entram no porte.
+-- Criterio: nenhum binario oficial as nomeia (crates/aden-db/sql/xref.tsv) e
+-- dependem de recurso exclusivo do MSSQL. O T-SQL original fica aqui, comentado,
+-- para quem quiser conferir.
+
+-- dt_setpropertybyid_u: ferramenta do diagrama do Enterprise Manager, le dtproperties por OLE
+-- set nocount on
+-- 	declare @avalue varchar(255) 
+-- 	set @avalue = null 
+-- 	if (@uvalue is not null) 
+-- 	begin 
+-- 		if (convert(nvarchar(255), convert(varchar(255), @uvalue)) = @uvalue) 
+-- 		begin 
+-- 			set @avalue = convert(varchar(255), @uvalue) 
+-- 		end 
+-- 		else 
+-- 		begin 
+-- 			if 'DtgSchemaNAME' = @property 
+-- 			begin 
+-- 				exec dbo.dt_generateansiname @avalue output 
+-- 			end 
+-- 		end 
+-- 	end 
+-- 	if exists (select * from dbo.dtproperties 
+-- 			where objectid=@id and property=@property)
+-- 	begin
+-- 		update dbo.dtproperties set value=@avalue, uvalue=@uvalue, lvalue=@lvalue, version=version+1
+-- 			where objectid=@id and property=@property
+-- 	end
+-- 	else
+-- 	begin
+-- 		insert dbo.dtproperties (property, objectid, value, uvalue, lvalue)
+-- 			values (@property, @id, @avalue, @uvalue, @lvalue)
+-- 	end
+
+-- dt_addtosourcecontrol: integracao com Visual SourceSafe via OLE Automation (sp_OA*)
+-- set nocount on
+-- 
+-- declare @iReturn int
+-- declare @iObjectId int
+-- select @iObjectId = 0
+-- 
+-- declare @iStreamObjectId int
+-- select @iStreamObjectId = 0
+-- 
+-- declare @VSSGUID varchar(100)
+-- select @VSSGUID = 'SQLVersionControl.VCS_SQL'
+-- 
+-- declare @vchDatabaseName varchar(255)
+-- select @vchDatabaseName = db_name()
+-- 
+-- declare @iReturnValue int
+-- select @iReturnValue = 0
+-- 
+-- declare @iPropertyObjectId int
+-- declare @vchParentId varchar(255)
+-- 
+-- declare @iObjectCount int
+-- select @iObjectCount = 0
+-- 
+--     exec @iReturn = sp_OACreate @VSSGUID, @iObjectId OUT
+--     if @iReturn <> 0 GOTO E_OAError
+-- 
+-- 
+--     
+--     exec @iReturn = sp_OAMethod @iObjectId,
+--                                 'AddProjectToSourceSafe',
+--                                 NULL,
+--                                 @vchSourceSafeINI,
+--                                 @vchProjectName output,
+--                                 @@SERVERNAME,
+--                                 @vchDatabaseName,
+--                                 @vchLoginName,
+--                                 @vchPassword,
+--                                 @vchComment
+-- 
+-- 
+--     if @iReturn <> 0 GOTO E_OAError
+-- 
+--     exec @iReturn = sp_OAGetProperty @iObjectId, 'GetStreamObject', @iStreamObjectId OUT
+-- 
+--     if @iReturn <> 0 GOTO E_OAError
+-- 
+--     
+-- 
+--     begin tran SetProperties
+-- 
+--     
+-- 
+--     exec @iPropertyObjectId = dbo.dt_adduserobject_vcs 'VCSProjectID'
+-- 
+--     select @vchParentId = CONVERT(varchar(255),@iPropertyObjectId)
+-- 
+--     exec dbo.dt_setpropertybyid @iPropertyObjectId, 'VCSProjectID', @vchParentId , NULL
+--     exec dbo.dt_setpropertybyid @iPropertyObjectId, 'VCSProject' , @vchProjectName , NULL
+--     exec dbo.dt_setpropertybyid @iPropertyObjectId, 'VCSSourceSafeINI' , @vchSourceSafeINI , NULL
+--     exec dbo.dt_setpropertybyid @iPropertyObjectId, 'VCSSQLServer', @@SERVERNAME, NULL
+--     exec dbo.dt_setpropertybyid @iPropertyObjectId, 'VCSSQLDatabase', @vchDatabaseName, NULL
+-- 
+--     if @@error <> 0 GOTO E_General_Error
+-- 
+--     commit tran SetProperties
+-- 
+--     declare cursorProcNames cursor for
+--         select convert(varchar(255), name) from sysobjects where type = 'P' and name not like 'dt_%'
+--     open cursorProcNames
+-- 
+--     while 1 = 1
+--     begin
+--         declare @vchProcName varchar(255)
+--         fetch next from cursorProcNames into @vchProcName
+--         if @@fetch_status <> 0
+--             break
+-- 
+--         select colid, text into #ProcLines
+--         from syscomments
+--         where id = object_id(@vchProcName)
+--         order by colid
+-- 
+--         declare @iCurProcLine int
+--         declare @iProcLines int
+--         select @iCurProcLine = 1
+--         select @iProcLines = (select count(*) from #ProcLines)
+--         while @iCurProcLine <= @iProcLines
+--         begin
+--             declare @pos int
+--             select @pos = 1
+--             declare @iCurLineSize int
+--             select @iCurLineSize = len((select text from #ProcLines where colid = @iCurProcLine))
+--             while @pos <= @iCurLineSize
+--             begin
+--                 declare @vchProcLinePiece varchar(255)
+--                 select @vchProcLinePiece = convert(varchar(255),
+--                     substring((select text from #ProcLines where colid = @iCurProcLine),
+--                               @pos, 255 ))
+--                 exec @iReturn = sp_OAMethod @iStreamObjectId, 'AddStream', @iReturnValue OUT, @vchProcLinePiece
+--                 if @iReturn <> 0 GOTO E_OAError
+--                 select @pos = @pos + 255
+--             end
+--             select @iCurProcLine = @iCurProcLine + 1
+--         end
+--         drop table #ProcLines
+-- 
+--         exec @iReturn = sp_OAMethod @iObjectId,
+--                                     'CheckIn_StoredProcedure',
+--                                     NULL,
+--                                     @sProjectName = @vchProjectName,
+--                                     @sSourceSafeINI = @vchSourceSafeINI,
+--                                     @sServerName = @@SERVERNAME,
+--                                     @sDatabaseName = @vchDatabaseName,
+--                                     @sObjectName = @vchProcName,
+--                                     @sComment = @vchComment,
+--                                     @sLoginName = @vchLoginName,
+--                                     @sPassword = @vchPassword,
+--                                     @iVCSFlags = 0,
+--                                     @iActionFlag = 0,
+--                                     @sStream = ''
+-- 
+--         if @iReturn = 0 select @iObjectCount = @iObjectCount + 1
+-- 
+--     end
+-- 
+-- CleanUp:
+-- 	close cursorProcNames
+-- 	deallocate cursorProcNames
+--     select @vchProjectName
+--     select @iObjectCount
+--     return
+-- 
+-- E_General_Error:
+--     
+--     goto CleanUp
+-- 
+-- E_OAError:
+--     exec dbo.dt_displayoaerror @iObjectId, @iReturn
+--     goto CleanUp
+
+-- dt_addtosourcecontrol_u: integracao com Visual SourceSafe via OLE Automation (sp_OA*)
+-- set nocount on
+-- 
+-- declare @iReturn int
+-- declare @iObjectId int
+-- select @iObjectId = 0
+-- 
+-- declare @iStreamObjectId int
+-- select @iStreamObjectId = 0
+-- 
+-- declare @VSSGUID nvarchar(100)
+-- select @VSSGUID = N'SQLVersionControl.VCS_SQL'
+-- 
+-- declare @vchDatabaseName varchar(255)
+-- select @vchDatabaseName = db_name()
+-- 
+-- declare @iReturnValue int
+-- select @iReturnValue = 0
+-- 
+-- declare @iPropertyObjectId int
+-- declare @vchParentId nvarchar(255)
+-- 
+-- declare @iObjectCount int
+-- select @iObjectCount = 0
+-- 
+--     exec @iReturn = sp_OACreate @VSSGUID, @iObjectId OUT
+--     if @iReturn <> 0 GOTO E_OAError
+-- 
+-- 
+--     
+--     exec @iReturn = sp_OAMethod @iObjectId,
+--                                 'AddProjectToSourceSafe',
+--                                 NULL,
+--                                 @vchSourceSafeINI,
+--                                 @vchProjectName output,
+--                                 @@SERVERNAME,
+--                                 @vchDatabaseName,
+--                                 @vchLoginName,
+--                                 @vchPassword,
+--                                 @vchComment
+-- 
+-- 
+--     if @iReturn <> 0 GOTO E_OAError
+-- 
+--     exec @iReturn = sp_OAGetProperty @iObjectId, N'GetStreamObject', @iStreamObjectId OUT
+-- 
+--     if @iReturn <> 0 GOTO E_OAError
+-- 
+--     
+-- 
+--     begin tran SetProperties
+-- 
+--     
+-- 
+--     exec @iPropertyObjectId = dbo.dt_adduserobject_vcs 'VCSProjectID'
+-- 
+--     select @vchParentId = CONVERT(nvarchar(255),@iPropertyObjectId)
+-- 
+--     exec dbo.dt_setpropertybyid_u @iPropertyObjectId, 'VCSProjectID', @vchParentId , NULL
+--     exec dbo.dt_setpropertybyid_u @iPropertyObjectId, 'VCSProject' , @vchProjectName , NULL
+--     exec dbo.dt_setpropertybyid_u @iPropertyObjectId, 'VCSSourceSafeINI' , @vchSourceSafeINI , NULL
+--     exec dbo.dt_setpropertybyid_u @iPropertyObjectId, 'VCSSQLServer', @@SERVERNAME, NULL
+--     exec dbo.dt_setpropertybyid_u @iPropertyObjectId, 'VCSSQLDatabase', @vchDatabaseName, NULL
+-- 
+--     if @@error <> 0 GOTO E_General_Error
+-- 
+--     commit tran SetProperties
+-- 
+--     declare cursorProcNames cursor for
+--         select convert(nvarchar(255), name) from sysobjects where type = N'P' and name not like N'dt_%'
+--     open cursorProcNames
+-- 
+--     while 1 = 1
+--     begin
+--         declare @vchProcName nvarchar(255)
+--         fetch next from cursorProcNames into @vchProcName
+--         if @@fetch_status <> 0
+--             break
+-- 
+--         select colid, text into #ProcLines
+--         from syscomments
+--         where id = object_id(@vchProcName)
+--         order by colid
+-- 
+--         declare @iCurProcLine int
+--         declare @iProcLines int
+--         select @iCurProcLine = 1
+--         select @iProcLines = (select count(*) from #ProcLines)
+--         while @iCurProcLine <= @iProcLines
+--         begin
+--             declare @pos int
+--             select @pos = 1
+--             declare @iCurLineSize int
+--             select @iCurLineSize = len((select text from #ProcLines where colid = @iCurProcLine))
+--             while @pos <= @iCurLineSize
+--             begin
+--                 declare @vchProcLinePiece nvarchar(255)
+--                 select @vchProcLinePiece = convert(nvarchar(255),
+--                     substring((select text from #ProcLines where colid = @iCurProcLine),
+--                               @pos, 255 ))
+--                 exec @iReturn = sp_OAMethod @iStreamObjectId, N'AddStream', @iReturnValue OUT, @vchProcLinePiece
+--                 if @iReturn <> 0 GOTO E_OAError
+--                 select @pos = @pos + 255
+--             end
+--             select @iCurProcLine = @iCurProcLine + 1
+--         end
+--         drop table #ProcLines
+-- 
+--         exec @iReturn = sp_OAMethod @iObjectId,
+--                                     'CheckIn_StoredProcedure',
+--                                     NULL,
+--                                     @sProjectName = @vchProjectName,
+--                                     @sSourceSafeINI = @vchSourceSafeINI,
+--                                     @sServerName = @@SERVERNAME,
+--                                     @sDatabaseName = @vchDatabaseName,
+--                                     @sObjectName = @vchProcName,
+--                                     @sComment = @vchComment,
+--                                     @sLoginName = @vchLoginName,
+--                                     @sPassword = @vchPassword,
+--                                     @iVCSFlags = 0,
+--                                     @iActionFlag = 0,
+--                                     @sStream = ''
+-- 
+--         if @iReturn = 0 select @iObjectCount = @iObjectCount + 1
+-- 
+--     end
+-- 
+-- CleanUp:
+-- 	close cursorProcNames
+-- 	deallocate cursorProcNames
+--     select @vchProjectName
+--     select @iObjectCount
+--     return
+-- 
+-- E_General_Error:
+--     
+--     goto CleanUp
+-- 
+-- E_OAError:
+--     exec dbo.dt_displayoaerror_u @iObjectId, @iReturn
+--     goto CleanUp
+
+-- dt_checkinobject: integracao com Visual SourceSafe via OLE Automation (sp_OA*)
+-- set nocount on
+-- 
+-- declare @iReturn int
+-- declare @iObjectId int
+-- select @iObjectId = 0
+-- 
+-- declare @VSSGUID varchar(100)
+-- select @VSSGUID = 'SQLVersionControl.VCS_SQL'
+-- 
+-- 
+-- declare @iPropertyObjectId int
+-- select @iPropertyObjectId  = 0
+-- 
+--     select @iPropertyObjectId = (select objectid from dbo.dtproperties where property = 'VCSProjectID')
+-- 
+--     declare @vchProjectName   varchar(255)
+--     declare @vchSourceSafeINI varchar(255)
+--     declare @vchServerName    varchar(255)
+--     declare @vchDatabaseName  varchar(255)
+--     exec dbo.dt_getpropertiesbyid_vcs @iPropertyObjectId, 'VCSProject',       @vchProjectName   OUT
+--     exec dbo.dt_getpropertiesbyid_vcs @iPropertyObjectId, 'VCSSourceSafeINI', @vchSourceSafeINI OUT
+--     exec dbo.dt_getpropertiesbyid_vcs @iPropertyObjectId, 'VCSSQLServer',     @vchServerName    OUT
+--     exec dbo.dt_getpropertiesbyid_vcs @iPropertyObjectId, 'VCSSQLDatabase',   @vchDatabaseName  OUT
+-- 
+--     if @chObjectType = 'PROC'
+--     begin
+--         if @iActionFlag = 1
+--         begin
+--             
+-- 
+--             begin tran compile_all
+-- 
+--             
+--             exec (@txStream1)
+--             if @@error <> 0 GOTO E_Compile_Fail
+-- 
+--             exec (@txStream2)
+--             if @@error <> 0 GOTO E_Compile_Fail
+-- 
+--             exec (@txStream3)
+--             if @@error <> 0 GOTO E_Compile_Fail
+--         end
+-- 
+--         exec @iReturn = sp_OACreate @VSSGUID, @iObjectId OUT
+--         if @iReturn <> 0 GOTO E_OAError
+-- 
+--         if @iActionFlag = 1
+--         begin
+--             exec @iReturn = sp_OAMethod @iObjectId,
+--                                         'CheckIn_StoredProcedure',
+--                                         NULL,
+--                                         @sProjectName = @vchProjectName,
+--                                         @sSourceSafeINI = @vchSourceSafeINI,
+--                                         @sServerName = @vchServerName,
+--                                         @sDatabaseName = @vchDatabaseName,
+--                                         @sObjectName = @vchObjectName,
+--                                         @sComment = @vchComment,
+--                                         @sLoginName = @vchLoginName,
+--                                         @sPassword = @vchPassword,
+--                                         @iVCSFlags = @iVCSFlags,
+--                                         @iActionFlag = @iActionFlag,
+--                                         @sStream = @txStream2
+--         end
+--         else
+--         begin
+--             declare @iStreamObjectId int
+--             declare @iReturnValue int
+-- 
+--             exec @iReturn = sp_OAGetProperty @iObjectId, 'GetStreamObject', @iStreamObjectId OUT
+--             if @iReturn <> 0 GOTO E_OAError
+-- 
+--             select colid, text into #ProcLines
+--             from syscomments
+--             where id = object_id(@vchObjectName)
+--             order by colid
+-- 
+--             declare @iCurProcLine int
+--             declare @iProcLines int
+--             select @iCurProcLine = 1
+--             select @iProcLines = (select count(*) from #ProcLines)
+--             while @iCurProcLine <= @iProcLines
+--             begin
+--                 declare @pos int
+--                 select @pos = 1
+--                 declare @iCurLineSize int
+--                 select @iCurLineSize = len((select text from #ProcLines where colid = @iCurProcLine))
+--                 while @pos <= @iCurLineSize
+--                 begin
+--                     declare @vchProcLinePiece varchar(255)
+--                     select @vchProcLinePiece = convert(varchar(255),
+--                         substring((select text from #ProcLines where colid = @iCurProcLine),
+--                                   @pos, 255 ))
+--                     exec @iReturn = sp_OAMethod @iStreamObjectId, 'AddStream', @iReturnValue OUT, @vchProcLinePiece
+--                     if @iReturn <> 0 GOTO E_OAError
+--                     select @pos = @pos + 255
+--                 end
+--                 select @iCurProcLine = @iCurProcLine + 1
+--             end
+--             drop table #ProcLines
+-- 
+--             exec @iReturn = sp_OAMethod @iObjectId,
+--                                         'CheckIn_StoredProcedure',
+--                                         NULL,
+--                                         @sProjectName = @vchProjectName,
+--                                         @sSourceSafeINI = @vchSourceSafeINI,
+--                                         @sServerName = @vchServerName,
+--                                         @sDatabaseName = @vchDatabaseName,
+--                                         @sObjectName = @vchObjectName,
+--                                         @sComment = @vchComment,
+--                                         @sLoginName = @vchLoginName,
+--                                         @sPassword = @vchPassword,
+--                                         @iVCSFlags = @iVCSFlags,
+--                                         @iActionFlag = @iActionFlag,
+--                                         @sStream = ''
+--         end
+-- 
+--         if @iReturn <> 0 GOTO E_OAError
+-- 
+--         if @iActionFlag = 1
+--         begin
+--             commit tran compile_all
+--             if @@error <> 0 GOTO E_Compile_Fail
+--         end
+-- 
+--     end
+-- 
+-- CleanUp:
+--     return
+-- 
+-- E_Compile_Fail:
+--     declare @lerror int
+--     select @lerror = @@error
+--     rollback tran compile_all
+--     RAISERROR (@lerror,16,-1)
+--     goto CleanUp
+-- 
+-- E_OAError:
+--     if @iActionFlag = 1 rollback tran compile_all
+--     exec dbo.dt_displayoaerror @iObjectId, @iReturn
+--     goto CleanUp
+
+-- dt_checkinobject_u: integracao com Visual SourceSafe via OLE Automation (sp_OA*)
+-- set nocount on
+-- 
+-- declare @iReturn int
+-- declare @iObjectId int
+-- select @iObjectId = 0
+-- 
+-- declare @VSSGUID nvarchar(100)
+-- select @VSSGUID = N'SQLVersionControl.VCS_SQL'
+-- 
+-- 
+-- declare @iPropertyObjectId int
+-- select @iPropertyObjectId  = 0
+-- 
+--     select @iPropertyObjectId = (select objectid from dbo.dtproperties where property = 'VCSProjectID')
+-- 
+--     declare @vchProjectName   nvarchar(255)
+--     declare @vchSourceSafeINI nvarchar(255)
+--     declare @vchServerName    nvarchar(255)
+--     declare @vchDatabaseName  nvarchar(255)
+--     exec dbo.dt_getpropertiesbyid_vcs_u @iPropertyObjectId, 'VCSProject',       @vchProjectName   OUT
+--     exec dbo.dt_getpropertiesbyid_vcs_u @iPropertyObjectId, 'VCSSourceSafeINI', @vchSourceSafeINI OUT
+--     exec dbo.dt_getpropertiesbyid_vcs_u @iPropertyObjectId, 'VCSSQLServer',     @vchServerName    OUT
+--     exec dbo.dt_getpropertiesbyid_vcs_u @iPropertyObjectId, 'VCSSQLDatabase',   @vchDatabaseName  OUT
+-- 
+--     if @chObjectType = 'PROC'
+--     begin
+--         if @iActionFlag = 1
+--         begin
+--             
+-- 
+--             begin tran compile_all
+-- 
+--             
+--             exec (@txStream1)
+--             if @@error <> 0 GOTO E_Compile_Fail
+-- 
+--             exec (@txStream2)
+--             if @@error <> 0 GOTO E_Compile_Fail
+-- 
+--             exec (@txStream3)
+--             if @@error <> 0 GOTO E_Compile_Fail
+--         end
+-- 
+--         exec @iReturn = sp_OACreate @VSSGUID, @iObjectId OUT
+--         if @iReturn <> 0 GOTO E_OAError
+-- 
+--         if @iActionFlag = 1
+--         begin
+--             exec @iReturn = sp_OAMethod @iObjectId,
+--                                         N'CheckIn_StoredProcedure',
+--                                         NULL,
+--                                         @sProjectName = @vchProjectName,
+--                                         @sSourceSafeINI = @vchSourceSafeINI,
+--                                         @sServerName = @vchServerName,
+--                                         @sDatabaseName = @vchDatabaseName,
+--                                         @sObjectName = @vchObjectName,
+--                                         @sComment = @vchComment,
+--                                         @sLoginName = @vchLoginName,
+--                                         @sPassword = @vchPassword,
+--                                         @iVCSFlags = @iVCSFlags,
+--                                         @iActionFlag = @iActionFlag,
+--                                         @sStream = @txStream2
+--         end
+--         else
+--         begin
+--             declare @iStreamObjectId int
+--             declare @iReturnValue int
+-- 
+--             exec @iReturn = sp_OAGetProperty @iObjectId, N'GetStreamObject', @iStreamObjectId OUT
+--             if @iReturn <> 0 GOTO E_OAError
+-- 
+--             select colid, text into #ProcLines
+--             from syscomments
+--             where id = object_id(@vchObjectName)
+--             order by colid
+-- 
+--             declare @iCurProcLine int
+--             declare @iProcLines int
+--             select @iCurProcLine = 1
+--             select @iProcLines = (select count(*) from #ProcLines)
+--             while @iCurProcLine <= @iProcLines
+--             begin
+--                 declare @pos int
+--                 select @pos = 1
+--                 declare @iCurLineSize int
+--                 select @iCurLineSize = len((select text from #ProcLines where colid = @iCurProcLine))
+--                 while @pos <= @iCurLineSize
+--                 begin
+--                     declare @vchProcLinePiece nvarchar(255)
+--                     select @vchProcLinePiece = convert(nvarchar(255),
+--                         substring((select text from #ProcLines where colid = @iCurProcLine),
+--                                   @pos, 255 ))
+--                     exec @iReturn = sp_OAMethod @iStreamObjectId, N'AddStream', @iReturnValue OUT, @vchProcLinePiece
+--                     if @iReturn <> 0 GOTO E_OAError
+--                     select @pos = @pos + 255
+--                 end
+--                 select @iCurProcLine = @iCurProcLine + 1
+--             end
+--             drop table #ProcLines
+-- 
+--             exec @iReturn = sp_OAMethod @iObjectId,
+--                                         N'CheckIn_StoredProcedure',
+--                                         NULL,
+--                                         @sProjectName = @vchProjectName,
+--                                         @sSourceSafeINI = @vchSourceSafeINI,
+--                                         @sServerName = @vchServerName,
+--                                         @sDatabaseName = @vchDatabaseName,
+--                                         @sObjectName = @vchObjectName,
+--                                         @sComment = @vchComment,
+--                                         @sLoginName = @vchLoginName,
+--                                         @sPassword = @vchPassword,
+--                                         @iVCSFlags = @iVCSFlags,
+--                                         @iActionFlag = @iActionFlag,
+--                                         @sStream = ''
+--         end
+-- 
+--         if @iReturn <> 0 GOTO E_OAError
+-- 
+--         if @iActionFlag = 1
+--         begin
+--             commit tran compile_all
+--             if @@error <> 0 GOTO E_Compile_Fail
+--         end
+-- 
+--     end
+-- 
+-- CleanUp:
+--     return
+-- 
+-- E_Compile_Fail:
+--     declare @lerror int
+--     select @lerror = @@error
+--     rollback tran compile_all
+--     RAISERROR (@lerror,16,-1)
+--     goto CleanUp
+-- 
+-- E_OAError:
+--     if @iActionFlag = 1 rollback tran compile_all
+--     exec dbo.dt_displayoaerror_u @iObjectId, @iReturn
+--     goto CleanUp
+
+-- dt_checkoutobject: integracao com Visual SourceSafe via OLE Automation (sp_OA*)
+-- set nocount on
+-- 
+-- declare @iReturn int
+-- declare @iObjectId int
+-- select @iObjectId =0
+-- 
+-- declare @VSSGUID varchar(100)
+-- select @VSSGUID = 'SQLVersionControl.VCS_SQL'
+-- 
+-- declare @iReturnValue int
+-- select @iReturnValue = 0
+-- 
+-- declare @vchTempText varchar(255)
+-- 
+-- 
+-- declare @iStreamObjectId int
+-- select @iStreamObjectId = 0
+-- 
+--     declare @iPropertyObjectId int
+--     select @iPropertyObjectId = (select objectid from dbo.dtproperties where property = 'VCSProjectID')
+-- 
+--     declare @vchProjectName   varchar(255)
+--     declare @vchSourceSafeINI varchar(255)
+--     declare @vchServerName    varchar(255)
+--     declare @vchDatabaseName  varchar(255)
+--     exec dbo.dt_getpropertiesbyid_vcs @iPropertyObjectId, 'VCSProject',       @vchProjectName   OUT
+--     exec dbo.dt_getpropertiesbyid_vcs @iPropertyObjectId, 'VCSSourceSafeINI', @vchSourceSafeINI OUT
+--     exec dbo.dt_getpropertiesbyid_vcs @iPropertyObjectId, 'VCSSQLServer',     @vchServerName    OUT
+--     exec dbo.dt_getpropertiesbyid_vcs @iPropertyObjectId, 'VCSSQLDatabase',   @vchDatabaseName  OUT
+-- 
+--     if @chObjectType = 'PROC'
+--     begin
+--         
+-- 
+--         exec @iReturn = sp_OACreate @VSSGUID, @iObjectId OUT
+-- 
+--         if @iReturn <> 0 GOTO E_OAError
+-- 
+--         exec @iReturn = sp_OAMethod @iObjectId,
+--                                     'CheckOut_StoredProcedure',
+--                                     NULL,
+--                                     @sProjectName = @vchProjectName,
+--                                     @sSourceSafeINI = @vchSourceSafeINI,
+--                                     @sObjectName = @vchObjectName,
+--                                     @sServerName = @vchServerName,
+--                                     @sDatabaseName = @vchDatabaseName,
+--                                     @sComment = @vchComment,
+--                                     @sLoginName = @vchLoginName,
+--                                     @sPassword = @vchPassword,
+--                                     @iVCSFlags = @iVCSFlags,
+--                                     @iActionFlag = @iActionFlag
+-- 
+--         if @iReturn <> 0 GOTO E_OAError
+-- 
+-- 
+--         exec @iReturn = sp_OAGetProperty @iObjectId, 'GetStreamObject', @iStreamObjectId OUT
+-- 
+--         if @iReturn <> 0 GOTO E_OAError
+-- 
+--         create table #commenttext (id int identity, sourcecode varchar(255))
+-- 
+-- 
+--         select @vchTempText = 'STUB'
+--         while @vchTempText IS NOT NULL
+--         begin
+--             exec @iReturn = sp_OAMethod @iStreamObjectId, 'GetStream', @iReturnValue OUT, @vchTempText OUT
+--             if @iReturn <> 0 GOTO E_OAError
+-- 
+--             if (@vchTempText IS NOT NULL) insert into #commenttext (sourcecode) select @vchTempText
+--         end
+-- 
+--         select 'VCS'=sourcecode from #commenttext order by id
+--         select 'SQL'=text from syscomments where id = object_id(@vchObjectName) order by colid
+-- 
+--     end
+-- 
+-- CleanUp:
+--     return
+-- 
+-- E_OAError:
+--     exec dbo.dt_displayoaerror @iObjectId, @iReturn
+--     GOTO CleanUp
+
+-- dt_checkoutobject_u: integracao com Visual SourceSafe via OLE Automation (sp_OA*)
+-- set nocount on
+-- 
+-- declare @iReturn int
+-- declare @iObjectId int
+-- select @iObjectId =0
+-- 
+-- declare @VSSGUID nvarchar(100)
+-- select @VSSGUID = N'SQLVersionControl.VCS_SQL'
+-- 
+-- declare @iReturnValue int
+-- select @iReturnValue = 0
+-- 
+-- declare @vchTempText nvarchar(255)
+-- 
+-- 
+-- declare @iStreamObjectId int
+-- select @iStreamObjectId = 0
+-- 
+--     declare @iPropertyObjectId int
+--     select @iPropertyObjectId = (select objectid from dbo.dtproperties where property = 'VCSProjectID')
+-- 
+--     declare @vchProjectName   nvarchar(255)
+--     declare @vchSourceSafeINI nvarchar(255)
+--     declare @vchServerName    nvarchar(255)
+--     declare @vchDatabaseName  nvarchar(255)
+--     exec dbo.dt_getpropertiesbyid_vcs_u @iPropertyObjectId, 'VCSProject',       @vchProjectName   OUT
+--     exec dbo.dt_getpropertiesbyid_vcs_u @iPropertyObjectId, 'VCSSourceSafeINI', @vchSourceSafeINI OUT
+--     exec dbo.dt_getpropertiesbyid_vcs_u @iPropertyObjectId, 'VCSSQLServer',     @vchServerName    OUT
+--     exec dbo.dt_getpropertiesbyid_vcs_u @iPropertyObjectId, 'VCSSQLDatabase',   @vchDatabaseName  OUT
+-- 
+--     if @chObjectType = 'PROC'
+--     begin
+--         
+-- 
+--         exec @iReturn = sp_OACreate @VSSGUID, @iObjectId OUT
+-- 
+--         if @iReturn <> 0 GOTO E_OAError
+-- 
+--         exec @iReturn = sp_OAMethod @iObjectId,
+--                                     N'CheckOut_StoredProcedure',
+--                                     NULL,
+--                                     @sProjectName = @vchProjectName,
+--                                     @sSourceSafeINI = @vchSourceSafeINI,
+--                                     @sObjectName = @vchObjectName,
+--                                     @sServerName = @vchServerName,
+--                                     @sDatabaseName = @vchDatabaseName,
+--                                     @sComment = @vchComment,
+--                                     @sLoginName = @vchLoginName,
+--                                     @sPassword = @vchPassword,
+--                                     @iVCSFlags = @iVCSFlags,
+--                                     @iActionFlag = @iActionFlag
+-- 
+--         if @iReturn <> 0 GOTO E_OAError
+-- 
+-- 
+--         exec @iReturn = sp_OAGetProperty @iObjectId, N'GetStreamObject', @iStreamObjectId OUT
+-- 
+--         if @iReturn <> 0 GOTO E_OAError
+-- 
+--         create table #commenttext (id int identity, sourcecode nvarchar(255))
+-- 
+-- 
+--         select @vchTempText = N'STUB'
+--         while @vchTempText IS NOT NULL
+--         begin
+--             exec @iReturn = sp_OAMethod @iStreamObjectId, N'GetStream', @iReturnValue OUT, @vchTempText OUT
+--             if @iReturn <> 0 GOTO E_OAError
+-- 
+--             if (@vchTempText IS NOT NULL) insert into #commenttext (sourcecode) select @vchTempText
+--         end
+-- 
+--         select N'VCS'=sourcecode from #commenttext order by id
+--         select N'SQL'=text from syscomments where id = object_id(@vchObjectName) order by colid
+-- 
+--     end
+-- 
+-- CleanUp:
+--     return
+-- 
+-- E_OAError:
+--     exec dbo.dt_displayoaerror_u @iObjectId, @iReturn
+--     GOTO CleanUp
+
+-- dt_isundersourcecontrol: integracao com Visual SourceSafe via OLE Automation (sp_OA*)
+-- set nocount on
+-- 
+-- declare @iReturn int
+-- declare @iObjectId int
+-- select @iObjectId = 0
+-- 
+-- declare @VSSGUID varchar(100)
+-- select @VSSGUID = 'SQLVersionControl.VCS_SQL'
+-- 
+-- declare @iReturnValue int
+-- select @iReturnValue = 0
+-- 
+-- declare @iStreamObjectId int
+-- select @iStreamObjectId   = 0
+-- 
+-- declare @vchTempText varchar(255)
+-- 
+--     declare @iPropertyObjectId int
+--     select @iPropertyObjectId = (select objectid from dbo.dtproperties where property = 'VCSProjectID')
+-- 
+--     declare @vchProjectName   varchar(255)
+--     declare @vchSourceSafeINI varchar(255)
+--     declare @vchServerName    varchar(255)
+--     declare @vchDatabaseName  varchar(255)
+--     exec dbo.dt_getpropertiesbyid_vcs @iPropertyObjectId, 'VCSProject',       @vchProjectName   OUT
+--     exec dbo.dt_getpropertiesbyid_vcs @iPropertyObjectId, 'VCSSourceSafeINI', @vchSourceSafeINI OUT
+--     exec dbo.dt_getpropertiesbyid_vcs @iPropertyObjectId, 'VCSSQLServer',     @vchServerName    OUT
+--     exec dbo.dt_getpropertiesbyid_vcs @iPropertyObjectId, 'VCSSQLDatabase',   @vchDatabaseName  OUT
+-- 
+--     if (@vchProjectName IS NULL) or (@vchSourceSafeINI  IS NULL) or (@vchServerName IS NULL) or (@vchDatabaseName IS NULL)
+--     begin
+--         RAISERROR('Not Under Source Control',16,-1)
+--         return
+--     end
+-- 
+--     if @iWhoToo = 1
+--     begin
+-- 
+--         
+--         exec @iReturn = sp_OACreate @VSSGUID, @iObjectId OUT
+--         if @iReturn <> 0 GOTO E_OAError
+-- 
+--         exec @iReturn = sp_OAMethod @iObjectId,
+--                                     'GetListOfObjects',
+--                                     NULL,
+--                                     @vchProjectName,
+--                                     @vchSourceSafeINI,
+--                                     @vchServerName,
+--                                     @vchDatabaseName,
+--                                     @vchLoginName,
+--                                     @vchPassword
+-- 
+--         if @iReturn <> 0 GOTO E_OAError
+-- 
+--         exec @iReturn = sp_OAGetProperty @iObjectId, 'GetStreamObject', @iStreamObjectId OUT
+-- 
+--         if @iReturn <> 0 GOTO E_OAError
+-- 
+--         create table #ObjectList (id int identity, vchObjectlist varchar(255))
+-- 
+--         select @vchTempText = 'STUB'
+--         while @vchTempText IS NOT NULL
+--         begin
+--             exec @iReturn = sp_OAMethod @iStreamObjectId, 'GetStream', @iReturnValue OUT, @vchTempText OUT
+--             if @iReturn <> 0 GOTO E_OAError
+-- 
+--             if (@vchTempText IS NOT NULL) insert into #ObjectList (vchObjectlist ) select @vchTempText
+--         end
+-- 
+--         select vchObjectlist from #ObjectList order by id
+--     end
+-- 
+-- CleanUp:
+--     return
+-- 
+-- E_OAError:
+--     exec dbo.dt_displayoaerror @iObjectId, @iReturn
+--     goto CleanUp
+
+-- dt_isundersourcecontrol_u: integracao com Visual SourceSafe via OLE Automation (sp_OA*)
+-- set nocount on
+-- 
+-- 	declare @iReturn int
+-- 	declare @iObjectId int
+-- 	select @iObjectId = 0
+-- 
+-- 	declare @VSSGUID nvarchar(100)
+-- 	select @VSSGUID = N'SQLVersionControl.VCS_SQL'
+-- 
+-- 	declare @iReturnValue int
+-- 	select @iReturnValue = 0
+-- 
+-- 	declare @iStreamObjectId int
+-- 	select @iStreamObjectId   = 0
+-- 
+-- 	declare @vchTempText nvarchar(255)
+-- 
+--     declare @iPropertyObjectId int
+--     select @iPropertyObjectId = (select objectid from dbo.dtproperties where property = 'VCSProjectID')
+-- 
+--     declare @vchProjectName   nvarchar(255)
+--     declare @vchSourceSafeINI nvarchar(255)
+--     declare @vchServerName    nvarchar(255)
+--     declare @vchDatabaseName  nvarchar(255)
+--     exec dbo.dt_getpropertiesbyid_vcs_u @iPropertyObjectId, 'VCSProject',       @vchProjectName   OUT
+--     exec dbo.dt_getpropertiesbyid_vcs_u @iPropertyObjectId, 'VCSSourceSafeINI', @vchSourceSafeINI OUT
+--     exec dbo.dt_getpropertiesbyid_vcs_u @iPropertyObjectId, 'VCSSQLServer',     @vchServerName    OUT
+--     exec dbo.dt_getpropertiesbyid_vcs_u @iPropertyObjectId, 'VCSSQLDatabase',   @vchDatabaseName  OUT
+-- 
+--     if (@vchProjectName IS NULL) or (@vchSourceSafeINI  IS NULL) or (@vchServerName IS NULL) or (@vchDatabaseName IS NULL)
+--     begin
+--         RAISERROR(N'Not Under Source Control',16,-1)
+--         return
+--     end
+-- 
+--     if @iWhoToo = 1
+--     begin
+-- 
+--         
+--         exec @iReturn = sp_OACreate @VSSGUID, @iObjectId OUT
+--         if @iReturn <> 0 GOTO E_OAError
+-- 
+--         exec @iReturn = sp_OAMethod @iObjectId,
+--                                     N'GetListOfObjects',
+--                                     NULL,
+--                                     @vchProjectName,
+--                                     @vchSourceSafeINI,
+--                                     @vchServerName,
+--                                     @vchDatabaseName,
+--                                     @vchLoginName,
+--                                     @vchPassword
+-- 
+--         if @iReturn <> 0 GOTO E_OAError
+-- 
+--         exec @iReturn = sp_OAGetProperty @iObjectId, N'GetStreamObject', @iStreamObjectId OUT
+-- 
+--         if @iReturn <> 0 GOTO E_OAError
+-- 
+--         create table #ObjectList (id int identity, vchObjectlist nvarchar(255))
+-- 
+--         select @vchTempText = N'STUB'
+--         while @vchTempText IS NOT NULL
+--         begin
+--             exec @iReturn = sp_OAMethod @iStreamObjectId, N'GetStream', @iReturnValue OUT, @vchTempText OUT
+--             if @iReturn <> 0 GOTO E_OAError
+-- 
+--             if (@vchTempText IS NOT NULL) insert into #ObjectList (vchObjectlist ) select @vchTempText
+--         end
+-- 
+--         select vchObjectlist from #ObjectList order by id
+--     end
+-- 
+-- CleanUp:
+--     return
+-- 
+-- E_OAError:
+--     exec dbo.dt_displayoaerror_u @iObjectId, @iReturn
+--     goto CleanUp

@@ -106,13 +106,13 @@ ELSE
 END IF;
 v_str_report := v_stryear || '/' || v_strmonth || '/' || v_strday;
 v_logdate := cast(v_stryear + v_strmonth + v_strday as integer);
-v_table_from := 'L' || v_stryear  || '_' || v_strmonth || '_' || v_strday || '_log_data0_' || cast( v_drop_world as varchar);
+v_table_from := 'L' || v_stryear  || '_' || v_strmonth || '_' || v_strday || '_log_data0_' || cast(v_drop_world as varchar);
 v_sql := ' drop view ' || v_table_from;
 EXECUTE v_sql;
-v_table_from := 'L' || v_stryear  || '_' || v_strmonth || '_' || v_strday || '_log_data_' || cast( v_drop_world as varchar);
+v_table_from := 'L' || v_stryear  || '_' || v_strmonth || '_' || v_strday || '_log_data_' || cast(v_drop_world as varchar);
 v_sql := ' drop table ' || v_table_from;
 EXECUTE v_sql;
-v_table_from := 'L' || v_stryear  || '_' || v_strmonth || '_' || v_strday || '_log_data2_' || cast( v_drop_world as varchar);
+v_table_from := 'L' || v_stryear  || '_' || v_strmonth || '_' || v_strday || '_log_data2_' || cast(v_drop_world as varchar);
 v_sql := ' drop table ' || v_table_from;
 EXECUTE v_sql;
   RETURN 0;
@@ -136,9 +136,9 @@ DECLARE
   v_sql varchar(4000);
 BEGIN
 IF v_dtnow = '' THEN
-  v_dtnow := convert(varchar, now(), 112);
+  v_dtnow := to_char(now(), 'YYYYMMDD');
 END IF;
-v_dtnow2 := convert(varchar, (cast(v_dtnow as timestamp) + ((-2) || ' day')::interval), 112);
+v_dtnow2 := to_char((cast(v_dtnow as timestamp) + ((-2) || ' day')::interval), 'YYYYMMDD');
 v_tmp_user_item := 'S' || left(v_dtnow,4) || '_' || substring(v_dtnow,5,2) || '_' || right(v_dtnow,2) || '_snap_item_' || cast(v_world_id as varchar);
 v_tmp_user_data := 'S' || left(v_dtnow,4) || '_' || substring(v_dtnow,5,2) || '_' || right(v_dtnow,2) || '_snap_data_' || cast(v_world_id as varchar);
 v_tmp_pledge := 'S' || left(v_dtnow,4) || '_' || substring(v_dtnow,5,2) || '_' || right(v_dtnow,2) || '_snap_pledge_' || cast(v_world_id as varchar);

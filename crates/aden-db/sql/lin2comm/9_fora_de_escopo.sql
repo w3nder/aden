@@ -1,0 +1,107 @@
+-- lin2comm: 1 procedure(s) do MSSQL que NAO entram no porte.
+-- Criterio: nenhum binario oficial as nomeia (crates/aden-db/sql/xref.tsv) e
+-- dependem de recurso exclusivo do MSSQL. O T-SQL original fica aqui, comentado,
+-- para quem quiser conferir.
+
+-- table_info: relatorio de tamanho de tabela sobre sysobjects/sysindexes/master.spt_values; contabilidade de pagina do MSSQL, que no PostgreSQL seria reimplementacao, nao porte
+-- declare @id	int			
+-- declare @type	character(2) 		
+-- declare	@pages	int			
+-- declare @dbname sysname
+-- declare @dbsize dec(15,0)
+-- declare @bytesperpage	dec(15,0)
+-- declare @pagesperMB		dec(15,0)
+-- 
+-- create table #spt_space
+-- (
+-- 	objid		int null,
+-- 	rows		int null,
+-- 	reserved	dec(15) null,
+-- 	data		dec(15) null,
+-- 	indexp		dec(15) null,
+-- 	unused		dec(15) null
+-- )
+-- 
+-- set nocount on
+-- 
+-- declare c_tables cursor for
+-- select	id
+-- from	sysobjects
+-- where	xtype = 'U'
+-- 
+-- open c_tables
+-- 
+-- fetch next from c_tables
+-- into @id
+-- 
+-- while @@fetch_status = 0
+-- begin
+-- 
+-- 	
+-- 	insert into #spt_space (objid, reserved)
+-- 		select objid = @id, sum(reserved)
+-- 			from sysindexes
+-- 				where indid in (0, 1, 255)
+-- 					and id = @id
+-- 
+-- 	select @pages = sum(dpages)
+-- 			from sysindexes
+-- 				where indid < 2
+-- 					and id = @id
+-- 	select @pages = @pages + isnull(sum(used), 0)
+-- 		from sysindexes
+-- 			where indid = 255
+-- 				and id = @id
+-- 	update #spt_space
+-- 		set data = @pages
+-- 	where objid = @id
+-- 
+-- 
+-- 	
+-- 	update #spt_space
+-- 		set indexp = (select sum(used)
+-- 				from sysindexes
+-- 				where indid in (0, 1, 255)
+-- 				and id = @id)
+-- 			    - data
+-- 		where objid = @id
+-- 
+-- 	
+-- 	update #spt_space
+-- 		set unused = reserved
+-- 				- (select sum(used)
+-- 					from sysindexes
+-- 						where indid in (0, 1, 255)
+-- 						and id = @id)
+-- 		where objid = @id
+-- 
+-- 	update #spt_space
+-- 		set rows = i.rows
+-- 			from sysindexes i
+-- 				where i.indid < 2
+-- 				and i.id = @id
+-- 				and objid = @id
+-- 
+-- 	fetch next from c_tables
+-- 	into @id
+-- end
+-- 
+--  
+-- 
+-- 
+-- select 	TableName = (select left(name,60) from sysobjects where id = objid),
+-- 	Rows = convert(char(11), rows),
+-- 	ReservedKB = ltrim(str(reserved * d.low / 1024.,15,0)),
+-- 	DataKB = ltrim(str(data * d.low / 1024.,15,0)),
+-- 	IndexSizeKB = ltrim(str(indexp * d.low / 1024.,15,0)),
+-- 	UnusedKB = ltrim(str(unused * d.low / 1024.,15,0))
+-- 		
+-- from 	#spt_space, master.dbo.spt_values d
+-- where 	d.number = 1
+-- and 	d.type = 'E'
+-- order by tablename
+-- 
+-- 
+-- drop table #spt_space
+-- close c_tables
+-- deallocate c_tables

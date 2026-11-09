@@ -91,13 +91,14 @@ contra a mesma DLL.
    **208/208 tabelas, 1.705/1.705 colunas** em nome, ordem e tipo, 80 constraints, 163 índices,
    **zero divergências** em PostgreSQL 16. Mapeamento e decisões em
    [`docs/evidence/schema.md`](evidence/schema.md).
-   **Procedures:** decidido traduzir todas. `scripts/proc_port.py` (tokenizador + parser de
-   statements) traduz as **767** para PL/pgSQL; **631 (82%)** criam no PostgreSQL 16, medidas uma
-   por uma por `scripts/proc_one.py`. Mapeamento, método e **os 6 pontos onde a semântica muda**
-   estão em [`docs/evidence/procedures.md`](evidence/procedures.md).
-   **Próximo passo:** as 136 que ainda não criam (classe dominante: 101 erros de sintaxe
-   dispersos), e depois os 6 pontos de semântica — `@@ERROR` → bloco `EXCEPTION`, `ROLLBACK TRAN`,
-   DDL dinâmico dentro de literal, `sp_OA*`, cursores, `COLLATE`.
+   **Procedures: feito.** `scripts/proc_port.py` (tokenizador + parser de statements) porta
+   **754 de 754** para PL/pgSQL e **todas as 754 criam** no PostgreSQL 16, medidas uma por uma por
+   `scripts/proc_one.py`. 14 ficaram **formalmente fora de escopo** (OLE Automation, `DBCC`,
+   `BACKUP DATABASE`, catálogo do MSSQL), cada uma com motivo e a evidência de que nenhum binário
+   oficial a nomeia (`scripts/proc_xref.py` → `xref.tsv`). Método, mapeamento e exclusões em
+   [`docs/evidence/procedures.md`](evidence/procedures.md).
+   **Resta de semântica:** `@@ERROR` → bloco `EXCEPTION` (308 ocorrências), `ROLLBACK TRAN` (52),
+   DDL dinâmico dentro de literal, e o `COLLATE` sem distinção de caixa.
    **Comportamento a conferir:** o `COLLATE Korean_Wansung_CI_AS` foi removido; o original compara
    nome sem distinguir caixa.
 3. `aden-geo`: ler o `GeoData` (formato conferido contra o `L2Server.exe`).

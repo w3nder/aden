@@ -1,0 +1,300 @@
+-- lin2world: 4 procedure(s) do MSSQL que NAO entram no porte.
+-- Criterio: nenhum binario oficial as nomeia (crates/aden-db/sql/xref.tsv) e
+-- dependem de recurso exclusivo do MSSQL. O T-SQL original fica aqui, comentado,
+-- para quem quiser conferir.
+
+-- DB_BACKUP: BACKUP DATABASE do MSSQL; no PostgreSQL isso e pg_dump/pg_basebackup, fora do servidor
+-- begin    
+-- 		SET QUOTED_IDENTIFIER OFF  
+--   
+-- 		declare @dev_name varchar(64)    
+-- 		declare @dev_name_del varchar(64)    
+-- 		declare @physical_name  varchar(64)    
+-- 		declare @description varchar(64)    
+--     
+-- 		if ( select count(*) from master.dbo.sysdatabases where name = @dbname ) = 0     
+-- 		begin     
+-- 			select 'Database "' + @DBNAME + '" does not exist.'    
+-- 			return    
+-- 		end    
+--     
+-- 		select @description = @DBNAME  + ' , ' + CONVERT(CHAR(20),GETDATE())    
+-- 
+-- 
+-- 		if datepart(hour,getdate()) =  8
+-- 		  begin
+-- 			set @GEN = 7
+-- 			select @dev_name = @@SERVERNAME + '.' + @DBNAME + '.' + convert(char(10),getdate() , 120 )    
+-- 			select @dev_name_del = @@SERVERNAME + '.' + @DBNAME + '.' + convert(char(10),getdate() - 7 , 120 )    
+-- 			select @physical_name = rtrim(upper(@PATH)) + rtrim(upper(@dev_name)) + '.PM'    
+-- 			select @description = 'Daily 2nd Backup , ' + @DBNAME  + '   ' + CONVERT(CHAR(20),GETDATE())    			
+-- 		  end 
+-- 
+-- 		else if datepart(hour,getdate()) < 12 
+-- 		  begin
+-- 			select @dev_name = @@SERVERNAME + '.' + @DBNAME + ' ' + convert(char(10),getdate() , 120 )    
+-- 			select @dev_name_del = @@SERVERNAME + '.' + @DBNAME + ' ' + convert(char(10),getdate() - @gen , 120 )    
+-- 			select @physical_name = rtrim(upper(@PATH)) + rtrim(upper(@dev_name)) + '.BAK'    
+-- 			select @description = 'Daily Backup , ' + @DBNAME  + '   ' + CONVERT(CHAR(20),GETDATE())    
+-- 		  end 
+-- 
+--      		else
+-- 		  begin
+-- 			select @dev_name = @@SERVERNAME + '.' + @DBNAME + '.' + convert(char(10),getdate() , 120 )    
+-- 			select @dev_name_del = @@SERVERNAME + '.' + @DBNAME + '.' + convert(char(10),getdate() - 1 , 120 )    
+-- 			select @physical_name = rtrim(upper(@PATH)) + rtrim(upper(@dev_name)) + '.PMBAK'    
+-- 			select @description = 'Daily 2nd Backup , ' + @DBNAME  + '   ' + CONVERT(CHAR(20),GETDATE())    			
+-- 		  end 
+-- 
+-- 		if ( select count(*) from master.dbo.sysdevices where name = rtrim(@dev_name_del) ) > 0     
+-- 			EXEC sp_dropdevice @dev_name_del,'delfile'    
+--     
+-- 		if ( select count(*) from master.dbo.sysdevices where name = rtrim(@dev_name) ) = 0     
+-- 			EXEC sp_addumpdevice 'disk' , @dev_name , @physical_name    
+--     
+-- 		BACKUP DATABASE @DBNAME TO @dev_name WITH INIT , NAME = @description , NOSKIP , NOFORMAT    
+--   
+-- 	end
+
+-- SP_DBCC: DBCC do MSSQL; nao existe equivalente no PostgreSQL
+-- DECLARE @JOBKIND VARCHAR(20)
+-- DECLARE @ST_TIME DATETIME  
+-- DECLARE @EN_TIME DATETIME  
+-- DECLARE @ST_SIZE  INT  
+-- DECLARE @END_SIZE  INT  
+-- 
+-- SELECT @ST_SIZE=0, @END_SIZE=0  
+-- 
+-- 
+-- SELECT @JOBKIND = 'CLEANUP'
+-- BEGIN
+-- 	SELECT @ST_TIME=getdate()  
+-- 	EXEC lin_DeleteNotOwnedItem  
+-- 	EXEC lin_CleanUpGhostData
+-- 	SELECT @EN_TIME=getdate()
+-- 	
+-- 	INSERT lin2audit..dbcc_history  
+-- 		SELECT hostname,loginame,@JOBKIND,@ST_TIME,@EN_TIME,datediff(minute,@ST_TIME,@EN_TIME),@ST_SIZE,@END_SIZE  
+-- 		FROM master.dbo.sysprocesses 
+-- 		WHERE spid = @@spid
+-- END
+-- 
+-- SELECT @JOBKIND = 'CHECKDB'  
+-- BEGIN  
+-- 	SELECT @ST_TIME=getdate()  
+-- 	DBCC CHECKDB('lin2world')
+-- 	SELECT @EN_TIME=getdate()  
+-- 
+-- 	INSERT lin2audit..dbcc_history  
+-- 		SELECT hostname,loginame,@JOBKIND,@ST_TIME,@EN_TIME,datediff(minute,@ST_TIME,@EN_TIME),@ST_SIZE,@END_SIZE  
+-- 		FROM master.dbo.sysprocesses 
+-- 		WHERE spid = @@spid
+-- END
+-- 
+-- SELECT @JOBKIND = 'reindex'  
+-- BEGIN  
+-- 	SELECT @ST_SIZE=sum(dpages)*8/1024 from sysindexes where id = object_id('user_item')  
+-- 	SELECT @ST_TIME=getdate()  
+-- 	DBCC DBREINDEX('user_item','',90)  
+-- 	SELECT @EN_TIME=getdate()  
+-- 	SELECT @END_SIZE=sum(dpages)*8/1024 from sysindexes where id = object_id('user_item')  
+-- 
+-- 	INSERT lin2audit..dbcc_history  
+-- 		SELECT hostname,loginame,@JOBKIND,@ST_TIME,@EN_TIME,datediff(minute,@ST_TIME,@EN_TIME),@ST_SIZE,@END_SIZE  
+-- 		FROM master.dbo.sysprocesses 
+-- 		WHERE spid = @@spid
+-- END
+
+-- STAT_ITEM_ACC: job de estatistica que escreve em outro banco (LIN2AUDIT..) por nome de 3 partes
+-- BEGIN        
+--         
+-- TRUNCATE TABLE LIN2AUDIT..STAT_ITEM_CNT      
+-- TRUNCATE TABLE LIN2AUDIT..STAT_ITEM_ENT        
+-- TRUNCATE TABLE LIN2AUDIT..STAT_ITEM_MENT        
+-- TRUNCATE TABLE LIN2AUDIT..STAT_ITEM_MINCNT        
+--         
+-- DECLARE @LAST_ITEM_TYPE INT      
+-- DECLARE @SQL    VARCHAR(1000)      
+--       
+-- DECLARE ITEM_TYPE_CURSOR CURSOR      
+--  FOR SELECT TOP 1 ITEM_TYPE FROM USER_ITEM ORDER BY ITEM_TYPE DESC      
+-- OPEN ITEM_TYPE_CURSOR      
+-- FETCH NEXT FROM ITEM_TYPE_CURSOR      
+-- INTO @LAST_ITEM_TYPE      
+-- WHILE @@FETCH_STATUS = 0      
+-- BEGIN      
+--       
+-- DECLARE @I VARCHAR(10)      
+-- SET @I = 1      
+-- WHILE (@I < @LAST_ITEM_TYPE)      
+-- BEGIN      
+--  SET @SQL = 'INSERT INTO LIN2AUDIT..STAT_ITEM_CNT '      
+--  SET @SQL = @SQL + 'SELECT '+@I+' AS ITEM_TYPE, COUNT(*) AS ''??? ???'', SUM(CAST(AMOUNT AS BIGINT))  AS ''??? ??'' '      
+--  SET @SQL = @SQL + 'FROM USER_ITEM WITH (NOLOCK) WHERE ITEM_TYPE = '+@I+''      
+--  EXEC (@SQL)      
+--  SET @I = @I + 1      
+-- END      
+--       
+-- FETCH NEXT FROM ITEM_TYPE_CURSOR      
+-- INTO @LAST_ITEM_TYPE      
+-- END      
+-- CLOSE ITEM_TYPE_CURSOR      
+-- DEALLOCATE ITEM_TYPE_CURSOR      
+--        
+--         
+-- INSERT INTO LIN2AUDIT..STAT_ITEM_ENT        
+--  SELECT ITEM_TYPE, ENCHANT , COUNT(ITEM_TYPE)  AS '??? ???', SUM(AMOUNT) AS '??? ??'        
+--  FROM USER_ITEM WITH (NOLOCK)         
+--  WHERE ENCHANT >0        
+--  GROUP BY ITEM_TYPE, ENCHANT        
+--  ORDER BY ITEM_TYPE, ENCHANT ASC        
+--         
+-- INSERT INTO LIN2AUDIT..STAT_ITEM_MENT        
+--  SELECT T2.ITEM_TYPE, T2.ITEM_ID, UD.CHAR_NAME, T2.ME,  UD.BUILDER        
+--  FROM      
+--  (        
+--  SELECT UI.CHAR_ID AS CHAR_ID ,UI.ITEM_TYPE AS ITEM_TYPE, UI.ITEM_ID AS ITEM_ID, t.MAX_ENCHANT AS ME        
+--  FROM USER_ITEM AS UI INNER JOIN         
+--  (         
+--  SELECT ITEM_TYPE, MAX(ENCHANT) AS MAX_ENCHANT        
+--  FROM USER_ITEM WITH (NOLOCK)        
+--  WHERE ENCHANT >0        
+--  GROUP BY ITEM_TYPE        
+--          
+--  ) AS T        
+--  on UI.ITEM_TYPE = T.ITEM_TYPE AND UI.ENCHANT = T.MAX_ENCHANT         
+--  ) AS T2 INNER JOIN USER_DATA AS UD        
+--  on T2.CHAR_ID = UD.CHAR_ID        
+--  WHERE UD.ACCOUNT_ID<>-1        
+--  ORDER BY T2.ITEM_TYPE        
+--       
+--         
+-- INSERT INTO LIN2AUDIT..STAT_ITEM_MINCNT        
+--  SELECT  ITEM_TYPE , ITEM_ID        
+--  FROM USER_ITEM        
+--  WHERE ITEM_TYPE in (SELECT ITEM_TYPE        
+--    FROM USER_ITEM WITH (NOLOCK)         
+--    GROUP BY ITEM_TYPE        
+--    HAVING COUNT(ITEM_TYPE)<11)        
+--  ORDER BY ITEM_TYPE        
+--         
+--         
+-- TRUNCATE TABLE LIN2AUDIT..STAT_ACC_RACE      
+-- TRUNCATE TABLE LIN2AUDIT..STAT_ACC_CLASS        
+-- TRUNCATE TABLE LIN2AUDIT..STAT_ACC_LEV        
+-- TRUNCATE TABLE LIN2AUDIT..STAT_ACC_MLEV        
+--         
+-- INSERT INTO LIN2AUDIT..STAT_ACC_RACE        
+--  SELECT RACE,COUNT(RACE) FROM USER_DATA WITH (NOLOCK) WHERE BUILDER=0 AND ACCOUNT_ID > 0 GROUP BY RACE ORDER BY RACE        
+--         
+-- INSERT INTO LIN2AUDIT..STAT_ACC_CLASS        
+--  SELECT CLASS,COUNT(CLASS) FROM USER_DATA WITH (NOLOCK) WHERE BUILDER=0 AND ACCOUNT_ID > 0 GROUP BY CLASS ORDER BY CLASS        
+--         
+-- INSERT INTO LIN2AUDIT..STAT_ACC_LEV        
+--  SELECT LEV,COUNT(LEV) FROM USER_DATA WITH (NOLOCK) WHERE BUILDER=0 AND ACCOUNT_ID > 0 GROUP BY LEV ORDER BY LEV        
+--         
+-- INSERT INTO LIN2AUDIT..STAT_ACC_MLEV        
+--  SELECT ACCOUNT_NAME, CHAR_NAME, LEV, RACE, CLASS        
+--  FROM USER_DATA WITH (NOLOCK)      
+--  WHERE LEV>=76 AND BUILDER=0 AND ACCOUNT_ID > 0    
+--  ORDER BY LEV DESC        
+--          
+-- END
+
+-- table_info: relatorio de tamanho de tabela sobre sysobjects/sysindexes/master.spt_values; contabilidade de pagina do MSSQL, que no PostgreSQL seria reimplementacao, nao porte
+-- declare @id int       
+-- declare @type character(2)       
+-- declare @pages int       
+-- declare @dbname sysname    
+-- declare @dbsize dec(15,0)    
+-- declare @bytesperpage dec(15,0)    
+-- declare @pagesperMB  dec(15,0)    
+--     
+-- create table #spt_space    
+-- (    
+--  objid  int null,    
+--  rows  int null,    
+--  reserved dec(15) null,    
+--  data  dec(15) null,    
+--  indexp  dec(15) null,    
+--  unused  dec(15) null    
+-- )    
+--     
+-- set nocount on    
+--     
+-- declare c_tables cursor for    
+-- select id    
+-- from sysobjects    
+-- where xtype = 'U'    
+--     
+-- open c_tables    
+--     
+-- fetch next from c_tables    
+-- into @id    
+--     
+-- while @@fetch_status = 0    
+-- begin    
+--     
+--      
+--  insert into #spt_space (objid, reserved)    
+--   select objid = @id, sum(reserved)    
+--    from sysindexes    
+--     where indid in (0, 1, 255)    
+--      and id = @id    
+--     
+--  select @pages = sum(dpages)    
+--    from sysindexes    
+--     where indid < 2    
+--      and id = @id    
+--  select @pages = @pages + isnull(sum(used), 0)    
+--   from sysindexes    
+--    where indid = 255    
+--     and id = @id    
+--  update #spt_space    
+--   set data = @pages    
+--  where objid = @id    
+--     
+--     
+--      
+--  update #spt_space    
+--   set indexp = (select sum(used)    
+--     from sysindexes    
+--     where indid in (0, 1, 255)    
+--     and id = @id)    
+--        - data    
+--   where objid = @id    
+--     
+--      
+--  update #spt_space    
+--   set unused = reserved    
+--     - (select sum(used)    
+--      from sysindexes    
+--       where indid in (0, 1, 255)    
+--       and id = @id)    
+--   where objid = @id    
+--     
+--  update #spt_space    
+--   set rows = i.rows    
+--    from sysindexes i    
+--     where i.indid < 2    
+--     and i.id = @id    
+--     and objid = @id    
+--     
+--  fetch next from c_tables    
+--  into @id    
+-- end    
+--     
+-- select  TableName = (select left(name,60) from sysobjects where id = objid),    
+--  Rows = convert(char(11), rows),    
+--  ReservedKB = ltrim(str(reserved * d.low / 1024.,15,0)),    
+--  DataKB = ltrim(str(data * d.low / 1024.,15,0)),    
+--  IndexSizeKB = ltrim(str(indexp * d.low / 1024.,15,0)),    
+--  UnusedKB = ltrim(str(unused * d.low / 1024.,15,0))    
+--       
+-- from  #spt_space, master.dbo.spt_values d    
+-- where  d.number = 1    
+-- and  d.type = 'E'    
+-- order by tablename     
+-- drop table #spt_space    
+-- close c_tables    
+-- deallocate c_tables

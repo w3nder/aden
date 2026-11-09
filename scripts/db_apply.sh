@@ -26,12 +26,13 @@ run() {  # run <banco> [args psql...]
 
 if [ "$recreate" = --recreate ]; then
   echo "== recriando o banco $db" >&2
+  run postgres -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '$db' AND pid <> pg_backend_pid()" >/dev/null 2>&1
   run postgres -c "DROP DATABASE IF EXISTS \"$db\"" >/dev/null
 fi
 run postgres -tAc "SELECT 1 FROM pg_database WHERE datname='$db'" | grep -q 1 \
   || run postgres -c "CREATE DATABASE \"$db\"" >/dev/null
 
-files=("$sql/0_schemas.sql")
+files=("$sql/0_schemas.sql" "$sql/mssql/0_compat.sql")
 for step in 1_tables 2_constraints 3_indexs 4_datas 5_procedures; do
   for f in $sql/*/$step.sql(N); do files+=("$f"); done
 done

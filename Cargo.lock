@@ -29,6 +29,16 @@ name = "aden-db"
 version = "0.1.0"
 
 [[package]]
+name = "aden-game"
+version = "0.1.0"
+dependencies = [
+ "aden-proto",
+ "rustc-hash",
+ "thiserror",
+ "tokio",
+]
+
+[[package]]
 name = "aden-proto"
 version = "0.1.0"
 dependencies = [
@@ -486,6 +496,22 @@ dependencies = [
  "cfg-if",
  "futures-util",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "l2server"
+version = "0.1.0"
+dependencies = [
+ "aden-crypto",
+ "aden-game",
+ "aden-proto",
+ "env_logger",
+ "log",
+ "rand 0.9.5",
+ "serde",
+ "thiserror",
+ "tokio",
+ "toml",
 ]
 
 [[package]]

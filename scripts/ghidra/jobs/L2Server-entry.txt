@@ -1,0 +1,3 @@
+addr 0x58df50
+addr 0x885f20
+addr 0x53e3c0

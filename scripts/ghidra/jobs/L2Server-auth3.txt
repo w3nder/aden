@@ -1,0 +1,5 @@
+# Quem gera o one-time key e responde ao AuthD (opcode 0), e as falhas.
+addr 0x53ea30
+addr 0x52df80
+addr 0x51b9e0
+addr 0x51b850

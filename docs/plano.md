@@ -123,17 +123,29 @@ Enquadramento, alfabeto do `Assemble`, as duas tabelas de opcode com os nomes do
 sequência da entrega estão em [`docs/evidence/int-protocol.md`](evidence/int-protocol.md).
 O `Assemble` foi conferido byte a byte no Unicorn. A chave de sessão passou a ser
 `(id da conta, md5key)`, como o `FindAccount` do oficial exige.
-**Próximo passo:** o `l2server` — ele é o portão do `PlayOk`, então o próximo marco é o cliente
-entrando no mundo.
+**Portão do `PlayOk`: feito.** O `apps/l2server` fecha o circuito: recebe `AboutToPlay`, emite o
+one-time key (contador monotônico, como o `DAT_010488c0` do oficial), e é esse pedido que faz o
+AuthD mandar `PlayOk` ao cliente. Detalhe em [`docs/evidence/l2server.md`](evidence/l2server.md).
 
 ### F3 — Lobby
 
-`apps/cached` falando PostgreSQL + criação/seleção de personagem sobre `lin2user`/`lin2world`
-oficiais, com os stats iniciais do `PC_parameter.txt`. **Prova:** `killer` lista, cria e entra.
+**Metade feita.** O `apps/l2server` já atende o cliente: `ProtocolVersion` → `KeyPacket`
+(14 bytes, segundo byte = resultado da comparação com a revisão 656 lida do próprio binário) →
+XOR ligado → `AuthLogin` → conferência do one-time key → `RequestLoadChar` ao CacheD →
+`CharSelectInfo` com o bloco do CacheD repassado byte por byte. Duplo login derruba o primeiro,
+nos dois pontos em que o oficial derruba (no `AboutToPlay` e no `AuthLogin`).
+**Prova:** sete testes de ponta a ponta em `apps/l2server/tests/login_e2e.rs` rodando o binário
+de verdade, sem banco.
+
+**Falta:** `apps/cached` falando PostgreSQL — é ele que monta o bloco de 69 campos por personagem
+(`write_char_entry`), que lê `lin2user`/`lin2world` e que cria personagem com os stats iniciais do
+`PC_parameter.txt`. **Prova pendente:** `killer` lista, cria e entra.
 
 ### F4 — Mundo mínimo
 
-`apps/l2server`: entrada no mundo, visão, movimento, spawn do `npcpos.txt`, relógio.
+`apps/l2server`: entrada no mundo, visão, movimento, spawn do `npcpos.txt`, relógio. As 1327
+chamadas a `CSocket::Send` (0x7d5f10) com opcode e formato já estão mapeáveis pelo varredor de
+call sites; é daí que sai o resto do protocolo do cliente.
 **Prova:** `killer` anda em Talking Island com os NPCs oficiais nos lugares oficiais.
 
 ### F5 — Combate e skills
@@ -169,5 +181,7 @@ Clã, castelo/siege, loja privada, warehouse, party, pet, barco, pesca, manor, o
   reversão.
 - `PC_parameter.txt` tem comentários em coreano (mojibake em CP949 dentro do UTF-16). Decodificar
   para ler as seções.
+- `CSocketServerEx::Send` do AuthD manda o 5º dword do `AuthLogin`? Não: quem usa esse valor é o
+  `LoginPacket` @0x885f20, que o guarda em `socket+0x46c` com teto em 6 (locale). Resolvido.
 - NASC fonte (`.nasc`) não está no pacote — só o `ai.obj` compilado. Suficiente para F6, mas uma
   fonte `.nasc`, se aparecer, serve de conferência do parser.

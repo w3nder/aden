@@ -1,0 +1,2 @@
+# Handler do pedido de lista de personagem (opcode 1) vindo do L2Server.
+addr 0x4974a0

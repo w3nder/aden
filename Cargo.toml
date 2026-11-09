@@ -11,6 +11,7 @@ license = "MIT"
 aden-auth = { path = "crates/aden-auth" }
 aden-crypto = { path = "crates/aden-crypto" }
 aden-db = { path = "crates/aden-db" }
+aden-game = { path = "crates/aden-game" }
 aden-proto = { path = "crates/aden-proto" }
 tokio-postgres = "0.7"
 toml = "0.9"

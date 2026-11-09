@@ -154,21 +154,55 @@ impl<'a> Fields<'a> {
     }
 }
 
+pub const ABOUT_TO_PLAY_NAME_MAX: usize = 0x0f;
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AboutToPlay {
+    pub account_id: i32,
+    pub account_name: Vec<u8>,
+    pub left_time: i32,
+    pub flags: i32,
+    pub extra: i32,
+    pub pay_stat: i32,
+}
+
+impl AboutToPlay {
+    pub const FLAG_SUBSCRIBED: i32 = 0x30;
+    pub const FLAG_PREMIUM: i32 = 0x40;
+
+    pub fn read(payload: &[u8]) -> Result<Self, GsError> {
+        let mut f = Fields::after_opcode(payload);
+        let account_id = f.d()?;
+        let account_name = f.str()?.to_vec();
+        if account_name.len() >= ABOUT_TO_PLAY_NAME_MAX {
+            return Err(GsError::Eof);
+        }
+        Ok(Self {
+            account_id,
+            account_name,
+            left_time: f.d()?,
+            flags: f.d()?,
+            extra: f.d()?,
+            pay_stat: f.d()?,
+        })
+    }
+}
+
 pub fn about_to_play(
     account_id: i32,
     account_name: &[u8],
-    user_time: i32,
-    session_a: i32,
-    session_b: i32,
+    left_time: i32,
+    flags: i32,
+    extra: i32,
     pay_stat: i32,
 ) -> Vec<u8> {
     assemble(&[
         Field::C(AUTH_ABOUT_TO_PLAY),
         Field::D(account_id),
         Field::Str(account_name),
-        Field::D(user_time),
-        Field::D(session_a),
-        Field::D(session_b),
+        Field::D(left_time),
+        Field::D(flags),
+        Field::D(extra),
         Field::D(pay_stat),
     ])
 }
@@ -181,9 +215,116 @@ pub fn kick_account(account_id: i32) -> Vec<u8> {
     assemble(&[Field::C(AUTH_KICK_ACCOUNT), Field::D(account_id)])
 }
 
+pub fn connected() -> Vec<u8> {
+    assemble(&[Field::C(GS_CONNECTED)])
+}
+
+pub fn request_login(account_id: i32, one_time_key: i32) -> Vec<u8> {
+    assemble(&[
+        Field::C(GS_REQUEST_LOGIN),
+        Field::D(account_id),
+        Field::D(one_time_key),
+    ])
+}
+
+pub fn play_fail(reason: u8, account_id: i32) -> Vec<u8> {
+    assemble(&[
+        Field::C(GS_PLAY_FAIL),
+        Field::C(reason),
+        Field::D(account_id),
+    ])
+}
+
+pub fn play_game(account_id: i32, session1: i32, session2: i32) -> Vec<u8> {
+    assemble(&[
+        Field::C(GS_PLAY_GAME),
+        Field::D(account_id),
+        Field::D(session1),
+        Field::D(session2),
+    ])
+}
+
+pub fn quit_game(account_id: i32, reason: u16, play_time: i32, extra: i32) -> Vec<u8> {
+    assemble(&[
+        Field::C(GS_QUIT_GAME),
+        Field::D(account_id),
+        Field::H(reason),
+        Field::D(play_time),
+        Field::D(extra),
+    ])
+}
+
+pub fn user_num(players: u16, max_players: u16) -> Vec<u8> {
+    assemble(&[
+        Field::C(GS_USER_NUM),
+        Field::H(players),
+        Field::H(max_players),
+    ])
+}
+
+pub fn server_version(revision: i32) -> Vec<u8> {
+    assemble(&[Field::C(GS_USER_NUM), Field::D(revision)])
+}
+
+pub fn ping_request(token: i32) -> Vec<u8> {
+    assemble(&[Field::C(GS_PING), Field::D(token)])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn about_to_play_round_trips_through_its_reader() {
+        let payload = about_to_play(4711, b"conta", 60, 0x30, 7, 1200);
+        assert_eq!(payload[0], AUTH_ABOUT_TO_PLAY);
+        assert_eq!(
+            AboutToPlay::read(&payload).unwrap(),
+            AboutToPlay {
+                account_id: 4711,
+                account_name: b"conta".to_vec(),
+                left_time: 60,
+                flags: 0x30,
+                extra: 7,
+                pay_stat: 1200,
+            }
+        );
+    }
+
+    #[test]
+    fn about_to_play_refuses_a_name_the_official_parse_would_truncate() {
+        let payload = about_to_play(1, &[b'a'; ABOUT_TO_PLAY_NAME_MAX], 0, 0, 0, 0);
+        assert_eq!(AboutToPlay::read(&payload), Err(GsError::Eof));
+    }
+
+    #[test]
+    fn about_to_play_refuses_a_truncated_payload() {
+        let payload = about_to_play(1, b"conta", 0, 0, 0, 0);
+        assert_eq!(
+            AboutToPlay::read(&payload[..payload.len() - 1]),
+            Err(GsError::Eof)
+        );
+    }
+
+    #[test]
+    fn the_game_server_side_payloads_match_their_official_formats() {
+        assert_eq!(connected(), vec![GS_CONNECTED]);
+        assert_eq!(request_login(1, 2).len(), 1 + 4 + 4);
+        assert_eq!(play_fail(9, 1), vec![GS_PLAY_FAIL, 9, 1, 0, 0, 0]);
+        assert_eq!(play_game(1, 2, 3).len(), 1 + 4 + 4 + 4);
+        assert_eq!(quit_game(1, 2, 3, 4).len(), 1 + 4 + 2 + 4 + 4);
+        assert_eq!(user_num(7, 5000), vec![GS_USER_NUM, 7, 0, 0x88, 0x13]);
+        assert_eq!(server_version(656).len(), 1 + 4);
+        assert_eq!(ping_request(42).len(), 1 + 4);
+    }
+
+    #[test]
+    fn the_two_shorts_of_user_num_read_back_as_one_dword() {
+        let payload = user_num(7, 5000);
+        let mut f = Fields::after_opcode(&payload);
+        let packed = f.d().unwrap() as u32;
+        assert_eq!((packed & 0xffff, packed >> 16), (7, 5000));
+    }
 
     #[test]
     fn framing_is_payload_minus_one() {

@@ -8,26 +8,11 @@ pub struct GameCrypt {
 }
 
 impl GameCrypt {
-    pub fn from_seed(seed: u32) -> Self {
-        let tail: u32 = if seed & 0x8000_0000 != 0 {
-            0xffff_ffff
-        } else {
-            0x8754_6ca1
-        };
-        let mut key = [0u8; 8];
-        key[..4].copy_from_slice(&seed.to_le_bytes());
-        key[4..].copy_from_slice(&tail.to_le_bytes());
-        Self { tx: key, rx: key }
-    }
+    pub const TAIL: u32 = 0x8754_6ca1;
 
-    pub fn key_packet(seed: u32) -> Vec<u8> {
-        let mut out = Vec::with_capacity(14);
-        out.push(0x00);
-        out.push(0x01);
-        out.extend_from_slice(&seed.to_le_bytes());
-        out.extend_from_slice(&1u32.to_le_bytes());
-        out.extend_from_slice(&[0u8; 4]);
-        out
+    pub fn from_seed(seed: u32) -> Self {
+        let key = (u64::from(Self::TAIL) << 32 | u64::from(seed)).to_le_bytes();
+        Self { tx: key, rx: key }
     }
 
     pub fn from_key_packet(body: &[u8]) -> Result<Self, KeyError> {
@@ -68,10 +53,18 @@ fn advance(key: &mut [u8; 8], n: usize) {
 mod tests {
     use super::*;
 
+    fn key_packet(seed: u32) -> Vec<u8> {
+        let mut out = vec![0x00, 0x01];
+        out.extend_from_slice(&seed.to_le_bytes());
+        out.extend_from_slice(&1u32.to_le_bytes());
+        out.extend_from_slice(&[0u8; 4]);
+        out
+    }
+
     #[test]
     fn round_trip_between_both_sides() {
         let mut server = GameCrypt::from_seed(0x1234_5678);
-        let mut client = GameCrypt::from_key_packet(&GameCrypt::key_packet(0x1234_5678)).unwrap();
+        let mut client = GameCrypt::from_key_packet(&key_packet(0x1234_5678)).unwrap();
         for n in [1usize, 7, 8, 9, 64] {
             let plain: Vec<u8> = (0..n).map(|i| (i * 7) as u8).collect();
             let mut on_wire = plain.clone();
@@ -83,11 +76,12 @@ mod tests {
     }
 
     #[test]
-    fn negative_seed_uses_all_ones_tail() {
-        let c = GameCrypt::from_seed(0x8000_0000);
-        assert_eq!(c.tx, [0, 0, 0, 0x80, 0xff, 0xff, 0xff, 0xff]);
-        let c = GameCrypt::from_seed(1);
-        assert_eq!(c.tx, [1, 0, 0, 0, 0xa1, 0x6c, 0x54, 0x87]);
+    fn the_high_half_of_the_key_is_always_the_constant() {
+        for seed in [1u32, 0x7fff, 0x1234_5678, 0x8000_0000] {
+            let c = GameCrypt::from_seed(seed);
+            assert_eq!(c.tx[..4], seed.to_le_bytes());
+            assert_eq!(c.tx[4..], GameCrypt::TAIL.to_le_bytes());
+        }
     }
 
     #[test]

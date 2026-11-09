@@ -1,0 +1,9 @@
+# Canal L2Server <-> AuthD e carga de personagem (F3).
+addr 0x51bb80
+addr 0x51bd40
+addr 0x51be90
+addr 0x51c310
+addr 0x53c620
+addr 0x573ef0
+addr 0x58df50
+addr 0x885f20

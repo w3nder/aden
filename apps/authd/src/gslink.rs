@@ -117,10 +117,14 @@ async fn pump_reads(
             gs::GS_PLAY_GAME => {
                 let account_id = fields.d()?;
                 log::info!("server {id}: account {account_id} is playing");
+                let _ = fields.d();
+                let _ = fields.d();
             }
             gs::GS_QUIT_GAME => {
                 let account_id = fields.d()?;
-                log::info!("server {id}: account {account_id} quit");
+                let reason = fields.h()?;
+                let play_time = fields.d()?;
+                log::info!("server {id}: account {account_id} quit ({reason}) after {play_time}s");
             }
             other => log::debug!("server {id}: opcode {other:#04x} ignored"),
         }

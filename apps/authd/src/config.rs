@@ -97,11 +97,20 @@ mod tests {
         assert_eq!(config.game.packet_size_offset, 3);
     }
 
+    const WITHOUT_SERVERS: &str = "[net]\nclient_bind=\"0.0.0.0:2106\"\ngs_bind=\"0.0.0.0:2104\"\n[game]\nid=8\nprotocol=1\n[db]\nurl=\"x\"\n";
+
     #[test]
     fn rejects_a_config_without_servers() {
-        let text =
-            "[net]\nclient_bind=\"0.0.0.0:2106\"\n[game]\nid=8\nprotocol=1\n[db]\nurl=\"x\"\n";
-        let err = toml::from_str::<Config>(text).map(|c| c.servers.len());
-        assert_eq!(err.unwrap(), 0);
+        assert!(
+            toml::from_str::<Config>(WITHOUT_SERVERS)
+                .unwrap()
+                .servers
+                .is_empty()
+        );
+        let path = std::env::temp_dir().join(format!("aden-authd-{}.toml", std::process::id()));
+        std::fs::write(&path, WITHOUT_SERVERS).unwrap();
+        let err = Config::load(&path).unwrap_err();
+        std::fs::remove_file(&path).unwrap();
+        assert!(matches!(err, ConfigError::NoServers), "{err}");
     }
 }

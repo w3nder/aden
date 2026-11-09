@@ -1,4 +1,6 @@
+pub mod cached;
 pub mod frame;
+pub mod game;
 pub mod gs;
 pub mod login;
 pub mod wire;

@@ -78,7 +78,8 @@ cliente C4 ──XOR 656────────▶ l2server ◀──▶ cached
 
 | Crate | Papel | Origem |
 |---|---|---|
-| `aden-proto` | pacotes 656 tipados, tabela de 255 opcodes | handlers do `engine.dll` |
+| `aden-proto` | pacotes 656 tipados, canal interno, canal do CacheD | emissores do `L2AuthD.exe`, `L2Server.exe`, `Cached.exe` |
+| `aden-game` | estado do mundo no `l2server` (one-time key, sessões) | `L2Server.exe` (`db.cpp`, `DBSocket.cpp`) |
 | `aden-crypto` | Blowfish do login, XOR do jogo | `engine.dll`, `L2AuthD.exe` |
 | `aden-script` | leitor dos `.txt` UTF-16 oficiais | `Script/`, `CachedScript/` |
 | `aden-nasc` | leitor e VM do IR do `ai.obj` | `ai.obj`, `L2NPC.exe` |

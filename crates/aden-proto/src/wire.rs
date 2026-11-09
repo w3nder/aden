@@ -45,6 +45,13 @@ impl<'a> Reader<'a> {
         Ok(i32::from_le_bytes([b[0], b[1], b[2], b[3]]))
     }
 
+    pub fn read_f(&mut self) -> Result<f64> {
+        let b = self.take(8)?;
+        Ok(f64::from_le_bytes([
+            b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7],
+        ]))
+    }
+
     pub fn read_b(&mut self, n: usize) -> Result<&'a [u8]> {
         self.take(n)
     }
@@ -84,6 +91,10 @@ impl Writer {
         self.out.extend_from_slice(&value.to_le_bytes());
     }
 
+    pub fn write_f(&mut self, value: f64) {
+        self.out.extend_from_slice(&value.to_le_bytes());
+    }
+
     pub fn write_b(&mut self, value: &[u8]) {
         self.out.extend_from_slice(value);
     }
@@ -118,6 +129,7 @@ mod tests {
         w.write_c(0xab);
         w.write_h(0x1234);
         w.write_d(-7);
+        w.write_f(1.5);
         w.write_s("Giran");
         w.write_b(&[1, 2, 3]);
         let bytes = w.into_bytes();
@@ -125,6 +137,7 @@ mod tests {
         assert_eq!(r.read_c().unwrap(), 0xab);
         assert_eq!(r.read_h().unwrap(), 0x1234);
         assert_eq!(r.read_d().unwrap(), -7);
+        assert_eq!(r.read_f().unwrap(), 1.5);
         assert_eq!(r.read_s().unwrap(), "Giran");
         assert_eq!(r.read_b(3).unwrap(), &[1, 2, 3]);
         assert_eq!(r.remaining(), 0);

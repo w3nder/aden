@@ -1,0 +1,12 @@
+[net]
+client_bind = "0.0.0.0:7777"
+auth_addr = "127.0.0.1:2104"
+cached_addr = "127.0.0.1:2010"
+packet_size_offset = 3
+socket_timeout_secs = 60
+
+[game]
+server_id = 1
+max_players = 5000
+key_packet_tail = 0
+ping_every_secs = 30

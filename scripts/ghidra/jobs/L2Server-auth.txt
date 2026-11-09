@@ -1,0 +1,6 @@
+regex ^CDB::RequestLogin$
+regex ^CDB::SendAuthConnected$
+regex ^CDB::InitAuthD$
+regex ^CDB::ReconnAuthD$
+regex ^CDB::ReconnectAuth$
+regex ^Auth

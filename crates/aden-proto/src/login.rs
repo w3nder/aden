@@ -101,9 +101,13 @@ pub fn account_kicked(flags: u32) -> Vec<u8> {
 }
 
 pub fn play_fail(reason: PlayFail) -> Vec<u8> {
+    play_fail_code(reason as u8)
+}
+
+pub fn play_fail_code(reason: u8) -> Vec<u8> {
     let mut w = Writer::new();
     w.write_c(S_PLAY_FAIL);
-    w.write_d(reason as i32);
+    w.write_d(i32::from(reason));
     w.into_bytes()
 }
 

@@ -1,6 +1,6 @@
 use aden_crypto::{LoginCipher, password};
-use aden_proto::frame;
 use aden_proto::login::{self, Request, SessionKey};
+use aden_proto::{frame, gs};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::process::{Child, Command, Stdio};
@@ -13,6 +13,7 @@ const GAME_ID: u32 = 8;
 struct Server {
     child: Child,
     port: u16,
+    gs_port: u16,
 }
 
 impl Drop for Server {
@@ -92,6 +93,7 @@ fn free_port() -> u16 {
 
 fn start() -> Server {
     let port = free_port();
+    let gs_port = free_port();
     let user = env("ADEN_PG_USER").unwrap_or_else(|| "postgres".into());
     let db = env("ADEN_PG_DB").unwrap_or_else(|| "lineage".into());
     let secret = env("PGPASSWORD").unwrap_or_default();
@@ -101,7 +103,8 @@ fn start() -> Server {
     std::fs::write(
         &path,
         format!(
-            "[net]\nclient_bind = \"127.0.0.1:{port}\"\nsocket_timeout_secs = 10\n\
+            "[net]\nclient_bind = \"127.0.0.1:{port}\"\ngs_bind = \"127.0.0.1:{gs_port}\"\n\
+             socket_timeout_secs = 10\n\
              [game]\nid = {GAME_ID}\nprotocol = 30810\nrequire_subscription = false\n\
              [db]\nurl = \"postgres://{user}:{secret}@127.0.0.1:5432/{db}\"\n\
              [[servers]]\nid = 1\nname = \"Lineage2\"\nip = \"127.0.0.1\"\nport = 7777\n\
@@ -120,7 +123,11 @@ fn start() -> Server {
         )
         .spawn()
         .expect("spawn authd");
-    let mut server = Server { child, port };
+    let mut server = Server {
+        child,
+        port,
+        gs_port,
+    };
     for _ in 0..100 {
         if let Some(status) = server.child.try_wait().expect("try_wait") {
             let log = std::fs::read_to_string(dir.join("authd.log")).unwrap_or_default();
@@ -188,6 +195,7 @@ fn key_of(body: &[u8]) -> SessionKey {
 fn full_c4_login_handshake() {
     seed_account();
     let server = start();
+    let mut game = FakeGameServer::connect(server.gs_port);
     let mut client = Client::connect(server.port);
 
     let init = client.read_raw();
@@ -228,6 +236,14 @@ fn full_c4_login_handshake() {
     play_request.extend_from_slice(&login_key.b.to_le_bytes());
     play_request.push(1);
     client.send(&play_request);
+    let about = game.read();
+    let mut fields = gs::Fields::after_opcode(&about);
+    let account_id = fields.d().unwrap();
+    game.send(&gs::assemble(&[
+        gs::Field::C(gs::GS_REQUEST_LOGIN),
+        gs::Field::D(account_id),
+        gs::Field::D(0),
+    ]));
     let play = client.read();
     assert_eq!(play[0], login::S_PLAY_OK);
     let play_key = key_of(&play);
@@ -310,4 +326,180 @@ fn garbage_before_the_handshake_is_dropped() {
     let _ = Request::ServerList {
         key: SessionKey { a: 0, b: 0 },
     };
+}
+
+struct FakeGameServer {
+    stream: TcpStream,
+}
+
+impl FakeGameServer {
+    fn connect(port: u16) -> Self {
+        let stream = TcpStream::connect(("127.0.0.1", port)).expect("gs connect");
+        stream
+            .set_read_timeout(Some(Duration::from_secs(10)))
+            .expect("timeout");
+        let mut me = Self { stream };
+        me.send(&gs::assemble(&[gs::Field::C(gs::GS_CONNECTED)]));
+        std::thread::sleep(Duration::from_millis(150));
+        me
+    }
+
+    fn send(&mut self, payload: &[u8]) {
+        self.stream
+            .write_all(&gs::encode(payload, 0).expect("frame"))
+            .expect("gs write");
+    }
+
+    fn read(&mut self) -> Vec<u8> {
+        let mut header = [0u8; gs::HEADER];
+        self.stream.read_exact(&mut header).expect("gs header");
+        let len = gs::body_len(header, 0).expect("gs len");
+        let mut payload = vec![0u8; len];
+        self.stream.read_exact(&mut payload).expect("gs body");
+        payload
+    }
+
+    fn report_load(&mut self, players: u16, max: u16) {
+        let packed = (u32::from(max) << 16) | u32::from(players);
+        self.send(&gs::assemble(&[
+            gs::Field::C(gs::GS_USER_NUM),
+            gs::Field::D(packed as i32),
+        ]));
+        std::thread::sleep(Duration::from_millis(150));
+    }
+}
+
+fn request_server_list(client: &mut Client, key: SessionKey) -> Vec<u8> {
+    let mut body = vec![login::C_REQUEST_SERVER_LIST];
+    body.extend_from_slice(&key.a.to_le_bytes());
+    body.extend_from_slice(&key.b.to_le_bytes());
+    body.push(4);
+    client.send(&body);
+    client.read()
+}
+
+fn request_server_login(client: &mut Client, key: SessionKey, server_id: u8) {
+    let mut body = vec![login::C_REQUEST_SERVER_LOGIN];
+    body.extend_from_slice(&key.a.to_le_bytes());
+    body.extend_from_slice(&key.b.to_le_bytes());
+    body.push(server_id);
+    client.send(&body);
+}
+
+fn login_as_account(client: &mut Client) -> SessionKey {
+    let _ = client.read_raw();
+    client.send(&login::auth_login_request(ACCOUNT.as_bytes(), PASSWORD));
+    let ok = client.read();
+    assert_eq!(ok[0], login::S_LOGIN_OK, "body {ok:02x?}");
+    key_of(&ok)
+}
+
+#[test]
+#[ignore]
+fn the_game_server_gates_play_ok_and_the_login_key_carries_the_account_id() {
+    seed_account();
+    let server = start();
+    let mut game = FakeGameServer::connect(server.gs_port);
+    game.report_load(37, 5000);
+
+    let mut client = Client::connect(server.port);
+    let login_key = login_as_account(&mut client);
+    let uid: i64 = psql(&format!(
+        "SELECT uid FROM lin2db.user_account WHERE account = '{ACCOUNT}'"
+    ))
+    .parse()
+    .expect("uid");
+    assert_eq!(
+        login_key.a as i64, uid,
+        "the official AuthD looks the account up by this dword"
+    );
+
+    let list = request_server_list(&mut client, login_key);
+    assert_eq!(list[0], login::S_SERVER_LIST);
+    assert_eq!(u16::from_le_bytes([list[14], list[15]]), 37, "live players");
+    assert_eq!(
+        u16::from_le_bytes([list[16], list[17]]),
+        5000,
+        "max players"
+    );
+    assert_eq!(list[18], 1, "server reported online");
+
+    request_server_login(&mut client, login_key, 1);
+
+    let about = game.read();
+    assert_eq!(about[0], gs::AUTH_ABOUT_TO_PLAY);
+    let mut fields = gs::Fields::after_opcode(&about);
+    assert_eq!(fields.d().unwrap() as i64, uid);
+    assert_eq!(fields.str().unwrap(), ACCOUNT.as_bytes());
+    assert_eq!(fields.d().unwrap(), 0, "user time");
+    let session_a = fields.d().unwrap();
+    let session_b = fields.d().unwrap();
+    assert_eq!(fields.d().unwrap(), 0, "pay stat");
+
+    game.send(&gs::assemble(&[
+        gs::Field::C(gs::GS_REQUEST_LOGIN),
+        gs::Field::D(uid as i32),
+        gs::Field::D(0),
+    ]));
+
+    let play = client.read();
+    assert_eq!(play[0], login::S_PLAY_OK);
+    let play_key = key_of(&play);
+    assert_eq!(play_key.a as i32, session_a);
+    assert_eq!(play_key.b as i32, session_b);
+}
+
+#[test]
+#[ignore]
+fn the_game_server_can_refuse_and_the_reason_reaches_the_client() {
+    seed_account();
+    let server = start();
+    let mut game = FakeGameServer::connect(server.gs_port);
+    let mut client = Client::connect(server.port);
+    let login_key = login_as_account(&mut client);
+    let _ = request_server_list(&mut client, login_key);
+    request_server_login(&mut client, login_key, 1);
+
+    let about = game.read();
+    let mut fields = gs::Fields::after_opcode(&about);
+    let account_id = fields.d().unwrap();
+    game.send(&gs::assemble(&[
+        gs::Field::C(gs::GS_PLAY_FAIL),
+        gs::Field::C(15),
+        gs::Field::D(account_id),
+    ]));
+
+    let fail = client.read();
+    assert_eq!(fail[0], login::S_PLAY_FAIL);
+    assert_eq!(fail[1], 15);
+}
+
+#[test]
+#[ignore]
+fn without_a_game_server_the_client_gets_server_down() {
+    seed_account();
+    let server = start();
+    let mut client = Client::connect(server.port);
+    let login_key = login_as_account(&mut client);
+    let list = request_server_list(&mut client, login_key);
+    assert_eq!(list[18], 0, "no server connected, so it is offline");
+    request_server_login(&mut client, login_key, 1);
+    let fail = client.read();
+    assert_eq!(fail[0], login::S_PLAY_FAIL);
+    assert_eq!(fail[1], 8);
+}
+
+#[test]
+#[ignore]
+fn the_game_server_ping_is_answered_with_the_same_token() {
+    let server = start();
+    let mut game = FakeGameServer::connect(server.gs_port);
+    game.send(&gs::assemble(&[
+        gs::Field::C(gs::GS_PING),
+        gs::Field::D(0x1234_5678),
+    ]));
+    let pong = game.read();
+    assert_eq!(pong[0], gs::AUTH_PING);
+    let mut fields = gs::Fields::after_opcode(&pong);
+    assert_eq!(fields.d().unwrap(), 0x1234_5678);
 }

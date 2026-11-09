@@ -1,10 +1,13 @@
 mod config;
+mod gslink;
 
 use aden_auth::accounts::{self, Accounts, Verdict};
+use aden_auth::gs::{GameServers, PlayGate, PlayOutcome};
 use aden_auth::session::{Session, Sessions};
 use aden_crypto::LoginCipher;
 use aden_proto::frame;
-use aden_proto::login::{self, LoginFail, LoginOk, PlayFail, Request, ServerEntry, SessionKey};
+use aden_proto::gs;
+use aden_proto::login::{self, LoginFail, LoginOk, Request, ServerEntry, SessionKey};
 use config::Config;
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -21,7 +24,12 @@ struct Ctx {
     accounts: Accounts,
     sessions: Sessions,
     servers: Vec<ServerEntry>,
+    links: Arc<GameServers>,
+    gate: Arc<PlayGate>,
 }
+
+const PLAY_TIMEOUT: Duration = Duration::from_secs(15);
+const PLAY_FAIL_SERVER_DOWN: u8 = 8;
 
 #[derive(Debug, thiserror::Error)]
 enum ServeError {
@@ -84,6 +92,38 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         })
         .collect();
 
+    let known: Vec<(u8, std::net::Ipv4Addr)> =
+        config.servers.iter().map(|s| (s.id, s.ip)).collect();
+    let links = Arc::new(GameServers::new());
+    let gate = Arc::new(PlayGate::new());
+
+    let gs_listener = TcpListener::bind(&config.net.gs_bind).await?;
+    log::info!("game server channel on {}", config.net.gs_bind);
+    let shared = Arc::new(gslink::Shared {
+        servers: Arc::clone(&links),
+        gate: Arc::clone(&gate),
+        size_offset: config.game.packet_size_offset,
+        known,
+    });
+    tokio::spawn(async move {
+        loop {
+            match gs_listener.accept().await {
+                Ok((stream, peer)) => {
+                    let shared = Arc::clone(&shared);
+                    tokio::spawn(async move {
+                        if let Err(e) = gslink::serve(stream, peer, shared).await {
+                            log::debug!("game server {peer}: {e}");
+                        }
+                    });
+                }
+                Err(e) => {
+                    log::error!("game server accept: {e}");
+                    return;
+                }
+            }
+        }
+    });
+
     let listener = TcpListener::bind(&config.net.client_bind).await?;
     log::info!("listening on {}", config.net.client_bind);
     for s in &config.servers {
@@ -95,6 +135,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         accounts,
         sessions: Sessions::new(),
         servers,
+        links,
+        gate,
     });
 
     let sweeper = Arc::clone(&ctx);
@@ -143,11 +185,12 @@ async fn serve(mut stream: TcpStream, peer: SocketAddr, ctx: Arc<Ctx>) -> Result
 
         match (&phase, request) {
             (Phase::Auth, Request::AuthLogin { account, password }) => {
-                let verdict = ctx.accounts.check(&account, &password).await?;
+                let auth = ctx.accounts.check(&account, &password).await?;
+                let verdict = auth.verdict;
                 log::info!("{peer}: {account} -> {verdict:?}");
                 match verdict {
                     Verdict::Ok => {
-                        let session = ctx.sessions.open(&account);
+                        let session = ctx.sessions.open(&account, auth.uid);
                         let ok = LoginOk {
                             key: session.login_key,
                             ..LoginOk::default()
@@ -187,20 +230,32 @@ async fn serve(mut stream: TcpStream, peer: SocketAddr, ctx: Arc<Ctx>) -> Result
             (Phase::Lobby(session), Request::ServerList { key }) => {
                 check_key(session, key)?;
                 let last = session.server_id.unwrap_or(ctx.servers[0].id);
-                send(
-                    &mut stream,
-                    &cipher,
-                    &login::server_list(&ctx.servers, last),
-                )
-                .await?;
+                let listed: Vec<ServerEntry> = ctx
+                    .servers
+                    .iter()
+                    .map(|entry| {
+                        let load = ctx.links.load(entry.id).unwrap_or_default();
+                        ServerEntry {
+                            players: load.players,
+                            max_players: if load.max_players > 0 {
+                                load.max_players
+                            } else {
+                                entry.max_players
+                            },
+                            online: ctx.links.online(entry.id),
+                            ..*entry
+                        }
+                    })
+                    .collect();
+                send(&mut stream, &cipher, &login::server_list(&listed, last)).await?;
             }
             (Phase::Lobby(session), Request::ServerLogin { key, server_id }) => {
                 check_key(session, key)?;
-                if !ctx.servers.iter().any(|s| s.id == server_id) {
+                if !ctx.servers.iter().any(|s| s.id == server_id) || !ctx.links.online(server_id) {
                     send(
                         &mut stream,
                         &cipher,
-                        &login::play_fail(PlayFail::AccessFailed),
+                        &login::play_fail_code(PLAY_FAIL_SERVER_DOWN),
                     )
                     .await?;
                     return Ok(());
@@ -209,11 +264,43 @@ async fn serve(mut stream: TcpStream, peer: SocketAddr, ctx: Arc<Ctx>) -> Result
                     .sessions
                     .bind_server(session.login_key, server_id)
                     .ok_or(ServeError::Phase)?;
-                log::info!("{peer}: {} -> server {server_id}", bound.account);
-                send(&mut stream, &cipher, &login::play_ok(bound.play_key)).await?;
+                let outcome = handoff(&ctx, &bound, server_id).await;
+                log::info!(
+                    "{peer}: {} -> server {server_id}: {outcome:?}",
+                    bound.account
+                );
+                let reply = match outcome {
+                    PlayOutcome::Ok => login::play_ok(bound.play_key),
+                    PlayOutcome::Fail(reason) => login::play_fail_code(reason),
+                    PlayOutcome::Unreachable => login::play_fail_code(PLAY_FAIL_SERVER_DOWN),
+                };
+                send(&mut stream, &cipher, &reply).await?;
                 return Ok(());
             }
             _ => return Err(ServeError::Phase),
+        }
+    }
+}
+
+async fn handoff(ctx: &Arc<Ctx>, session: &Session, server_id: u8) -> PlayOutcome {
+    let waiting = ctx.gate.park(session.account_id);
+    let payload = gs::about_to_play(
+        session.account_id,
+        session.account.as_bytes(),
+        0,
+        session.play_key.a as i32,
+        session.play_key.b as i32,
+        0,
+    );
+    if !ctx.links.send(server_id, payload) {
+        ctx.gate.abandon(session.account_id);
+        return PlayOutcome::Unreachable;
+    }
+    match tokio::time::timeout(PLAY_TIMEOUT, waiting).await {
+        Ok(Ok(outcome)) => outcome,
+        _ => {
+            ctx.gate.abandon(session.account_id);
+            PlayOutcome::Unreachable
         }
     }
 }

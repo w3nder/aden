@@ -9,7 +9,10 @@ license.workspace = true
 aden-crypto.workspace = true
 aden-proto.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["rt", "macros"] }
+tokio = { workspace = true, features = ["rt", "macros", "sync"] }
 tokio-postgres.workspace = true
 rand.workspace = true
 log.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt", "macros", "sync", "rt-multi-thread"] }

@@ -14,6 +14,7 @@ pub struct Config {
 #[derive(Debug, Deserialize)]
 pub struct Net {
     pub client_bind: String,
+    pub gs_bind: String,
     #[serde(default = "default_timeout")]
     pub socket_timeout_secs: u64,
 }
@@ -22,6 +23,8 @@ pub struct Net {
 pub struct Game {
     pub id: u32,
     pub protocol: u32,
+    #[serde(default)]
+    pub packet_size_offset: u16,
     #[serde(default)]
     pub require_subscription: bool,
 }
@@ -88,6 +91,8 @@ mod tests {
         assert_eq!(config.game.id, 8);
         assert_eq!(config.servers[0].port, 7777);
         assert_eq!(config.net.socket_timeout_secs, 60);
+        assert_eq!(config.net.gs_bind, "0.0.0.0:2104");
+        assert_eq!(config.game.packet_size_offset, 0);
     }
 
     #[test]

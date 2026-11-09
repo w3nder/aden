@@ -1,4 +1,5 @@
 pub mod frame;
+pub mod gs;
 pub mod login;
 pub mod wire;
 

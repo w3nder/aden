@@ -117,9 +117,14 @@ conta sobre `ap_GPwd`/`ap_GStat`) e `apps/authd` (tokio, config TOML).
 no Unicorn (20 vetores gerados, não escritos à mão); handshake C4 completo contra o `authd` de
 verdade e o PostgreSQL, mais senha errada, conta inexistente, conta bloqueada, chave de sessão
 trocada e checksum inválido. Detalhe em [`docs/evidence/authd.md`](evidence/authd.md).
-**Próximo passo:** preencher as palavras do `LoginOk` que o cliente ignora (achar o emissor do
-opcode `0x03` no `L2AuthD`), e o protocolo interno da porta 2108 que entrega a sessão ao
-`l2server`.
+**Canal do game server: feito.** Não é a porta 2108 (essa é monitoramento, protocolo de texto) e
+nem o `CIPSocket` (esse é cobrança por IP): é a **2104** (`serverPort`, `CSocketServer`).
+Enquadramento, alfabeto do `Assemble`, as duas tabelas de opcode com os nomes do binário e a
+sequência da entrega estão em [`docs/evidence/int-protocol.md`](evidence/int-protocol.md).
+O `Assemble` foi conferido byte a byte no Unicorn. A chave de sessão passou a ser
+`(id da conta, md5key)`, como o `FindAccount` do oficial exige.
+**Próximo passo:** o `l2server` — ele é o portão do `PlayOk`, então o próximo marco é o cliente
+entrando no mundo.
 
 ### F3 — Lobby
 

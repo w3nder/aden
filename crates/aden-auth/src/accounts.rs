@@ -1,10 +1,17 @@
 use aden_crypto::password::{enc_pwd, from_packet};
 use tokio_postgres::{Client, NoTls};
 
+pub const STAT_UID: usize = 0;
 pub const STAT_LOGIN_FLAG: usize = 2;
 pub const FLAG_BLOCKED_MASK: i32 = 0x3;
 pub const FLAG_SUBSCRIBED_A: i32 = 0x10;
 pub const FLAG_SUBSCRIBED_B: i32 = 0x20;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Auth {
+    pub verdict: Verdict,
+    pub uid: i32,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Verdict {
@@ -58,7 +65,7 @@ impl Accounts {
         })
     }
 
-    pub async fn check(&self, account: &str, password: &[u8]) -> Result<Verdict, AccountsError> {
+    pub async fn check(&self, account: &str, password: &[u8]) -> Result<Auth, AccountsError> {
         let row = self
             .client
             .query_opt(
@@ -68,10 +75,16 @@ impl Accounts {
             .await?;
         let stored: Option<Vec<u8>> = row.and_then(|r| r.get("pwd"));
         let Some(stored) = stored else {
-            return Ok(Verdict::NoAccount);
+            return Ok(Auth {
+                verdict: Verdict::NoAccount,
+                uid: 0,
+            });
         };
         if !password_matches(self.game_id, password, &stored) {
-            return Ok(Verdict::WrongPassword);
+            return Ok(Auth {
+                verdict: Verdict::WrongPassword,
+                uid: 0,
+            });
         }
         let stat = self
             .client
@@ -83,10 +96,17 @@ impl Accounts {
                 &[&account],
             )
             .await?;
-        let login_flag: i32 = stat
-            .and_then(|r| r.get::<_, Option<i32>>(STAT_LOGIN_FLAG))
-            .unwrap_or(0);
-        Ok(gate(login_flag, self.require_subscription))
+        let (uid, login_flag) = match stat {
+            Some(row) => (
+                row.get::<_, Option<i32>>(STAT_UID).unwrap_or(0),
+                row.get::<_, Option<i32>>(STAT_LOGIN_FLAG).unwrap_or(0),
+            ),
+            None => (0, 0),
+        };
+        Ok(Auth {
+            verdict: gate(login_flag, self.require_subscription),
+            uid,
+        })
     }
 }
 

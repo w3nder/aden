@@ -798,7 +798,9 @@ impl Channel {
         let channel = Arc::clone(self);
         let timing = self.swing_timing(socket_id);
         log::info!(
-            "socket {socket_id}: ataque em {object_id}, golpe a cada {}ms + {}ms de recuperacao",
+            "socket {socket_id}: ataque em {object_id}, distancia {:.0} alcance {}, golpe a cada {}ms + {}ms de recuperacao",
+            self.distance_to(socket_id, &npc),
+            self.reach_of(socket_id, &npc),
             timing.hit,
             timing.cool
         );
@@ -829,6 +831,12 @@ impl Channel {
                         chasing = true;
                     }
                     steps += 1;
+                    if steps % 10 == 1 {
+                        log::info!(
+                            "socket {socket_id}: perseguindo {object_id}, distancia {:.0} alcance {reach}",
+                            channel.distance_to(socket_id, &npc)
+                        );
+                    }
                     if steps > CHASE_STEP_LIMIT {
                         log::info!(
                             "socket {socket_id}: {object_id} nao alcancado em {}s, desisto",
@@ -837,12 +845,7 @@ impl Channel {
                         break;
                     }
                     let step = channel.run_speed_of(socket_id) * CHASE_STEP_MS as f64 / 1000.0;
-                    channel.world.advance_toward(
-                        socket_id,
-                        [npc.x, npc.y, npc.z],
-                        f64::from(reach),
-                        step,
-                    );
+                    channel.step_toward(socket_id, [npc.x, npc.y, npc.z], f64::from(reach), step);
                     tokio::time::sleep(Duration::from_millis(CHASE_STEP_MS)).await;
                     continue;
                 }
@@ -906,7 +909,27 @@ impl Channel {
         }
         let block = self.world.selected_block(socket_id)?;
         let c = cached::read_loaded_character(&block).ok()?;
+        self.world.set_position(socket_id, [c.x, c.y, c.z], 0);
         Some([c.x, c.y, c.z])
+    }
+
+    pub fn step_toward(&self, socket_id: i32, target: [i32; 3], stop_at: f64, step: f64) {
+        let Some(from) = self.position_of(socket_id) else {
+            return;
+        };
+        let dx = f64::from(target[0] - from[0]);
+        let dy = f64::from(target[1] - from[1]);
+        let distance = (dx * dx + dy * dy).sqrt();
+        if distance <= stop_at || distance == 0.0 {
+            return;
+        }
+        let travel = step.min(distance - stop_at);
+        let at = [
+            from[0] + (dx / distance * travel) as i32,
+            from[1] + (dy / distance * travel) as i32,
+            target[2],
+        ];
+        self.world.set_position(socket_id, at, 0);
     }
 
     pub fn reach_of(&self, socket_id: i32, npc: &aden_game::world::Npc) -> i32 {
@@ -933,14 +956,17 @@ impl Channel {
         weapon_range + (target_radius + own_radius) as i32
     }
 
-    pub fn in_reach(&self, socket_id: i32, npc: &aden_game::world::Npc) -> bool {
+    pub fn distance_to(&self, socket_id: i32, npc: &aden_game::world::Npc) -> f64 {
         let Some(from) = self.position_of(socket_id) else {
-            return true;
+            return f64::MAX;
         };
-        let reach = i64::from(self.reach_of(socket_id, npc));
-        let dx = i64::from(npc.x) - i64::from(from[0]);
-        let dy = i64::from(npc.y) - i64::from(from[1]);
-        dx * dx + dy * dy <= reach * reach
+        let dx = f64::from(npc.x - from[0]);
+        let dy = f64::from(npc.y - from[1]);
+        (dx * dx + dy * dy).sqrt()
+    }
+
+    pub fn in_reach(&self, socket_id: i32, npc: &aden_game::world::Npc) -> bool {
+        self.distance_to(socket_id, npc) <= f64::from(self.reach_of(socket_id, npc))
     }
 
     pub fn run_speed_of(&self, socket_id: i32) -> f64 {
@@ -1092,6 +1118,7 @@ impl Channel {
             &c.equip_type,
         );
         let computed = attributes.compute();
+        self.world.set_position(socket_id, [c.x, c.y, c.z], 0);
         let info = game::UserInfoData {
             x: c.x,
             y: c.y,

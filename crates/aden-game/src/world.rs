@@ -379,28 +379,6 @@ impl World {
         entry.heading = heading;
     }
 
-    pub fn advance_toward(
-        &self,
-        socket_id: i32,
-        target: [i32; 3],
-        stop_at: f64,
-        step: f64,
-    ) -> Option<[i32; 3]> {
-        let mut lobby = self.lobby.lock().unwrap();
-        let entry = lobby.get_mut(&socket_id)?;
-        let dx = f64::from(target[0] - entry.at[0]);
-        let dy = f64::from(target[1] - entry.at[1]);
-        let distance = (dx * dx + dy * dy).sqrt();
-        if distance <= stop_at || distance == 0.0 {
-            return Some(entry.at);
-        }
-        let travel = step.min(distance - stop_at);
-        entry.at[0] += (dx / distance * travel) as i32;
-        entry.at[1] += (dy / distance * travel) as i32;
-        entry.at[2] = target[2];
-        Some(entry.at)
-    }
-
     pub fn position_of(&self, socket_id: i32) -> Option<[i32; 3]> {
         let lobby = self.lobby.lock().unwrap();
         let entry = lobby.get(&socket_id)?;

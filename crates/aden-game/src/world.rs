@@ -202,7 +202,7 @@ mod tests {
     fn account(id: i32) -> AboutToPlay {
         AboutToPlay {
             account_id: id,
-            account_name: b"conta".to_vec(),
+            account_name: b"account".to_vec(),
             ..AboutToPlay::default()
         }
     }

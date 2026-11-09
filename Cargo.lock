@@ -16,6 +16,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "aden-conta"
+version = "0.1.0"
+dependencies = [
+ "aden-crypto",
+ "tokio",
+ "tokio-postgres",
+]
+
+[[package]]
 name = "aden-crypto"
 version = "0.1.0"
 dependencies = [

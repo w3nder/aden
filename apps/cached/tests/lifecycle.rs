@@ -88,8 +88,6 @@ fn seed() -> Fixture {
     let (account, uid) = (&f.account, f.uid);
     let (char_id, pledge_char_id, builder_char_id) = (f.free, f.pledged, f.builder);
     let item_id = f.builder + 1000;
-    // Apaga tudo da conta, nao so os tres ids conhecidos: o contador de fixture reinicia a
-    // cada execucao, entao sem isso sobra personagem da rodada anterior.
     psql(&format!(
         "DELETE FROM lin2world.user_deleted WHERE char_id IN
            (SELECT char_id FROM lin2world.user_data WHERE account_id = {uid});
@@ -175,7 +173,7 @@ impl Link {
             std::thread::sleep(Duration::from_millis(25));
         }
         panic!(
-            "cached nao subiu, log:\n{}",
+            "cached did not come up, log:\n{}",
             std::fs::read_to_string(&log).unwrap_or_default()
         );
     }
@@ -198,7 +196,7 @@ impl Link {
     fn read_or_log(&mut self) -> Vec<u8> {
         let mut header = [0u8; gs::HEADER];
         if self.stream.read_exact(&mut header).is_err() {
-            panic!("cached nao respondeu, log:\n{}", self.tail());
+            panic!("cached did not answer, log:\n{}", self.tail());
         }
         let len = gs::body_len(header, OFFSET).unwrap();
         let mut payload = vec![0u8; len];
@@ -217,7 +215,7 @@ impl Link {
         let mut header = [0u8; gs::HEADER];
         assert!(
             self.stream.read_exact(&mut header).is_err(),
-            "nao esperava resposta"
+            "expected no reply"
         );
         self.stream.set_read_timeout(Some(PATIENCE)).unwrap();
     }
@@ -436,14 +434,14 @@ fn creating_a_character_writes_the_row_the_official_procedure_would_write() {
     assert_eq!(
         reply[0],
         0x03,
-        "sucesso, corpo {reply:02x?}, log:\n{}",
+        "success, body {reply:02x?}, log:\n{}",
         link.tail()
     );
     let char_id = i32::from_le_bytes(reply[1..5].try_into().unwrap());
     assert_eq!(
         i32::from_le_bytes(reply[5..9].try_into().unwrap()),
         3,
-        "o segundo campo e a classe, que o L2Server passa para o CreateInitItems"
+        "the second field is the class the L2Server hands to CreateInitItems"
     );
     assert_eq!(i32::from_le_bytes(reply[9..13].try_into().unwrap()), 55);
 
@@ -463,14 +461,14 @@ fn creating_a_character_writes_the_row_the_official_procedure_would_write() {
             "SELECT count(*) FROM lin2world.quest WHERE char_id = {char_id}"
         )),
         "1",
-        "o lin_CreateChar tambem insere em quest"
+        "lin_CreateChar also inserts into quest"
     );
     assert_eq!(
         psql(&format!(
             "SELECT log_action FROM lin2world.user_history WHERE char_id = {char_id}"
         )),
         "1",
-        "user_history com log_action 1"
+        "user_history with log_action 1"
     );
 }
 
@@ -482,11 +480,11 @@ fn a_name_the_official_check_rejects_comes_back_as_reason_three() {
     for bad in ["tem espaco", "", "abcdefghijklmnopq"] {
         link.send(&create_request(bad, &f, 8));
         let reply = link.read();
-        assert_eq!(reply[0], 0x04, "nome {bad:?} devia falhar");
+        assert_eq!(reply[0], 0x04, "name {bad:?} should fail");
         assert_eq!(
             i32::from_le_bytes(reply[1..5].try_into().unwrap()),
             3,
-            "motivo vem antes do socket"
+            "the reason comes before the socket"
         );
         assert_eq!(i32::from_le_bytes(reply[5..9].try_into().unwrap()), 8);
     }
@@ -509,7 +507,7 @@ fn a_duplicate_name_comes_back_as_reason_two() {
     assert_eq!(
         i32::from_le_bytes(reply[1..5].try_into().unwrap()),
         2,
-        "o indice unico em char_name derruba o insert"
+        "the unique index on char_name drops the insert"
     );
 }
 
@@ -529,7 +527,10 @@ fn the_eighth_character_is_refused() {
             created += 1;
         }
     }
-    assert_eq!(created, 4, "a fixture ja tem 3, o limite oficial e 7");
+    assert_eq!(
+        created, 4,
+        "the fixture already has 3, the official limit is 7"
+    );
     let name = format!("CdLote{}x7", f.n);
     link.send(&create_request(&name, &f, 1));
     let reply = link.read();
@@ -541,7 +542,6 @@ fn the_eighth_character_is_refused() {
 #[ignore]
 fn a_character_past_seven_days_is_really_deleted_when_the_list_is_asked() {
     let f = seed();
-    // O prazo e 604800 s, constante no binario (0x49793f e o double em 0x53a488). Oito dias.
     psql(&format!(
         "UPDATE lin2world.user_data SET temp_delete_date = now() - interval '8 days'
           WHERE char_id = {};
@@ -557,19 +557,18 @@ fn a_character_past_seven_days_is_really_deleted_when_the_list_is_asked() {
     request.extend_from_slice(&d(31));
     link.send(&request);
 
-    // Primeiro vem um FriendRemoveInfo por personagem purgado, depois a lista.
     let purge = link.read();
-    assert_eq!(purge[0], 0x2e, "FriendRemoveInfo, corpo {purge:02x?}");
-    assert_eq!(&purge[1..5], &d(f.free), "o char_id apagado");
-    assert_eq!(&purge[5..9], &d(1), "um amigo orfao");
-    assert_eq!(&purge[9..13], &d(f.pledged), "e o id dele");
+    assert_eq!(purge[0], 0x2e, "FriendRemoveInfo, body {purge:02x?}");
+    assert_eq!(&purge[1..5], &d(f.free), "the deleted char_id");
+    assert_eq!(&purge[5..9], &d(1), "one orphan friend");
+    assert_eq!(&purge[9..13], &d(f.pledged), "and its id");
 
     let reply = link.read();
     let list = cached::read_character_list(&reply).unwrap();
     assert_eq!(
         (list.socket_id, list.count),
         (31, 2),
-        "sobram os outros dois"
+        "the other two survive"
     );
 
     assert_eq!(
@@ -578,7 +577,7 @@ fn a_character_past_seven_days_is_really_deleted_when_the_list_is_asked() {
             f.free
         )),
         format!("CdLivre{}_{}_{}|-1", f.n, f.uid, f.free),
-        "o lin_DeleteChar renomeia e solta a conta"
+        "lin_DeleteChar renames the character and frees the account"
     );
     assert_eq!(
         psql(&format!(
@@ -593,7 +592,7 @@ fn a_character_past_seven_days_is_really_deleted_when_the_list_is_asked() {
             f.free, f.free
         )),
         "0",
-        "o lin_DeleteFriends apaga os dois lados"
+        "lin_DeleteFriends clears both sides"
     );
 }
 
@@ -613,9 +612,8 @@ fn a_pending_delete_inside_the_grace_period_survives_and_counts_down() {
     link.send(&request);
     let reply = link.read();
     let list = cached::read_character_list(&reply).unwrap();
-    assert_eq!(list.count, 3, "ninguem foi apagado");
+    assert_eq!(list.count, 3, "nobody was deleted");
 
-    // Campo 66 = 604800 - decorrido, nao o decorrido.
     let mut r = aden_proto::Reader::new(list.block);
     r.read_s().unwrap();
     assert_eq!(r.read_d().unwrap(), f.free);
@@ -631,10 +629,10 @@ fn a_pending_delete_inside_the_grace_period_survives_and_counts_down() {
     r.read_f().unwrap();
     r.read_f().unwrap();
     let left = r.read_d().unwrap();
-    let um_dia = 86_400;
+    let one_day = 86_400;
     assert!(
-        (604_800 - um_dia - 120..=604_800 - um_dia + 120).contains(&left),
-        "faltam ~6 dias, veio {left}"
+        (604_800 - one_day - 120..=604_800 - one_day + 120).contains(&left),
+        "about 6 days should be left, got {left}"
     );
 }
 
@@ -642,27 +640,21 @@ fn save_request(f: &Fixture, char_id: i32) -> Vec<u8> {
     let mut w = aden_proto::Writer::new();
     w.write_c(0x08);
     let _ = f;
-    // 1..8: char_id, nao usado, builder, class, world, x, y, z
     for value in [char_id, 0, 0, 7, 2, 111, 222, 333] {
         w.write_d(value);
     }
-    // 9..14: hp, mp, max_hp, max_mp, cp, max_cp
     for value in [50.5f64, 40.5, 300.7, 200.2, 30.5, 90.5] {
         w.write_f(value);
     }
-    // 15..21: sp, exp, lev, align, pk, duel, pkpardon
     for value in [500i32, 6000, 33, 4, 5, 6, 7] {
         w.write_d(value);
     }
-    // 22..36: os 15 slots, 37: st_hair
     for value in 801i32..=816 {
         w.write_d(value);
     }
-    // 38..40: face, hair_shape, hair_color
     for value in [9i32, 8, 7] {
         w.write_d(value);
     }
-    // 41..47: is_in_vehicle, subjob_id, subjob0..3, ssq_dawn_round
     for value in [1i32, 3, 71, 72, 73, 74, 5] {
         w.write_d(value);
     }
@@ -675,7 +667,7 @@ fn saving_a_character_writes_the_forty_four_columns_the_procedure_writes() {
     let f = seed();
     let mut link = Link::start();
     let body = save_request(&f, f.free);
-    assert_eq!(body.len(), 1 + 41 * 4 + 6 * 8, "213 bytes na linha");
+    assert_eq!(body.len(), 1 + 41 * 4 + 6 * 8, "213 bytes on the wire");
     link.send(&body);
     link.quiet();
 
@@ -690,11 +682,9 @@ fn saving_a_character_writes_the_forty_four_columns_the_procedure_writes() {
             f.free
         )),
         "3|7|2|111|222|333|1|50.5|40.5|301|200|500|6000|33|4|5|6|7|801|815|816|9|8|7|5|71|72|73|74|30.5|90.5",
-        "max_hp e max_mp arredondam porque as colunas sao int, como no original"
+        "max_hp and max_mp round because the columns are int, like the original"
     );
 
-    // O pledge_id e o builder nao entram: a procedure declara @pledge_id e nao usa, e nao tem
-    // parametro de builder.
     assert_eq!(
         psql(&format!(
             "SELECT pledge_id, builder FROM lin2world.user_data WHERE char_id = {}",
@@ -719,12 +709,11 @@ fn a_save_with_a_negative_field_the_binary_checks_is_dropped_whole() {
         "33"
     );
 
-    // align negativo mata o save inteiro (0x469ba3), mesmo com todo o resto valido.
     let mut body = save_request(&f, f.free);
-    let align_em = 1 + 8 * 4 + 6 * 8 + 3 * 4;
-    body[align_em..align_em + 4].copy_from_slice(&(-1i32).to_le_bytes());
-    let lev_em = 1 + 8 * 4 + 6 * 8 + 2 * 4;
-    body[lev_em..lev_em + 4].copy_from_slice(&99i32.to_le_bytes());
+    let align_at = 1 + 8 * 4 + 6 * 8 + 3 * 4;
+    body[align_at..align_at + 4].copy_from_slice(&(-1i32).to_le_bytes());
+    let lev_at = 1 + 8 * 4 + 6 * 8 + 2 * 4;
+    body[lev_at..lev_at + 4].copy_from_slice(&99i32.to_le_bytes());
     link.send(&body);
     link.quiet();
     assert_eq!(
@@ -733,7 +722,7 @@ fn a_save_with_a_negative_field_the_binary_checks_is_dropped_whole() {
             f.free
         )),
         "33",
-        "o lev novo nao entrou porque o align negativo derrubou o pacote"
+        "the new lev did not land because the negative align dropped the packet"
     );
 }
 
@@ -748,21 +737,20 @@ fn the_initial_items_land_in_the_inventory_equipped_and_shortcut() {
     ));
     let mut link = Link::start();
 
-    // A lista do human_magician no setting.txt, mais o tutorial_guide (5588) para o atalho.
-    let itens = [100i32, 1101, 1104, 44, 6407, 5588];
+    let item_types = [100i32, 1101, 1104, 44, 6407, 5588];
     let mut w = aden_proto::Writer::new();
     w.write_c(0x05);
     w.write_d(f.free);
     w.write_d(61);
-    w.write_d(itens.len() as i32);
-    for t in itens {
+    w.write_d(item_types.len() as i32);
+    for t in item_types {
         w.write_d(t);
     }
-    let mut bloco = [-1i32; 18];
-    bloco[10] = 1101; // tunic_of_devotion no peito
-    bloco[11] = 1104; // hose_of_devotion nas pernas
-    bloco[6] = 44; // leather_helmet na cabeca
-    for v in bloco {
+    let mut block = [-1i32; 18];
+    block[10] = 1101;
+    block[11] = 1104;
+    block[6] = 44;
+    for v in block {
         w.write_d(v);
     }
     link.send(&w.into_bytes());
@@ -776,7 +764,7 @@ fn the_initial_items_land_in_the_inventory_equipped_and_shortcut() {
             f.free
         )),
         "6",
-        "um item por entrada da lista"
+        "one item per list entry"
     );
     assert_eq!(
         psql(&format!(
@@ -785,10 +773,10 @@ fn the_initial_items_land_in_the_inventory_equipped_and_shortcut() {
             f.free
         )),
         "1|0|0|0|0|0",
-        "amount 1 e o resto zero, como o CreateInitItems passa"
+        "amount 1 e o resto zero, como o CreateInitItems accepted"
     );
 
-    let equipado = psql(&format!(
+    let equipped = psql(&format!(
         "SELECT ud.st_chest = i1.item_id, ud.st_legs = i2.item_id, ud.st_head = i3.item_id
            FROM lin2world.user_data ud
            JOIN lin2world.user_item i1 ON i1.char_id = ud.char_id AND i1.item_type = 1101
@@ -798,11 +786,10 @@ fn the_initial_items_land_in_the_inventory_equipped_and_shortcut() {
         f.free
     ));
     assert_eq!(
-        equipado, "t|t|t",
-        "os tres slots apontam para os itens criados"
+        equipped, "t|t|t",
+        "the three slots point at the items that were created"
     );
 
-    // Classe 10 e magician: ganha os atalhos de skill 1177 e 1216, mais os tres de acao e o item.
     assert_eq!(
         psql(&format!(
             "SELECT slotnum||':'||shortcut_type||':'||shortcut_id FROM lin2world.shortcut_data
@@ -814,7 +801,7 @@ fn the_initial_items_land_in_the_inventory_equipped_and_shortcut() {
                 "SELECT item_id FROM lin2world.user_item WHERE char_id = {} AND item_type = 5588",
                 f.free
             )),
-        "o atalho 11 aponta para o tutorial_guide criado"
+        "shortcut 11 points at the tutorial_guide that was created"
     );
 }
 
@@ -845,6 +832,6 @@ fn a_warrior_gets_no_skill_shortcut() {
             f.free
         )),
         "0:3:2\n3:3:5\n10:3:0",
-        "so os tres de acao; sem itens, sem atalho de item"
+        "only the three action rows; no items, no item shortcut"
     );
 }

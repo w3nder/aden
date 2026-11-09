@@ -22,25 +22,15 @@ pub const EQUIP_COLUMNS: [&str; PAPERDOLL_SLOTS] = [
 pub const WEAPON_SLOT: usize = 7;
 pub const HP_FLOOR: f64 = 1.0;
 
-/// Sete dias, em segundos. **Constante no binario**, nao configuracao: aparece como imediato em
-/// `cmp esi, 0x93a80` (0x49793f, a decisao de purgar) e como o double em 0x53a488 usado pelo
-/// `min` dentro de `CUser::GetDeletedElapsedSecond` (0x4a1d64). O `l2cache.ini` oficial nao tem
-/// nenhuma chave de prazo.
 pub const DELETE_GRACE_SECONDS: i32 = 604_800;
 
-/// O que `CUser::GetDeletedElapsedSecond` devolve quando o ano do `temp_delete_date` e zero,
-/// isto e, quando nao ha delete pendente: `mov eax, 0xfffeae80` em 0x4a1cc4.
 pub const NO_PENDING_DELETE: i32 = -86_400;
 
-/// Bit 31 do campo 66, ligado com `or edi, 0x80000000` em 0x498757 e 0x4987ba.
 pub const BAN_FLAG: i32 = i32::MIN;
 
 pub const BAN_ETERNAL: i32 = 2;
 pub const BAN_TEMPORARY: i32 = 1;
 
-/// Campo 66 da entrada de personagem. **Nao e** o tempo decorrido desde o pedido de delete: e o
-/// que **falta** para o delete real (`604800 - elapsed`, em 0x498702/0x498707), zero quando nao
-/// ha delete pendente (0x4986f7/0x4986fc), e com o bit 31 ligado quando o personagem esta banido.
 pub fn delete_left_seconds(elapsed: i32, ban_status: i32, ban_end: i32, now: i32) -> i32 {
     let left = if elapsed <= NO_PENDING_DELETE {
         0
@@ -51,21 +41,12 @@ pub fn delete_left_seconds(elapsed: i32, ban_status: i32, ban_end: i32, now: i32
     if banned { left | BAN_FLAG } else { left }
 }
 
-/// Os 47 campos do `SaveCharacterPacket` (0x08), formato
-/// `ddddddddffffffddddddddddddddddddddddddddddddddd` em 0x52c3ec: 8 `d`, 6 `f`, 33 `d`.
-/// A ordem e o significado de cada um saiu do caminho
-/// pacote -> setter (0x49dcf0) -> offset do `CUser` -> parametro do `lin_SaveCharacter`.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SaveCharacter {
     pub char_id: i32,
-    /// Campo 2: lido e usado **so no log de erro** (0x46a2bc). O emissor manda literal zero
-    /// (L2Server 0x53a8db).
     pub unused: i32,
-    /// Campo 3: escreve `CUser+0x100` (builder) no cache, e o `lin_SaveCharacter` **nao tem
-    /// parametro de builder** — logo nunca e persistido.
     pub builder: i32,
     pub class: i32,
-    /// Campo 5: o emissor manda literal 1 (L2Server 0x53a8bc), mas e gravado como valor real.
     pub world: i32,
     pub xloc: i32,
     pub yloc: i32,
@@ -83,8 +64,6 @@ pub struct SaveCharacter {
     pub pk: i32,
     pub duel: i32,
     pub pkpardon: i32,
-    /// Os 15 primeiros slots, `st_underware`..`st_both_hand`. O `st_hair` vem separado,
-    /// no campo 37.
     pub equip: [i32; EQUIP_COLUMNS.len() - 1],
     pub st_hair: i32,
     pub face_index: i32,
@@ -97,10 +76,6 @@ pub struct SaveCharacter {
 }
 
 impl SaveCharacter {
-    /// A validacao oficial (0x469b28..0x469bad) rejeita o pacote inteiro se qualquer um destes
-    /// for negativo: HP, MP, max_HP, max_MP (comparados com `fldz`/`fcom`), Lev, align e PK.
-    /// Nada mais e checado — nem CP, nem max_CP, nem SP, Exp, duel, pkpardon, coordenadas ou
-    /// ids de equipamento.
     pub fn is_acceptable(&self) -> bool {
         self.hp >= 0.0
             && self.mp >= 0.0
@@ -112,16 +87,9 @@ impl SaveCharacter {
     }
 }
 
-/// O bloco `b` de 72 bytes do `CreateInitItems`: 18 `item_type`, um por slot de equipamento,
-/// com `-1` marcando slot vazio. O indice e o `SlotType` de `CUser::SetEquip` (0x49dff0).
 pub const EQUIP_SLOT_COUNT: usize = 18;
 pub const EQUIP_SLOT_EMPTY: i32 = -1;
 
-/// Quais colunas cada `SlotType` escreve. Os indices 0..14 batem um a um com
-/// `EQUIP_COLUMNS[0..15]`; os tres ultimos sao compostos, lidos da tabela de salto de
-/// `CUser::SetEquip` em 0x49e1f0:
-/// 15 escreve chest+legs (0x49e16c), 16 escreve hair, 17 escreve chest+legs+feet+gloves
-/// (0x49e18a).
 pub fn columns_of_slot(slot: usize) -> &'static [&'static str] {
     const CHEST_LEGS: [&str; 2] = ["st_chest", "st_legs"];
     const FULL_BODY: [&str; 4] = ["st_chest", "st_legs", "st_feet", "st_gloves"];
@@ -135,8 +103,6 @@ pub fn columns_of_slot(slot: usize) -> &'static [&'static str] {
     }
 }
 
-/// `CUser::RegisterInitialShortcut` (0x4aa430). As quatro primeiras linhas saem sempre; as de
-/// skill dependem da classe, pelo switch em 0x4aa6a8.
 pub const TUTORIAL_GUIDE_ITEM_TYPE: i32 = 5588;
 pub const SHORTCUT_TYPE_ITEM: i32 = 1;
 pub const SHORTCUT_TYPE_SKILL: i32 = 2;
@@ -289,9 +255,9 @@ mod tests {
     #[test]
     fn the_entry_carries_the_columns_in_the_order_the_binary_pushes_them() {
         let mut c = Character {
-            char_name: "Heroi".into(),
+            char_name: "Hero".into(),
             char_id: 7,
-            account_name: "conta".into(),
+            account_name: "account".into(),
             account_id: 11,
             pledge_id: 12,
             builder: 1,
@@ -323,7 +289,7 @@ mod tests {
         let e = c.to_entry(0);
         assert_eq!(
             (e.name.as_str(), e.char_id, e.login.as_str()),
-            ("Heroi", 7, "conta")
+            ("Hero", 7, "account")
         );
         assert_eq!(
             (
@@ -360,24 +326,24 @@ mod tests {
         );
         assert!(
             columns_of_slot(18).is_empty(),
-            "slot invalido nao escreve nada"
+            "an invalid slot writes nothing"
         );
     }
 
     #[test]
     fn the_initial_shortcuts_follow_the_class_switch() {
-        let comum = initial_shortcuts(0);
-        assert_eq!(comum.len(), 3, "guerreiro nao ganha linha de skill");
+        let common = initial_shortcuts(0);
+        assert_eq!(common.len(), 3, "a fighter gets no skill row");
         assert_eq!(
-            comum[0],
+            common[0],
             Shortcut {
                 slot: 0,
                 kind: 3,
                 id: 2
             }
         );
-        for magico in MAGICIAN_CLASSES {
-            let m = initial_shortcuts(magico);
+        for magician in MAGICIAN_CLASSES {
+            let m = initial_shortcuts(magician);
             assert_eq!(m.len(), 5);
             assert_eq!(
                 m[3],
@@ -396,10 +362,10 @@ mod tests {
                 }
             );
         }
-        let xama = initial_shortcuts(ORC_SHAMAN_CLASS);
-        assert_eq!(xama.len(), 4);
+        let shaman = initial_shortcuts(ORC_SHAMAN_CLASS);
+        assert_eq!(shaman.len(), 4);
         assert_eq!(
-            xama[3],
+            shaman[3],
             Shortcut {
                 slot: 1,
                 kind: 2,
@@ -410,28 +376,21 @@ mod tests {
 
     #[test]
     fn the_delete_field_counts_down_and_carries_the_ban_bit() {
-        // sem delete pendente
         assert_eq!(delete_left_seconds(NO_PENDING_DELETE, 0, 0, 100), 0);
-        // pedido agora: falta o prazo inteiro
         assert_eq!(delete_left_seconds(0, 0, 0, 100), DELETE_GRACE_SECONDS);
-        // um dia depois
         assert_eq!(
             delete_left_seconds(86_400, 0, 0, 100),
             DELETE_GRACE_SECONDS - 86_400
         );
-        // prazo vencido: o getter oficial satura em 604800, entao sobra zero
         assert_eq!(delete_left_seconds(DELETE_GRACE_SECONDS, 0, 0, 100), 0);
-        // ban eterno liga o bit 31 sem mexer no resto
-        let banido = delete_left_seconds(86_400, BAN_ETERNAL, 0, 100);
-        assert!(banido < 0, "o bit 31 torna o valor negativo");
-        assert_eq!(banido & !BAN_FLAG, DELETE_GRACE_SECONDS - 86_400);
-        // ban temporario ainda vigente liga; expirado nao
+        let banned = delete_left_seconds(86_400, BAN_ETERNAL, 0, 100);
+        assert!(banned < 0, "bit 31 makes the value negative");
+        assert_eq!(banned & !BAN_FLAG, DELETE_GRACE_SECONDS - 86_400);
         assert!(delete_left_seconds(0, BAN_TEMPORARY, 200, 100) < 0);
         assert_eq!(
             delete_left_seconds(0, BAN_TEMPORARY, 50, 100),
             DELETE_GRACE_SECONDS
         );
-        // sem delete pendente, mas banido: so o bit
         assert_eq!(
             delete_left_seconds(NO_PENDING_DELETE, BAN_ETERNAL, 0, 100),
             BAN_FLAG

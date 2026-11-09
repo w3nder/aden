@@ -147,13 +147,13 @@ async fn read_loop(
             game::C_CHARACTER_DELETE if account_id.is_some() => {
                 match game::read_character_slot(&body, game::C_CHARACTER_DELETE) {
                     Ok(slot) => delete_character(slot, socket_id, channel),
-                    Err(e) => log::warn!("{peer}: pedido de delete invalido: {e}"),
+                    Err(e) => log::warn!("{peer}: malformed delete request: {e}"),
                 }
             }
             game::C_CHARACTER_RESTORE if account_id.is_some() => {
                 match game::read_character_slot(&body, game::C_CHARACTER_RESTORE) {
                     Ok(slot) => restore_character(slot, socket_id, channel),
-                    Err(e) => log::warn!("{peer}: pedido de restore invalido: {e}"),
+                    Err(e) => log::warn!("{peer}: malformed restore request: {e}"),
                 }
             }
             other => log::debug!("{peer}: client opcode {other:#04x} ignored"),
@@ -161,31 +161,26 @@ async fn read_loop(
     }
 }
 
-/// O cliente manda o indice do slot; o `char_id` sai da lista que o servidor guardou ao
-/// repassar o `CharSelectInfo`. Slot invalido vira `CharDeleteFail` com motivo 1, o mesmo que o
-/// CacheD devolve quando nao acha o personagem.
 fn delete_character(slot: i32, socket_id: i32, channel: &Arc<Channel>) {
     let Some(char_id) = channel.world.char_id_at(socket_id, slot) else {
-        log::info!("socket {socket_id} pediu delete do slot {slot}, que nao existe");
+        log::info!("socket {socket_id} asked to delete slot {slot}, which does not exist");
         if let Some(mailbox) = channel.world.mailbox_of(socket_id) {
             let _ = mailbox.send(Outbound::Packet(game::char_delete_fail(1)));
         }
         return;
     };
     let Some(account_id) = channel.world.account_of(socket_id) else {
-        return log::warn!("socket {socket_id} sem conta amarrada");
+        return log::warn!("socket {socket_id} has no account bound");
     };
-    log::info!("conta {account_id} quer apagar o personagem {char_id} (slot {slot})");
+    log::info!("account {account_id} wants to delete character {char_id} (slot {slot})");
     channel.request_delete_char(account_id, char_id, socket_id);
 }
 
-/// O handler oficial (0x8651a0) nao responde nada ao cliente e nao pede a lista de novo: so
-/// chama `CDB::RestoreCharacter(nCharDBID)` em 0x865283. O porte faz igual.
 fn restore_character(slot: i32, socket_id: i32, channel: &Arc<Channel>) {
     let Some(char_id) = channel.world.char_id_at(socket_id, slot) else {
-        return log::info!("socket {socket_id} pediu restore do slot {slot}, que nao existe");
+        return log::info!("socket {socket_id} asked to restore slot {slot}, which does not exist");
     };
-    log::info!("socket {socket_id} quer restaurar o personagem {char_id} (slot {slot})");
+    log::info!("socket {socket_id} wants to restore character {char_id} (slot {slot})");
     channel.request_restore_char(char_id);
 }
 

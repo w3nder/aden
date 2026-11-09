@@ -25,7 +25,6 @@ pub struct Db {
 pub struct Cache {
     #[serde(default = "default_max_characters")]
     pub max_characters_per_account: i64,
-    /// O `code` que o oficial passa para `CheckCharacterName`, lido do global 0x572980.
     #[serde(default)]
     pub name_charset_code: i32,
 }

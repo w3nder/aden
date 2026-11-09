@@ -1,0 +1,11 @@
+[package]
+name = "aden-conta"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+aden-crypto.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros"] }
+tokio-postgres.workspace = true

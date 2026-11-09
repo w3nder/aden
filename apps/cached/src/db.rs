@@ -114,9 +114,6 @@ impl Store {
         })
     }
 
-    /// `lin_CharLogin`: `UPDATE user_data SET login = GETDATE() WHERE char_id = @char_id`.
-    /// O CacheD tambem guarda o instante do login porque e ele que calcula o tempo jogado
-    /// no logout, a partir do proprio relogio, nao de um campo do pacote.
     pub async fn character_login(&self, char_id: i32) -> Result<bool, DbError> {
         let touched = self
             .client
@@ -134,10 +131,6 @@ impl Store {
         Ok(touched > 0)
     }
 
-    /// `lin_CharLogout`: `UPDATE user_data SET Logout = @logoutDate,
-    /// use_time = use_time + @usedTimeSec`. Os segundos vem de
-    /// `(GetTickCount() - login_tick) / 1000` no oficial (0x4a7ef0), por isso o instante do
-    /// login fica guardado aqui.
     pub async fn character_logout(&self, char_id: i32) -> Result<i32, DbError> {
         let seconds = self
             .play_since
@@ -181,7 +174,6 @@ impl Store {
         Ok(row.is_some())
     }
 
-    /// `lin_SetCharacterDelete`: marca `temp_delete_date` com a hora atual.
     pub async fn mark_character_deleted(&self, char_id: i32) -> Result<bool, DbError> {
         let touched = self
             .client
@@ -194,7 +186,6 @@ impl Store {
         Ok(touched > 0)
     }
 
-    /// `lin_SetCharacterDeleteRestore`: limpa `temp_delete_date`.
     pub async fn restore_character(&self, char_id: i32) -> Result<bool, DbError> {
         let touched = self
             .client
@@ -206,8 +197,6 @@ impl Store {
         Ok(touched > 0)
     }
 
-    /// `lin_DeleteChar`: renomeia para `<nome>_<account_id>_<char_id>`, solta a conta e o
-    /// pledge, registra em `user_deleted` e devolve os `item_id` que ficaram orfaos.
     pub async fn hard_delete_character(&self, char_id: i32) -> Result<Vec<i32>, DbError> {
         let rows = self
             .client
@@ -237,9 +226,6 @@ impl Store {
         Ok(rows.iter().map(|r| r.get::<_, i32>("item_id")).collect())
     }
 
-    /// `lin_GetBuilderAccount`: `select top 1 default_builder from builder_account
-    /// where account_name = @account_name`. O `builder` do personagem novo nao vem do pacote,
-    /// vem daqui (o handler roda essa query em 0x468c9c).
     pub async fn builder_of_account(&self, account_name: &str) -> Result<i32, DbError> {
         let row = self
             .client
@@ -263,7 +249,6 @@ impl Store {
         Ok(row.get::<_, i64>("n"))
     }
 
-    /// `lin_CreateChar`, passo a passo como o T-SQL original.
     pub async fn create_character(&self, new: &NewCharacter) -> Result<CreateOutcome, DbError> {
         let name = new.char_name.trim();
         if name.is_empty() || name == " " {
@@ -308,12 +293,8 @@ impl Store {
             None => false,
         };
 
-        // As colunas builder/gender/race/class/world sao smallint (TINYINT/SMALLINT no
-        // original), entao vao como i16; o subjob0_class e integer e recebe a mesma classe,
-        // por isso entra como parametro separado. Fora de faixa o original estouraria no
-        // SQL Server, aqui vira falha de criacao.
         let Some(narrow) = Narrow::of(new) else {
-            log::warn!("campo fora da faixa de smallint na criacao de {name}");
+            log::warn!("field out of smallint range while creating {name}");
             return Ok(CreateOutcome::Failed);
         };
         let inserted = self
@@ -353,11 +334,11 @@ impl Store {
         let char_id = match inserted {
             Ok(Some(row)) => row.get::<_, i32>("char_id"),
             Ok(None) => {
-                log::error!("insert do personagem nao devolveu char_id");
+                log::error!("character insert returned no char_id");
                 return Ok(CreateOutcome::Failed);
             }
             Err(e) => {
-                log::error!("insert do personagem falhou: {e} | {:?}", e.as_db_error());
+                log::error!("character insert failed: {e} | {:?}", e.as_db_error());
                 return Ok(CreateOutcome::Failed);
             }
         };
@@ -386,8 +367,6 @@ impl Store {
         Ok(CreateOutcome::Created(char_id))
     }
 
-    /// `lin_DeleteFriends`: devolve os `friend_char_id` e apaga os dois lados. Num statement
-    /// so, para a leitura e a escrita nao poderem se separar.
     pub async fn delete_friends(&self, char_id: i32) -> Result<Vec<i32>, DbError> {
         let rows = self
             .client
@@ -410,13 +389,9 @@ impl Store {
             .collect())
     }
 
-    /// `lin_SaveCharacter`: um `UPDATE user_data` de 44 colunas, sem transacao e sem validacao.
-    /// A procedure declara `@pledge_id` e **nao o usa** no corpo, e nao tem parametro de
-    /// `builder` — por isso nenhum dos dois entra aqui. `max_hp`/`max_mp` sao `int` na tabela
-    /// recebendo `float`, entao a parte fracionaria se perde, igual ao original.
     pub async fn save_character(&self, c: &SaveCharacter) -> Result<bool, DbError> {
         let Some(n) = Narrow::of_save(c) else {
-            log::warn!("campo fora da faixa de smallint ao salvar {}", c.char_id);
+            log::warn!("field out of smallint range while saving {}", c.char_id);
             return Ok(false);
         };
         let touched = self
@@ -489,8 +464,6 @@ impl Store {
         Ok(touched > 0)
     }
 
-    /// `lin_CreateItem`: insere em `user_item` e devolve o `item_id` gerado
-    /// (`SELECT @@IDENTITY` no original).
     #[allow(clippy::too_many_arguments)]
     pub async fn create_item(
         &self,
@@ -528,8 +501,6 @@ impl Store {
         Ok(row.get::<_, i32>("item_id"))
     }
 
-    /// `CWareHouse::GetItemByType(nItemType, nNPCID)` (0x4b8c10): o primeiro item daquele tipo
-    /// no container. Aqui vira a primeira linha do personagem naquele armazem.
     pub async fn item_of_type(
         &self,
         char_id: i32,
@@ -548,8 +519,6 @@ impl Store {
         Ok(row.map(|r| r.get::<_, i32>("item_id")))
     }
 
-    /// Um slot de `CUser::SetEquip` pode escrever mais de uma coluna (15 = peito+pernas,
-    /// 17 = peito+pernas+pes+luvas).
     pub async fn set_equip(&self, char_id: i32, slot: usize, item_id: i32) -> Result<(), DbError> {
         for column in columns_of_slot(slot) {
             let sql = format!("UPDATE lin2world.user_data SET {column} = $2 WHERE char_id = $1");
@@ -558,9 +527,6 @@ impl Store {
         Ok(())
     }
 
-    /// `lin_SetShortCut`: `type` zero apaga a linha, qualquer outro faz UPDATE e, sem linha
-    /// afetada, INSERT. O `macro` que o `RegisterInitialShortcut` passa e a string vazia
-    /// (0x503b38).
     pub async fn set_shortcut(
         &self,
         char_id: i32,

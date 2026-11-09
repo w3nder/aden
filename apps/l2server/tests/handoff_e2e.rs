@@ -129,7 +129,7 @@ fn wait_for(port: u16, what: &str, log: &Path) {
         std::thread::sleep(Duration::from_millis(50));
     }
     panic!(
-        "{what} nao subiu em {port}, log:\n{}",
+        "{what} did not come up on {port}, log:\n{}",
         std::fs::read_to_string(log).unwrap_or_default()
     );
 }
@@ -300,7 +300,7 @@ fn walk_and_keep(trio: &Trio, account: &str, uid: i32) -> GameClient {
     assert_eq!(init[0], login::S_INIT);
     client.send(&login::auth_login_request(account.as_bytes(), PASSWORD));
     let ok = client.read();
-    assert_eq!(ok[0], login::S_LOGIN_OK, "corpo {ok:02x?}");
+    assert_eq!(ok[0], login::S_LOGIN_OK, "body {ok:02x?}");
     let (key_a, key_b) = pair(&ok);
     assert_eq!(key_a, uid);
 
@@ -366,7 +366,7 @@ fn the_three_processes_deliver_a_character_from_postgres() {
     let selection = walk_to_character_selection(&trio, account, uid);
 
     assert_eq!(selection[0], game::S_CHAR_SELECT_INFO);
-    assert_eq!(&selection[1..5], &1i32.to_le_bytes(), "um personagem");
+    assert_eq!(&selection[1..5], &1i32.to_le_bytes(), "one character");
     let block = &selection[5..];
     assert_eq!(game::char_ids(block, 1).unwrap(), vec![990303]);
 
@@ -374,7 +374,7 @@ fn the_three_processes_deliver_a_character_from_postgres() {
     assert_eq!(r.read_s().unwrap(), "TrioHeroi");
     assert_eq!(r.read_d().unwrap(), 990303);
     assert_eq!(r.read_s().unwrap(), account);
-    assert_eq!(r.read_d().unwrap(), uid, "campo 4 e o account_id");
+    assert_eq!(r.read_d().unwrap(), uid, "field 4 is the account_id");
     assert_eq!(r.read_d().unwrap(), 0, "pledge_id");
     assert_eq!(r.read_d().unwrap(), 0, "builder");
     assert_eq!(r.read_d().unwrap(), 1, "gender");
@@ -394,26 +394,26 @@ fn the_three_processes_deliver_a_character_from_postgres() {
         r.read_d().unwrap();
     }
     for _ in 0..6 {
-        assert_eq!(r.read_d().unwrap(), 0, "os seis zeros literais");
+        assert_eq!(r.read_d().unwrap(), 0, "the six literal zeros");
     }
     let objects: Vec<i32> = (0..game::PAPERDOLL_SLOTS)
         .map(|_| r.read_d().unwrap())
         .collect();
-    assert_eq!(objects[7], 990304, "a arma na mao direita");
+    assert_eq!(objects[7], 990304, "the weapon in the right hand");
     let types: Vec<i32> = (0..game::PAPERDOLL_SLOTS)
         .map(|_| r.read_d().unwrap())
         .collect();
-    assert_eq!(types[7], 2369, "o item_type da arma veio do user_item");
+    assert_eq!(types[7], 2369, "the weapon item_type came from user_item");
     assert_eq!(r.read_d().unwrap(), 2, "face_index");
     assert_eq!(r.read_d().unwrap(), 1, "hair_shape_index");
     assert_eq!(r.read_d().unwrap(), 3, "hair_color_index");
     assert_eq!(r.read_f().unwrap(), 300.0, "max_hp");
     assert_eq!(r.read_f().unwrap(), 200.0, "max_mp");
-    assert_eq!(r.read_d().unwrap(), 0, "sem delete pendente");
+    assert_eq!(r.read_d().unwrap(), 0, "no pending delete");
     assert_eq!(r.read_d().unwrap(), 3, "class_id");
-    assert_eq!(r.read_d().unwrap(), 1, "e o ultimo usado");
-    assert_eq!(r.read_c().unwrap(), 5, "o enchant da arma");
-    assert_eq!(r.remaining(), 0, "o bloco acaba exatamente aqui");
+    assert_eq!(r.read_d().unwrap(), 1, "is the last used one");
+    assert_eq!(r.read_c().unwrap(), 5, "the weapon enchant");
+    assert_eq!(r.remaining(), 0, "o block acaba exatamente aqui");
 }
 
 #[test]
@@ -448,22 +448,26 @@ fn the_client_can_delete_a_character_by_slot() {
     assert_eq!(
         game_client.read(),
         vec![game::S_CHAR_DELETE_OK],
-        "o oficial manda c(0x23) sem corpo"
+        "the official sends c(0x23) with no body"
     );
     let refreshed = game_client.read();
     assert_eq!(
         refreshed[0],
         game::S_CHAR_SELECT_INFO,
-        "depois do delete o servidor pede a lista de novo"
+        "after the delete the server asks for the list again"
     );
-    assert_eq!(&refreshed[1..5], &2i32.to_le_bytes(), "delete e adiado");
+    assert_eq!(
+        &refreshed[1..5],
+        &2i32.to_le_bytes(),
+        "the delete is deferred"
+    );
     assert_eq!(
         psql_q(
             "SELECT temp_delete_date IS NOT NULL FROM lin2world.user_data \
                 WHERE char_id = 990502"
         ),
         "t",
-        "o slot 1 e o segundo personagem"
+        "slot 1 is the second character"
     );
     assert_eq!(
         psql_q(
@@ -506,7 +510,6 @@ fn the_client_can_undo_a_pending_delete() {
     body.extend_from_slice(&0i32.to_le_bytes());
     game_client.send(&body);
 
-    // O oficial nao responde nada ao restore; da para conferir pelo banco.
     for _ in 0..40 {
         if psql_q(
             "SELECT temp_delete_date IS NULL FROM lin2world.user_data \
@@ -517,7 +520,7 @@ fn the_client_can_undo_a_pending_delete() {
         }
         std::thread::sleep(Duration::from_millis(50));
     }
-    panic!("o restore nao limpou o temp_delete_date");
+    panic!("the restore did not clear temp_delete_date");
 }
 
 #[test]
@@ -616,9 +619,9 @@ fn a_client_walks_from_the_login_daemon_into_character_selection() {
 
     client.send(&login::auth_login_request(ACCOUNT.as_bytes(), PASSWORD));
     let ok = client.read();
-    assert_eq!(ok[0], login::S_LOGIN_OK, "corpo {ok:02x?}");
+    assert_eq!(ok[0], login::S_LOGIN_OK, "body {ok:02x?}");
     let (key_a, key_b) = pair(&ok);
-    assert_eq!(key_a, UID, "a chave de login carrega o id da conta");
+    assert_eq!(key_a, UID, "the login key carries the account id");
 
     let mut body = vec![login::C_REQUEST_SERVER_LIST];
     body.extend_from_slice(&key_a.to_le_bytes());
@@ -631,7 +634,7 @@ fn a_client_walks_from_the_login_daemon_into_character_selection() {
     assert_eq!(
         u32::from_le_bytes([list[8], list[9], list[10], list[11]]),
         u32::from(game_port),
-        "a lista aponta para o l2server de verdade"
+        "the list points at the real l2server"
     );
 
     let mut body = vec![login::C_REQUEST_SERVER_LOGIN];
@@ -644,11 +647,11 @@ fn a_client_walks_from_the_login_daemon_into_character_selection() {
     assert_eq!(
         play[0],
         login::S_PLAY_OK,
-        "o PlayOk so chega porque o l2server pediu, corpo {play:02x?}"
+        "PlayOk only arrives because the l2server asked, body {play:02x?}"
     );
     let (one_time_key, account_id) = pair(&play);
     assert_eq!(account_id, UID);
-    assert_eq!(play[9], 1, "o ultimo campo do PlayOk e o id do servidor");
+    assert_eq!(play[9], 1, "the last field of PlayOk is the server id");
 
     let mut game_client = GameClient::connect(game_port);
     let mut hello = vec![game::C_PROTOCOL_VERSION];
@@ -657,7 +660,7 @@ fn a_client_walks_from_the_login_daemon_into_character_selection() {
     game_client.send(&hello);
     let key_packet = game_client.read();
     assert_eq!(key_packet.len(), game::KEY_PACKET_LEN);
-    assert_eq!(key_packet[1], 1, "a revisao 656 bate");
+    assert_eq!(key_packet[1], 1, "revision 656 matches");
     let seed = u32::from_le_bytes([key_packet[2], key_packet[3], key_packet[4], key_packet[5]]);
     game_client.crypt = Some(GameCrypt::from_seed(seed));
 
@@ -672,10 +675,10 @@ fn a_client_walks_from_the_login_daemon_into_character_selection() {
     game_client.send(&auth);
 
     let mut header = [0u8; gs::HEADER];
-    cached.read_exact(&mut header).expect("cabecalho do cached");
+    cached.read_exact(&mut header).expect("cached header");
     let len = gs::body_len(header, OFFSET).expect("len");
     let mut request = vec![0u8; len];
-    cached.read_exact(&mut request).expect("pedido do cached");
+    cached.read_exact(&mut request).expect("cached request");
     assert_eq!(request[0], cached::DB_LOAD_CHARACTER);
     assert_eq!(&request[1..5], &account_id.to_le_bytes());
     let socket_id = i32::from_le_bytes(request[5..9].try_into().unwrap());
@@ -684,7 +687,7 @@ fn a_client_walks_from_the_login_daemon_into_character_selection() {
     game::write_char_entry(
         &mut block,
         &game::CharEntry {
-            name: "Heroi".into(),
+            name: "Hero".into(),
             char_id: 4242,
             login: ACCOUNT.into(),
             level: 1,
@@ -694,7 +697,7 @@ fn a_client_walks_from_the_login_daemon_into_character_selection() {
     let reply = cached::character_list(socket_id, 1, 0, &[0; cached::WEEK_TIME_STAMP_LEN], &block);
     cached
         .write_all(&gs::encode(&reply, OFFSET).expect("frame"))
-        .expect("resposta do cached");
+        .expect("cached reply");
 
     let selection = game_client.read();
     assert_eq!(selection[0], game::S_CHAR_SELECT_INFO);

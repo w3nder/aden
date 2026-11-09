@@ -73,9 +73,6 @@ pub fn char_delete_fail(reason: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// O cliente manda o **indice do slot** na lista, nao o `char_id`; quem traduz e o servidor,
-/// com a lista que guardou ao repassar o `CharSelectInfo` (handler do cliente 0x85f720,
-/// `Disassemble("d")` em 0x85f83e).
 pub fn read_character_slot(body: &[u8], expected: u8) -> Result<i32, GameError> {
     let opcode = *body.first().ok_or(GameError::Empty)?;
     if opcode != expected {
@@ -274,7 +271,7 @@ mod tests {
     fn auth_login_reads_the_five_dwords_the_server_parses() {
         let mut w = Writer::new();
         w.write_c(C_AUTH_LOGIN);
-        w.write_s("conta");
+        w.write_s("account");
         for value in [11i32, 22, 33, 44, 3] {
             w.write_d(value);
         }
@@ -282,7 +279,7 @@ mod tests {
         assert_eq!(
             parsed,
             AuthLogin {
-                account: "conta".into(),
+                account: "account".into(),
                 account_id: 11,
                 one_time_key: 22,
                 session1: 33,
@@ -296,7 +293,7 @@ mod tests {
     fn auth_login_tolerates_a_client_that_omits_the_locale() {
         let mut w = Writer::new();
         w.write_c(C_AUTH_LOGIN);
-        w.write_s("conta");
+        w.write_s("account");
         for value in [11i32, 22, 33, 44] {
             w.write_d(value);
         }
@@ -382,19 +379,21 @@ mod tests {
 
     #[test]
     fn an_entry_round_trips_through_the_char_id_reader() {
+        const NAME: &str = "Hero";
+        const LOGIN: &str = "account";
         let mut block = Vec::new();
-        for (name, id) in [("Hero", 10i32), ("Mago", 11)] {
+        for (name, id) in [(NAME, 10i32), ("Mage", 11)] {
             write_char_entry(
                 &mut block,
                 &CharEntry {
                     name: name.into(),
                     char_id: id,
-                    login: "conta".into(),
+                    login: LOGIN.into(),
                     ..CharEntry::default()
                 },
             );
         }
-        let one = 2 * (4 + 1) + 4 + 2 * (5 + 1) + CHAR_ENTRY_FIXED_TAIL;
+        let one = 2 * (NAME.len() + 1) + 2 * (LOGIN.len() + 1) + CHAR_ENTRY_FIXED;
         assert_eq!(block.len(), 2 * one);
         assert_eq!(char_ids(&block, 2).unwrap(), vec![10, 11]);
     }

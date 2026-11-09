@@ -20,8 +20,6 @@ pub fn request_load_char(account_id: i32, socket_id: i32) -> Vec<u8> {
     ])
 }
 
-/// `CDB::RequestDeleteChar(nAccountID, nCharID, pSocket)` (L2Server 0x51ddb0). A ordem dos tres
-/// confere com o parse do CacheD em 0x468fee.
 pub fn request_delete_char(account_id: i32, char_id: i32, socket_id: i32) -> Vec<u8> {
     assemble(&[
         Field::C(DB_DELETE_CHARACTER),
@@ -31,9 +29,6 @@ pub fn request_delete_char(account_id: i32, char_id: i32, socket_id: i32) -> Vec
     ])
 }
 
-/// `FriendRemoveInfo` (0x2e): `c d(char_id apagado) d(count) b(count x int32)`. O emissor esta
-/// em 0x497c6b, dentro da faxina do `LoadCharacterPacket`; o `b` grava os bytes crus, por isso o
-/// `count` vai explicito. O receptor (L2Server 0x578e20) le `"dd"` e depois `count` vezes `"d"`.
 pub fn friend_remove_info(char_id: i32, count: i32, block: &[u8]) -> Vec<u8> {
     assemble(&[
         Field::C(DB_FRIEND_REMOVE_INFO),
@@ -43,7 +38,6 @@ pub fn friend_remove_info(char_id: i32, count: i32, block: &[u8]) -> Vec<u8> {
     ])
 }
 
-/// `CDB::RestoreCharacter(int nCharDBID)` (L2Server 0x5231e0): um `d` so.
 pub fn request_restore_char(char_id: i32) -> Vec<u8> {
     assemble(&[Field::C(DB_RESTORE_CHARACTER), Field::D(char_id)])
 }

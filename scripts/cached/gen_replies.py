@@ -20,11 +20,6 @@ def rust_name(name):
 def main():
     rows = list(csv.DictReader(TSV.open(), delimiter="\t"))
     lines = [
-        "// Gerado por scripts/cached/gen_replies.py a partir de",
-        "// docs/evidence/cached/replies.tsv. Nao editar a mao.",
-        "",
-        "// A tabela inteira existe de proposito: nenhum opcode do oficial fica anonimo,",
-        "// mesmo os que ainda nao tem handler portado.",
         "#![allow(dead_code)]",
         "",
         "#[derive(Debug, Clone, Copy, PartialEq, Eq)]",

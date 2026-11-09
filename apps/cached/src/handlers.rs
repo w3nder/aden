@@ -55,10 +55,6 @@ pub fn character_block(characters: &[Character], now: i32) -> Vec<u8> {
     block
 }
 
-/// O loop de purga oficial (0x497af0..0x497cdd) processa no maximo 7 indices
-/// (`cmp eax, 7; jl` em 0x497cd6). O append que o alimenta nao tem essa checagem e grava num
-/// array de 7 — ver a anomalia registrada no README. O porte respeita o teto do loop, que e o
-/// comportamento observavel, sem reproduzir o estouro.
 pub const PURGE_LIMIT: usize = 7;
 
 pub fn friend_remove_info(char_id: i32, friends: &[i32]) -> Vec<u8> {
@@ -80,9 +76,6 @@ pub fn character_list_reply(socket_id: i32, characters: &[Character], now: i32) 
     )
 }
 
-/// `LoadCharacterPacket` (0x4974a0) nao e so leitura: antes de montar a lista ele apaga de
-/// verdade os personagens cujo prazo de delete venceu, e para cada um manda ao servidor um
-/// `FriendRemoveInfo` (0x2e) com os amigos que ficaram orfaos.
 pub async fn load_character(
     store: &Store,
     request: &LoadCharacterRequest,
@@ -97,7 +90,7 @@ pub async fn load_character(
         let items = store.hard_delete_character(c.char_id).await?;
         let friends = store.delete_friends(c.char_id).await?;
         log::info!(
-            "character is really deleted. id[{}] ({} item(ns) orfaos, {} amigo(s))",
+            "character is really deleted. id[{}] ({} orphan item(s), {} friend(s))",
             c.char_id,
             items.len(),
             friends.len()
@@ -106,14 +99,14 @@ pub async fn load_character(
     }
     if expired.len() > PURGE_LIMIT {
         log::warn!(
-            "{} personagens vencidos na conta {}, o oficial so processa {PURGE_LIMIT}",
+            "{} expired characters on account {}, the official only processes {PURGE_LIMIT}",
             expired.len(),
             request.account_id
         );
     }
 
     log::info!(
-        "conta {} tem {} personagem(ns) para o socket {}",
+        "account {} has {} character(s) for socket {}",
         request.account_id,
         alive.len(),
         request.socket_id
@@ -129,10 +122,6 @@ pub const NAME_MAX_DEFAULT: usize = 0x10;
 pub const NAME_MAX_WIDE_CODE: usize = 0x18;
 pub const NAME_CHARSET_CODE_WIDE: i32 = 5;
 
-/// `CheckCharacterName` (0x4b0990). O comprimento tem de ficar em `1..=16`, ou `1..=24` quando
-/// o codigo de charset e 5 (0x4b0a36/0x4b0a3d). Cada caractere precisa ser `0-9`, `a-z` ou
-/// `A-Z` (0x4b0a72..0x4b0a91); os codigos 1 a 5 abrem faixas por idioma numa tabela de salto em
-/// 0x4b0b64, que este porte ainda nao cobre — ver a lista de pendencias.
 pub fn check_character_name(name: &str, charset_code: i32) -> bool {
     let max = if charset_code == NAME_CHARSET_CODE_WIDE {
         NAME_MAX_WIDE_CODE
@@ -197,9 +186,6 @@ pub fn create_ok(char_id: i32, class: i32, socket_id: i32) -> Vec<u8> {
     ])
 }
 
-/// Atencao a ordem: aqui o motivo vem **antes** do socket, ao contrario do delete. Confere dos
-/// dois lados — emissor em 0x468b68 e o `Disassemble("dd")` do `CreateCharacterFailurePacket`
-/// em 0x5751ab, que usa o **segundo** campo para achar o socket (0x5751ba).
 pub fn create_fail(reason: i32, socket_id: i32) -> Vec<u8> {
     gs::assemble(&[
         Field::C(replies::CREATE_CHARACTER_FAILURE_PACKET),
@@ -300,20 +286,17 @@ pub fn delete_fail(socket_id: i32, reason: i32) -> Vec<u8> {
     ])
 }
 
-/// `DeleteCharacterPacket` (0x468f40). Personagem com pledge nao pode ser apagado; builder
-/// e apagado na hora; qualquer outro recebe `temp_delete_date` e so morre de verdade quando o
-/// prazo vence, o que acontece dentro do `LoadCharacterPacket`.
 pub async fn delete_character(
     store: &Store,
     request: &DeleteRequest,
 ) -> Result<Vec<u8>, crate::db::DbError> {
     let Some(target) = store.delete_target(request.char_id).await? else {
-        log::warn!("nao achei o personagem {}", request.char_id);
+        log::warn!("Cannot find user, id[{}]", request.char_id);
         return Ok(delete_fail(request.socket_id, DELETE_FAIL_CANNOT));
     };
     if target.pledge_id != 0 {
         log::info!(
-            "personagem {} esta no pledge {}, nao da para apagar",
+            "character {} belongs to pledge {}, cannot delete",
             request.char_id,
             target.pledge_id
         );
@@ -325,14 +308,14 @@ pub async fn delete_character(
         }
         let items = store.hard_delete_character(request.char_id).await?;
         log::info!(
-            "builder {} apagado na hora, {} item(ns) orfaos",
+            "builder {} deleted on the spot, {} orphan item(s)",
             request.char_id,
             items.len()
         );
         return Ok(delete_ok(request.socket_id));
     }
     if store.mark_character_deleted(request.char_id).await? {
-        log::info!("personagem {} marcado para apagar", request.char_id);
+        log::info!("character {} marked for deletion", request.char_id);
         Ok(delete_ok(request.socket_id))
     } else {
         Ok(delete_fail(request.socket_id, DELETE_FAIL_CANNOT))
@@ -410,9 +393,6 @@ pub fn read_save_character(payload: &[u8]) -> Result<SaveCharacter, GameError> {
     Ok(save)
 }
 
-/// `SaveCharacterPacket` (0x469830). **Nao responde nada**: nem `CSocket::Send` nem `Assemble`
-/// aparecem no corpo, nem dentro do `CUser::Save` (0x4a77f0) ou do setter (0x49dcf0). Em caso de
-/// erro o unico sinal e o log.
 pub async fn save_character(store: &Store, save: &SaveCharacter) -> Result<(), crate::db::DbError> {
     if !save.is_acceptable() {
         log::warn!(
@@ -444,14 +424,6 @@ pub struct CreateInitItemsRequest {
     pub equip: [i32; EQUIP_SLOT_COUNT],
 }
 
-/// Request do `CreateInitItems` (0x469300): `"ddd"` (char_id, socket_id, count), depois `count`
-/// vezes `"d"` (item_type), depois um `"b"` de 72 bytes = 18 `item_type` por slot, com `-1`
-/// marcando vazio.
-///
-/// O oficial le `count` sem nenhum teto e sem saber o tamanho do pacote (`VDisassemble` nao
-/// recebe tamanho), o que com um `count` mentiroso o faz consumir o bloco de equipamento como se
-/// fosse lista de itens e depois ler 72 bytes alem do fim. O porte recusa o pacote nesse caso,
-/// em vez de reproduzir a leitura fora de limite — a diferenca esta registrada no README.
 pub fn read_create_init_items(payload: &[u8]) -> Result<CreateInitItemsRequest, GameError> {
     let mut r = aden_proto::Reader::new(&payload[1..]);
     let char_id = r.read_d()?;
@@ -484,13 +456,6 @@ pub fn create_init_items_reply(socket_id: i32) -> Vec<u8> {
     ])
 }
 
-/// `CreateInitItems` (0x469300). O CacheD **nao** le o `Script/setting.txt`: quem le e o
-/// L2Server (`CSetting::Load`, 0x786f00), que resolve os nomes do bloco `initial_equipment` em
-/// `item_type` e manda a lista pronta. Aqui so entra o efeito: criar cada item, equipar pelo
-/// bloco de 18 slots, salvar o personagem e registrar os atalhos iniciais.
-///
-/// A resposta e a **mesma** nos tres caminhos do oficial (sucesso, usuario inexistente,
-/// armazem inexistente): `c(5) d(socket_id)`.
 pub async fn create_init_items(
     store: &Store,
     request: &CreateInitItemsRequest,
@@ -514,7 +479,7 @@ pub async fn create_init_items(
                 INVENTORY_WAREHOUSE,
             )
             .await?;
-        log::debug!("item inicial {item_type} criado como {item_id}");
+        log::debug!("initial item {item_type} created as {item_id}");
     }
 
     for (slot, item_type) in request.equip.iter().enumerate() {
@@ -530,7 +495,6 @@ pub async fn create_init_items(
         }
     }
 
-    // `RegisterInitialShortcut` (0x4aa430) roda sempre, inclusive com a lista de itens vazia.
     if let Some(item_id) = store
         .item_of_type(
             request.char_id,
@@ -556,7 +520,7 @@ pub async fn create_init_items(
     }
 
     log::info!(
-        "{} item(ns) inicial(is) para o personagem {} (classe {class})",
+        "{} initial item(s) for character {} (class {class})",
         request.item_types.len(),
         request.char_id
     );
@@ -567,10 +531,10 @@ pub fn unimplemented(opcode: u8) -> String {
     let entry = opcodes::entry(opcode);
     match entry {
         Some(e) => format!(
-            "opcode {:#04x} {} (handler oficial {:#x}, request \"{}\") ainda nao portado",
+            "opcode {:#04x} {} (official handler {:#x}, request \"{}\") not ported yet",
             e.opcode, e.name, e.address, e.request
         ),
-        None => format!("opcode {opcode:#04x} nao existe na tabela oficial"),
+        None => format!("opcode {opcode:#04x} is not in the official table"),
     }
 }
 
@@ -580,7 +544,7 @@ mod tests {
 
     #[test]
     fn the_name_check_follows_the_official_limits() {
-        assert!(check_character_name("Heroi", 0));
+        assert!(check_character_name("Hero", 0));
         assert!(check_character_name("a", 0));
         assert!(check_character_name(&"a".repeat(16), 0));
         assert!(!check_character_name(&"a".repeat(17), 0));
@@ -602,8 +566,8 @@ mod tests {
     fn the_create_request_has_the_sixteen_fields_of_the_official_format() {
         let mut w = aden_proto::Writer::new();
         w.write_c(opcodes::CREATE_CHARACTER_PACKET);
-        w.write_s("Heroi");
-        w.write_s("conta");
+        w.write_s("Hero");
+        w.write_s("account");
         for value in [11i32, 1, 2, 3, 0, 10, 20, 30] {
             w.write_d(value);
         }
@@ -616,8 +580,8 @@ mod tests {
         assert_eq!(
             parsed,
             CreateRequest {
-                char_name: "Heroi".into(),
-                account_name: "conta".into(),
+                char_name: "Hero".into(),
+                account_name: "account".into(),
                 account_id: 11,
                 gender: 1,
                 race: 2,
@@ -642,8 +606,8 @@ mod tests {
         assert_eq!(create_ok(7, 3, 99)[0], 0x03);
         let fail = create_fail(CREATE_FAIL_FAILED, 99);
         assert_eq!(fail[0], 0x04);
-        assert_eq!(&fail[1..5], &2i32.to_le_bytes(), "motivo primeiro");
-        assert_eq!(&fail[5..9], &99i32.to_le_bytes(), "socket depois");
+        assert_eq!(&fail[1..5], &2i32.to_le_bytes(), "reason first");
+        assert_eq!(&fail[5..9], &99i32.to_le_bytes(), "socket second");
     }
 
     #[test]
@@ -778,13 +742,13 @@ mod tests {
             Character {
                 char_name: "Um".into(),
                 char_id: 1,
-                account_name: "conta".into(),
+                account_name: "account".into(),
                 ..Character::default()
             },
             Character {
                 char_name: "Dois".into(),
                 char_id: 2,
-                account_name: "conta".into(),
+                account_name: "account".into(),
                 ..Character::default()
             },
         ];
@@ -808,7 +772,7 @@ mod tests {
             w.write_d(value);
         }
         let body = w.into_bytes();
-        assert_eq!(body.len(), 1 + 41 * 4 + 6 * 8, "213 bytes na linha");
+        assert_eq!(body.len(), 1 + 41 * 4 + 6 * 8, "213 bytes on the wire");
         let save = read_save_character(&body).unwrap();
         assert_eq!((save.char_id, save.unused, save.builder), (7, 0, 1));
         assert_eq!((save.class, save.world), (10, 1));
@@ -848,7 +812,7 @@ mod tests {
             ..SaveCharacter::default()
         };
         assert!(ok.is_acceptable());
-        for mexer in [
+        for tweak in [
             |s: &mut SaveCharacter| s.hp = -0.5,
             |s: &mut SaveCharacter| s.mp = -0.5,
             |s: &mut SaveCharacter| s.max_hp = -0.5,
@@ -857,12 +821,11 @@ mod tests {
             |s: &mut SaveCharacter| s.align = -1,
             |s: &mut SaveCharacter| s.pk = -1,
         ] {
-            let mut ruim = ok.clone();
-            mexer(&mut ruim);
-            assert!(!ruim.is_acceptable());
+            let mut bad = ok.clone();
+            tweak(&mut bad);
+            assert!(!bad.is_acceptable());
         }
-        // o que o oficial NAO checa
-        for mexer in [
+        for tweak in [
             |s: &mut SaveCharacter| s.cp = -1.0,
             |s: &mut SaveCharacter| s.max_cp = -1.0,
             |s: &mut SaveCharacter| s.sp = -1,
@@ -871,9 +834,12 @@ mod tests {
             |s: &mut SaveCharacter| s.pkpardon = -1,
             |s: &mut SaveCharacter| s.xloc = -1,
         ] {
-            let mut passa = ok.clone();
-            mexer(&mut passa);
-            assert!(passa.is_acceptable(), "o oficial nao checa este campo");
+            let mut accepted = ok.clone();
+            tweak(&mut accepted);
+            assert!(
+                accepted.is_acceptable(),
+                "the official does not check this field"
+            );
         }
     }
 
@@ -926,7 +892,7 @@ mod tests {
 
     #[test]
     fn an_opcode_outside_the_official_table_is_named_as_such() {
-        assert!(unimplemented(0xff).contains("nao existe"));
+        assert!(unimplemented(0xff).contains("not in the official table"));
         assert!(unimplemented(opcodes::SAVE_CHARACTER_PACKET).contains("SaveCharacterPacket"));
     }
 }

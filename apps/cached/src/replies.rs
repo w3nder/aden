@@ -1,8 +1,3 @@
-// Gerado por scripts/cached/gen_replies.py a partir de
-// docs/evidence/cached/replies.tsv. Nao editar a mao.
-
-// A tabela inteira existe de proposito: nenhum opcode do oficial fica anonimo,
-// mesmo os que ainda nao tem handler portado.
 #![allow(dead_code)]
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1307,7 +1302,7 @@ pub fn name_of(opcode: u8) -> &'static str {
         .iter()
         .find(|e| e.opcode == opcode)
         .map(|e| e.name)
-        .unwrap_or("nao tratado pelo L2Server")
+        .unwrap_or("not handled by L2Server")
 }
 
 #[cfg(test)]
@@ -1323,6 +1318,6 @@ mod tests {
         }
         assert_eq!(name_of(CACHE_VERSION_PACKET), "CacheVersionPacket");
         assert_eq!(name_of(LOAD_CHARACTER_PACKET), "LoadCharacterPacket");
-        assert_eq!(name_of(0x12), "nao tratado pelo L2Server");
+        assert_eq!(name_of(0x12), "not handled by L2Server");
     }
 }

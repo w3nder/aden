@@ -26,11 +26,6 @@ def main():
             rows.append(row)
     seen = {}
     lines = [
-        "// Gerado por scripts/cached/gen_opcodes.py a partir de",
-        "// docs/evidence/cached/opcodes.tsv. Nao editar a mao.",
-        "",
-        "// A tabela inteira existe de proposito: nenhum opcode do oficial fica anonimo,",
-        "// mesmo os que ainda nao tem handler portado.",
         "#![allow(dead_code)]",
         "",
         "#[derive(Debug, Clone, Copy, PartialEq, Eq)]",

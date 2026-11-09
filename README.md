@@ -97,6 +97,34 @@ cliente C4 ──XOR 656────────▶ l2server ◀──▶ cached
 | `comm` | `L2Comm.exe` | 111 funções |
 | `logd` | `L2LogD.exe` | 74 funções |
 
+## Como rodar o servidor
+
+As credenciais saem do ambiente — nunca da linha de comando e nunca do repo:
+
+```sh
+export ADEN_PG_USER=<usuario>
+export PGPASSWORD=<senha>
+
+./run.sh conta <seunome>   # cria ou libera a conta, pede a senha sem eco
+./run.sh                   # sobe cached, authd e l2server e segue os logs
+./run.sh parar
+```
+
+Portas, as mesmas do C4 oficial: **2106** cliente no login, **2104** canal interno,
+**7777** cliente no jogo, **2010** cached. No cliente C4, aponte o host para `127.0.0.1`.
+
+O que já funciona pelo cliente: login, lista de servidores, entrada no jogo, lista de
+personagens vinda do PostgreSQL, apagar e restaurar personagem. Criar personagem ainda não,
+porque falta o leitor do `Script/setting.txt` no lado do `l2server` — ver
+[`docs/plano.md`](docs/plano.md).
+
+Se o banco ainda não existir:
+
+```sh
+export ADEN_PG_CONTAINER=<container>   # se o PostgreSQL estiver em docker
+scripts/db_apply.sh --recreate
+```
+
 ## Como rodar os testes
 
 ```sh

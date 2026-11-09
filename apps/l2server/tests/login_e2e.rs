@@ -94,7 +94,7 @@ impl Client {
                     std::thread::sleep(Duration::from_millis(20));
                     let _ = e;
                 }
-                Err(e) => panic!("l2server nao aceitou conexao: {e}"),
+                Err(e) => panic!("l2server refused the connection: {e}"),
             }
         }
     }
@@ -216,7 +216,7 @@ fn the_server_announces_itself_to_the_auth_daemon() {
     assert_eq!(
         h.auth.read(),
         gs::server_version(game::PROTOCOL_VERSION),
-        "a versao anunciada e a revisao 656 do binario"
+        "the announced version is revision 656 from the binary"
     );
     let load = h.auth.read();
     assert_eq!(load[0], gs::GS_USER_NUM);
@@ -227,13 +227,13 @@ fn the_server_announces_itself_to_the_auth_daemon() {
 #[test]
 fn about_to_play_is_answered_with_a_fresh_one_time_key() {
     let mut h = start();
-    h.auth.send(&about_to_play(4711, "conta"));
+    h.auth.send(&about_to_play(4711, "account"));
     let reply = h.auth.read_opcode(gs::GS_REQUEST_LOGIN);
     assert_eq!(&reply[1..5], &4711i32.to_le_bytes());
     assert_eq!(
         &reply[5..9],
         &1i32.to_le_bytes(),
-        "o primeiro key do processo e 1, como o contador global do L2OFF"
+        "the first key of the process is 1, like the L2OFF global counter"
     );
 
     h.auth.send(&about_to_play(4712, "outra"));
@@ -245,7 +245,7 @@ fn about_to_play_is_answered_with_a_fresh_one_time_key() {
 #[test]
 fn the_full_path_reaches_character_selection() {
     let mut h = start();
-    h.auth.send(&about_to_play(4711, "conta"));
+    h.auth.send(&about_to_play(4711, "account"));
     let granted = h.auth.read_opcode(gs::GS_REQUEST_LOGIN);
     let one_time_key = i32::from_le_bytes(granted[5..9].try_into().unwrap());
 
@@ -253,10 +253,10 @@ fn the_full_path_reaches_character_selection() {
     let key = client.handshake(game::PROTOCOL_VERSION);
     assert_eq!(key.len(), game::KEY_PACKET_LEN);
     assert_eq!(key[0], game::S_KEY_PACKET);
-    assert_eq!(key[1], 1, "a versao bate, o segundo byte e 1");
+    assert_eq!(key[1], 1, "the version matches, the second byte is 1");
     assert_eq!(&key[6..10], &1i32.to_le_bytes());
 
-    client.auth_login("conta", 4711, one_time_key);
+    client.auth_login("account", 4711, one_time_key);
 
     let request = h.cached.read_opcode(cached::DB_LOAD_CHARACTER);
     assert_eq!(&request[1..5], &4711i32.to_le_bytes());
@@ -267,7 +267,7 @@ fn the_full_path_reaches_character_selection() {
     assert_eq!(&playing[5..9], &101i32.to_le_bytes());
     assert_eq!(&playing[9..13], &202i32.to_le_bytes());
 
-    let block = one_character("Heroi", 777, "conta");
+    let block = one_character("Hero", 777, "account");
     h.cached.send(&cached::character_list(
         socket_id,
         1,
@@ -279,20 +279,20 @@ fn the_full_path_reaches_character_selection() {
     let list = client.read();
     assert_eq!(list[0], game::S_CHAR_SELECT_INFO);
     assert_eq!(&list[1..5], &1i32.to_le_bytes());
-    assert_eq!(&list[5..], &block[..], "o bloco do CacheD segue intacto");
+    assert_eq!(&list[5..], &block[..], "o block do CacheD segue intacto");
     assert_eq!(game::char_ids(&list[5..], 1).unwrap(), vec![777]);
 }
 
 #[test]
 fn a_wrong_one_time_key_is_refused_and_nothing_reaches_cached() {
     let mut h = start();
-    h.auth.send(&about_to_play(4711, "conta"));
+    h.auth.send(&about_to_play(4711, "account"));
     let granted = h.auth.read_opcode(gs::GS_REQUEST_LOGIN);
     let one_time_key = i32::from_le_bytes(granted[5..9].try_into().unwrap());
 
     let mut client = Client::connect(h.client_port);
     client.handshake(game::PROTOCOL_VERSION);
-    client.auth_login("conta", 4711, one_time_key + 1);
+    client.auth_login("account", 4711, one_time_key + 1);
     assert_eq!(client.read(), vec![0x14]);
 
     h.cached
@@ -308,7 +308,7 @@ fn an_account_that_never_got_permission_is_refused() {
     let mut h = start();
     let mut client = Client::connect(h.client_port);
     client.handshake(game::PROTOCOL_VERSION);
-    client.auth_login("conta", 4711, 1);
+    client.auth_login("account", 4711, 1);
     assert_eq!(client.read(), vec![0x14]);
     let _ = &mut h.auth;
 }
@@ -327,13 +327,13 @@ fn the_wrong_protocol_clears_the_flag_and_closes_the_link() {
 #[test]
 fn a_second_login_of_the_same_account_kicks_the_first() {
     let mut h = start();
-    h.auth.send(&about_to_play(4711, "conta"));
+    h.auth.send(&about_to_play(4711, "account"));
     let granted = h.auth.read_opcode(gs::GS_REQUEST_LOGIN);
     let one_time_key = i32::from_le_bytes(granted[5..9].try_into().unwrap());
 
     let mut first = Client::connect(h.client_port);
     first.handshake(game::PROTOCOL_VERSION);
-    first.auth_login("conta", 4711, one_time_key);
+    first.auth_login("account", 4711, one_time_key);
     let request = h.cached.read_opcode(cached::DB_LOAD_CHARACTER);
     let socket_id = i32::from_le_bytes(request[5..9].try_into().unwrap());
     h.cached.send(&cached::character_list(
@@ -345,7 +345,7 @@ fn a_second_login_of_the_same_account_kicks_the_first() {
     ));
     assert_eq!(first.read()[0], game::S_CHAR_SELECT_INFO);
 
-    h.auth.send(&about_to_play(4711, "conta"));
+    h.auth.send(&about_to_play(4711, "account"));
     let refused = h.auth.read_opcode(gs::GS_PLAY_FAIL);
     assert_eq!(refused[1], 0x0e);
     assert_eq!(&refused[2..6], &4711i32.to_le_bytes());

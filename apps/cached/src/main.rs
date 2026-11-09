@@ -42,7 +42,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .unwrap_or_else(|| PathBuf::from("apps/cached/cached.toml"));
     let config = Config::load(&path)?;
     log::info!(
-        "config {} | revisao do cache {} | {} opcodes na tabela oficial",
+        "config {} | cache revision {} | {} opcodes in the official table",
         path.display(),
         handlers::PROTOCOL_REVISION,
         opcodes::COUNT
@@ -56,7 +56,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
 
     let listener = TcpListener::bind(&config.net.bind).await?;
-    log::info!("escutando em {}", config.net.bind);
+    log::info!("listening on {}", config.net.bind);
     loop {
         let (stream, peer) = listener.accept().await?;
         let ctx = Arc::clone(&ctx);
@@ -70,7 +70,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 async fn serve(stream: TcpStream, peer: SocketAddr, ctx: Arc<Ctx>) -> Result<(), ServeError> {
     stream.set_nodelay(true)?;
-    log::info!("{peer}: servidor conectado");
+    log::info!("{peer}: server connected");
     let (mut reader, mut writer) = stream.into_split();
     loop {
         let mut header = [0u8; gs::HEADER];
@@ -98,7 +98,7 @@ async fn handle(ctx: &Arc<Ctx>, opcode: u8, payload: &[u8]) -> Result<Vec<Vec<u8
         opcodes::CACHE_VERSION_PACKET => {
             let (server, reply) = handlers::cache_version(payload)?;
             if handlers::version_matches(server) {
-                log::info!("protocolo do cache conferido: {server}");
+                log::info!("cache protocol matched: {server}");
             } else {
                 log::warn!(
                     "Cache protocol [SERVER:{server}] [CACHED:{}]",
@@ -137,19 +137,19 @@ async fn handle(ctx: &Arc<Ctx>, opcode: u8, payload: &[u8]) -> Result<Vec<Vec<u8
         opcodes::REQUEST_RESTORE_CHARACTER => {
             let char_id = handlers::read_single_char_id(payload)?;
             let restored = ctx.store.restore_character(char_id).await?;
-            log::info!("restaurar personagem {char_id}: {restored}");
+            log::info!("restore character {char_id}: {restored}");
             Ok(Vec::new())
         }
         opcodes::REQUEST_CHARACTER_LOGIN => {
             let request = handlers::read_character_login(payload)?;
             let logged = ctx.store.character_login(request.char_id).await?;
-            log::info!("login do personagem {}: {logged}", request.char_id);
+            log::info!("character {} login: {logged}", request.char_id);
             Ok(Vec::new())
         }
         opcodes::REQUEST_CHARACTER_LOGOUT => {
             let char_id = handlers::read_character_logout(payload)?;
             let seconds = ctx.store.character_logout(char_id).await?;
-            log::info!("logout do personagem {char_id} depois de {seconds}s");
+            log::info!("character {char_id} logout after {seconds}s");
             Ok(Vec::new())
         }
         other => {

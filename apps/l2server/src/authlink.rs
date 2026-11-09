@@ -124,17 +124,14 @@ impl Channel {
         }
     }
 
-    /// `DeleteCharacterSuccessPacket` (0x575390) e `DeleteCharacterFailurePacket` (0x575670):
-    /// os dois avisam o cliente e **pedem a lista de novo** (chamadas a `CDB::RequestLoadChar`
-    /// em 0x575536 e 0x575822).
     fn delete_answered(&self, payload: &[u8], ok: bool) {
         let mut fields = Fields::after_opcode(payload);
         let Ok(socket_id) = fields.d() else {
-            return log::warn!("resposta de delete sem socket");
+            return log::warn!("delete reply without a socket");
         };
         let reason = if ok { 0 } else { fields.d().unwrap_or(0) };
         let Some(mailbox) = self.world.mailbox_of(socket_id) else {
-            return log::warn!("delete respondeu para o socket {socket_id}, que ja foi");
+            return log::warn!("delete answered for socket {socket_id}, which is gone");
         };
         let body = if ok {
             game::char_delete_ok()
@@ -161,7 +158,7 @@ impl Channel {
         let count = list.count.max(0) as usize;
         match game::char_ids(list.block, count) {
             Ok(ids) => {
-                log::info!("socket {} tem os personagens {ids:?}", list.socket_id);
+                log::info!("socket {} has characters {ids:?}", list.socket_id);
                 self.world.remember_char_ids(list.socket_id, ids);
             }
             Err(e) => return log::warn!("cached character block: {e}"),

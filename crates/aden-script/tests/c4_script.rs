@@ -77,12 +77,15 @@ fn pch_inteiro() {
     ] {
         let (path, body) = load(file);
         let pch = Pch::parse(&path, &body).unwrap();
-        assert!(!pch.is_empty(), "{file}: vazio");
+        assert!(!pch.is_empty(), "{file}: empty");
         print!("{file}: {} simbolos", pch.len());
         if !pch.anomalies().is_empty() {
-            print!(" ({} anomalias no dado oficial)", pch.anomalies().len());
+            print!(
+                " ({} anomalies in the official data)",
+                pch.anomalies().len()
+            );
             for a in pch.anomalies() {
-                print!("\n    linha {}: {} -> `{}`", a.line, a.reason, a.raw.trim());
+                print!("\n    line {}: {} -> `{}`", a.line, a.reason, a.raw.trim());
             }
         }
         println!();

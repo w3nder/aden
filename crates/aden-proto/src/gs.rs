@@ -276,13 +276,13 @@ mod tests {
 
     #[test]
     fn about_to_play_round_trips_through_its_reader() {
-        let payload = about_to_play(4711, b"conta", 60, 0x30, 7, 1200);
+        let payload = about_to_play(4711, b"account", 60, 0x30, 7, 1200);
         assert_eq!(payload[0], AUTH_ABOUT_TO_PLAY);
         assert_eq!(
             AboutToPlay::read(&payload).unwrap(),
             AboutToPlay {
                 account_id: 4711,
-                account_name: b"conta".to_vec(),
+                account_name: b"account".to_vec(),
                 left_time: 60,
                 flags: 0x30,
                 extra: 7,
@@ -299,7 +299,7 @@ mod tests {
 
     #[test]
     fn about_to_play_refuses_a_truncated_payload() {
-        let payload = about_to_play(1, b"conta", 0, 0, 0, 0);
+        let payload = about_to_play(1, b"account", 0, 0, 0, 0);
         assert_eq!(
             AboutToPlay::read(&payload[..payload.len() - 1]),
             Err(GsError::Eof)

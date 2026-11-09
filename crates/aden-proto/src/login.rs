@@ -317,13 +317,13 @@ mod tests {
 
     #[test]
     fn auth_login_round_trips_with_the_client_shape() {
-        let body = auth_login_request(b"Conta", b"segredo");
+        let body = auth_login_request(b"Account", b"segredo");
         assert_eq!(body.len(), AUTH_LOGIN_LEN);
         assert_eq!(body[AUTH_LOGIN_LEN - 1], 8);
         assert_eq!(
             read_request(&body).unwrap(),
             Request::AuthLogin {
-                account: "conta".to_owned(),
+                account: "account".to_owned(),
                 password: b"segredo".to_vec(),
             }
         );

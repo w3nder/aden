@@ -1,8 +1,3 @@
-// Gerado por scripts/cached/gen_opcodes.py a partir de
-// docs/evidence/cached/opcodes.tsv. Nao editar a mao.
-
-// A tabela inteira existe de proposito: nenhum opcode do oficial fica anonimo,
-// mesmo os que ainda nao tem handler portado.
 #![allow(dead_code)]
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1781,7 +1776,7 @@ pub fn entry(opcode: u8) -> Option<&'static Entry> {
 }
 
 pub fn name_of(opcode: u8) -> &'static str {
-    entry(opcode).map(|e| e.name).unwrap_or("desconhecido")
+    entry(opcode).map(|e| e.name).unwrap_or("unknown")
 }
 
 #[cfg(test)]
@@ -1804,6 +1799,6 @@ mod tests {
     fn lookup_answers_for_a_known_opcode_and_refuses_the_rest() {
         assert_eq!(name_of(LOAD_CHARACTER_PACKET), "LoadCharacterPacket");
         assert_eq!(entry(0xff), None);
-        assert_eq!(name_of(0xff), "desconhecido");
+        assert_eq!(name_of(0xff), "unknown");
     }
 }

@@ -6,6 +6,23 @@ Leia, nesta ordem:
 2. `docs/plano.md` — **documento de retomada**: material disponível, fases, e o próximo passo.
 3. A evidência da área em que vai mexer, em `docs/evidence/`.
 
+## Regras de codigo (nao negociaveis)
+
+1. **Rust em ingles.** Identificador, string de log, mensagem de erro, nome de teste, mensagem de
+   assert: tudo em ingles. Portugues vive em `docs/`, em commit e na conversa — nunca em `.rs`.
+2. **Zero comentario em `.rs`.** Nem `//`, nem `///`, nem `//!`. A evidencia de onde cada campo
+   saiu vai para `docs/evidence/`, com endereco. Se o codigo precisa de comentario para ser
+   entendido, o nome esta errado.
+3. **Credencial so pelo ambiente.** Nunca no repo, nunca na linha de comando, nunca em log.
+4. Depois de qualquer mudanca: `cargo fmt --all`, `cargo clippy --workspace --all-targets` sem
+   nenhum aviso, e a suite inteira verde.
+
+Varredura rapida antes de commitar:
+
+```sh
+grep -rn "//" --include="*.rs" crates apps | grep -v 'starts_with("//")' | grep -v '://'
+```
+
 ## Regra número um: porte real, nada inventado
 
 Ordem de autoridade, sem exceção:

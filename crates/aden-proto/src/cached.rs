@@ -1,6 +1,12 @@
 use crate::gs::{Field, Fields, GsError, assemble};
 
 pub const DB_LOAD_CHARACTER: u8 = 0x01;
+pub const DB_CREATE_CHARACTER: u8 = 0x02;
+pub const DB_DELETE_CHARACTER: u8 = 0x0a;
+pub const DB_CREATE_CHARACTER_OK: u8 = 0x03;
+pub const DB_CREATE_CHARACTER_FAIL: u8 = 0x04;
+pub const DB_DELETE_CHARACTER_OK: u8 = 0x06;
+pub const DB_DELETE_CHARACTER_FAIL: u8 = 0x07;
 pub const DB_OPCODE_MAX: u8 = 0xff;
 pub const WEEK_TIME_STAMP_LEN: usize = 16;
 
@@ -8,6 +14,17 @@ pub fn request_load_char(account_id: i32, socket_id: i32) -> Vec<u8> {
     assemble(&[
         Field::C(DB_LOAD_CHARACTER),
         Field::D(account_id),
+        Field::D(socket_id),
+    ])
+}
+
+/// `CDB::RequestDeleteChar(nAccountID, nCharID, pSocket)` (L2Server 0x51ddb0). A ordem dos tres
+/// confere com o parse do CacheD em 0x468fee.
+pub fn request_delete_char(account_id: i32, char_id: i32, socket_id: i32) -> Vec<u8> {
+    assemble(&[
+        Field::C(DB_DELETE_CHARACTER),
+        Field::D(account_id),
+        Field::D(char_id),
         Field::D(socket_id),
     ])
 }
@@ -68,6 +85,14 @@ mod tests {
         assert_eq!(
             request_load_char(4711, 3),
             vec![DB_LOAD_CHARACTER, 0x67, 0x12, 0, 0, 3, 0, 0, 0]
+        );
+    }
+
+    #[test]
+    fn the_delete_request_matches_the_official_three_field_order() {
+        assert_eq!(
+            request_delete_char(11, 22, 33),
+            vec![DB_DELETE_CHARACTER, 11, 0, 0, 0, 22, 0, 0, 0, 33, 0, 0, 0]
         );
     }
 

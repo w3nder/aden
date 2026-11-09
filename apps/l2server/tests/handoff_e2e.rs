@@ -27,6 +27,10 @@ fn env(name: &str) -> Option<String> {
 }
 
 fn psql(sql: &str) {
+    psql_q(sql);
+}
+
+fn psql_q(sql: &str) -> String {
     let user = env("ADEN_PG_USER").unwrap_or_else(|| "postgres".into());
     let db = env("ADEN_PG_DB").unwrap_or_else(|| "lineage".into());
     let secret = env("PGPASSWORD").unwrap_or_default();
@@ -58,6 +62,7 @@ fn psql(sql: &str) {
         "{sql}\n{}",
         String::from_utf8_lossy(&out.stderr)
     );
+    String::from_utf8_lossy(&out.stdout).trim().to_owned()
 }
 
 fn seed_account() {
@@ -286,6 +291,10 @@ fn start_trio(account: &str, uid: i32) -> (Trio, Vec<Process>) {
 }
 
 fn walk_to_character_selection(trio: &Trio, account: &str, uid: i32) -> Vec<u8> {
+    walk_and_keep(trio, account, uid).read()
+}
+
+fn walk_and_keep(trio: &Trio, account: &str, uid: i32) -> GameClient {
     let mut client = LoginClient::connect(trio.auth_client_port);
     let init = client.read_raw();
     assert_eq!(init[0], login::S_INIT);
@@ -329,7 +338,7 @@ fn walk_to_character_selection(trio: &Trio, account: &str, uid: i32) -> Vec<u8> 
         auth.extend_from_slice(&value.to_le_bytes());
     }
     game_client.send(&auth);
-    game_client.read()
+    game_client
 }
 
 #[test]
@@ -405,6 +414,86 @@ fn the_three_processes_deliver_a_character_from_postgres() {
     assert_eq!(r.read_d().unwrap(), 1, "e o ultimo usado");
     assert_eq!(r.read_c().unwrap(), 5, "o enchant da arma");
     assert_eq!(r.remaining(), 0, "o bloco acaba exatamente aqui");
+}
+
+#[test]
+#[ignore]
+fn the_client_can_delete_a_character_by_slot() {
+    let account = "aden_del";
+    let uid = 990_005;
+    seed_named_account(account, uid);
+    psql(&format!(
+        "DELETE FROM lin2world.user_item WHERE char_id IN (990501, 990502);
+         DELETE FROM lin2world.user_data WHERE char_id IN (990501, 990502);
+         INSERT INTO lin2world.user_data
+           (char_id, char_name, account_id, account_name, gender, race, class, world,
+            xloc, yloc, zloc, hp, mp, max_hp, max_mp, sp, exp, lev, align,
+            pledge_id, builder, login)
+         VALUES (990501, 'DelPrimeiro', {uid}, '{account}', 0, 0, 0, 0, 1, 2, 3,
+                 10, 10, 10, 10, 0, 0, 1, 0, 0, 0, now()),
+                (990502, 'DelSegundo', {uid}, '{account}', 0, 0, 0, 0, 1, 2, 3,
+                 10, 10, 10, 10, 0, 0, 1, 0, 0, 0, now())"
+    ));
+
+    let (trio, _running) = start_trio(account, uid);
+    let mut game_client = walk_and_keep(&trio, account, uid);
+    let first = game_client.read();
+    assert_eq!(first[0], game::S_CHAR_SELECT_INFO);
+    assert_eq!(&first[1..5], &2i32.to_le_bytes());
+
+    let mut body = vec![game::C_CHARACTER_DELETE];
+    body.extend_from_slice(&1i32.to_le_bytes());
+    game_client.send(&body);
+
+    assert_eq!(
+        game_client.read(),
+        vec![game::S_CHAR_DELETE_OK],
+        "o oficial manda c(0x23) sem corpo"
+    );
+    let refreshed = game_client.read();
+    assert_eq!(
+        refreshed[0],
+        game::S_CHAR_SELECT_INFO,
+        "depois do delete o servidor pede a lista de novo"
+    );
+    assert_eq!(&refreshed[1..5], &2i32.to_le_bytes(), "delete e adiado");
+    assert_eq!(
+        psql_q(
+            "SELECT temp_delete_date IS NOT NULL FROM lin2world.user_data \
+                WHERE char_id = 990502"
+        ),
+        "t",
+        "o slot 1 e o segundo personagem"
+    );
+    assert_eq!(
+        psql_q(
+            "SELECT temp_delete_date IS NULL FROM lin2world.user_data \
+                WHERE char_id = 990501"
+        ),
+        "t"
+    );
+}
+
+#[test]
+#[ignore]
+fn deleting_a_slot_that_does_not_exist_is_refused() {
+    let account = "aden_del2";
+    let uid = 990_006;
+    seed_named_account(account, uid);
+    psql(&format!(
+        "DELETE FROM lin2world.user_data WHERE account_id = {uid}"
+    ));
+    let (trio, _running) = start_trio(account, uid);
+    let mut game_client = walk_and_keep(&trio, account, uid);
+    assert_eq!(
+        game_client.read(),
+        vec![game::S_CHAR_SELECT_INFO, 0, 0, 0, 0]
+    );
+
+    let mut body = vec![game::C_CHARACTER_DELETE];
+    body.extend_from_slice(&0i32.to_le_bytes());
+    game_client.send(&body);
+    assert_eq!(game_client.read(), game::char_delete_fail(1));
 }
 
 #[test]

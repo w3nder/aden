@@ -50,6 +50,11 @@ pub enum Outbound {
 
 pub type Mailbox = UnboundedSender<Outbound>;
 
+#[derive(Debug, Clone, Default)]
+pub struct Lobby {
+    pub char_ids: Vec<i32>,
+}
+
 #[derive(Debug, Clone)]
 pub struct Session {
     pub socket_id: i32,
@@ -64,6 +69,8 @@ pub struct World {
     pending: Mutex<FxHashMap<i32, Pending>>,
     by_account: Mutex<FxHashMap<i32, Session>>,
     by_socket: Mutex<FxHashMap<i32, Mailbox>>,
+    lobby: Mutex<FxHashMap<i32, Lobby>>,
+    account_of_socket: Mutex<FxHashMap<i32, i32>>,
 }
 
 impl World {
@@ -133,6 +140,11 @@ impl World {
 
     pub fn close_socket(&self, socket_id: i32, account_id: Option<i32>) {
         self.by_socket.lock().expect("sockets").remove(&socket_id);
+        self.lobby.lock().expect("lobby").remove(&socket_id);
+        self.account_of_socket
+            .lock()
+            .expect("account_of_socket")
+            .remove(&socket_id);
         if let Some(account_id) = account_id {
             let mut by_account = self.by_account.lock().expect("sessions");
             if by_account
@@ -142,6 +154,39 @@ impl World {
                 by_account.remove(&account_id);
             }
         }
+    }
+
+    pub fn remember_char_ids(&self, socket_id: i32, char_ids: Vec<i32>) {
+        self.lobby
+            .lock()
+            .expect("lobby")
+            .insert(socket_id, Lobby { char_ids });
+    }
+
+    pub fn char_id_at(&self, socket_id: i32, slot: i32) -> Option<i32> {
+        if slot < 0 {
+            return None;
+        }
+        self.lobby
+            .lock()
+            .expect("lobby")
+            .get(&socket_id)
+            .and_then(|l| l.char_ids.get(slot as usize).copied())
+    }
+
+    pub fn remember_account(&self, socket_id: i32, account_id: i32) {
+        self.account_of_socket
+            .lock()
+            .expect("account_of_socket")
+            .insert(socket_id, account_id);
+    }
+
+    pub fn account_of(&self, socket_id: i32) -> Option<i32> {
+        self.account_of_socket
+            .lock()
+            .expect("account_of_socket")
+            .get(&socket_id)
+            .copied()
     }
 
     pub fn players(&self) -> u16 {
@@ -235,6 +280,30 @@ mod tests {
         assert_eq!(world.session_of(9).unwrap().socket_id, 2);
         world.close_socket(2, Some(9));
         assert!(world.session_of(9).is_none());
+    }
+
+    #[test]
+    fn the_slot_index_translates_to_the_char_id_of_the_list() {
+        let world = World::new();
+        world.remember_char_ids(3, vec![10, 20, 30]);
+        assert_eq!(world.char_id_at(3, 0), Some(10));
+        assert_eq!(world.char_id_at(3, 2), Some(30));
+        assert_eq!(world.char_id_at(3, 3), None);
+        assert_eq!(world.char_id_at(3, -1), None);
+        assert_eq!(world.char_id_at(9, 0), None);
+    }
+
+    #[test]
+    fn closing_a_socket_forgets_its_lobby() {
+        let world = World::new();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        world.open_socket(3, tx);
+        world.remember_char_ids(3, vec![10]);
+        world.remember_account(3, 77);
+        assert_eq!(world.account_of(3), Some(77));
+        world.close_socket(3, None);
+        assert_eq!(world.char_id_at(3, 0), None);
+        assert_eq!(world.account_of(3), None);
     }
 
     #[test]

@@ -161,7 +161,10 @@ fila imediata é 0x05 `CreateInitItems`, 0x04 `LoadItemsPacket`, 0x08 `SaveChara
 faxina dos personagens com prazo de delete vencido dentro do `LoadCharacterPacket`.
 Pendência pontual do 0x02: as faixas de caractere por idioma da tabela de salto em 0x4b0b64
 (`CheckCharacterName` com `code` de 1 a 5) — o porte hoje só cobre o `code` 0, ASCII.
-**Prova pendente:** `killer` lista, cria e entra.
+No `l2server` o fluxo de delete já vai ponta a ponta: o cliente manda o **índice do slot**
+(opcode 0x0c), o servidor traduz para `char_id` com a lista que guardou, pede ao CacheD, devolve
+`c(0x23)` ou `c(0x24) d(motivo)` e **pede a lista de novo** — nos dois casos, como o oficial faz.
+**Prova pendente do resto:** `killer` lista, cria e entra.
 
 ### F4 — Mundo mínimo
 

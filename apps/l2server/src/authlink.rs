@@ -89,6 +89,11 @@ impl Channel {
         log::info!("auth asked to kick account {account_id}");
     }
 
+    pub fn request_delete_char(&self, account_id: i32, char_id: i32, socket_id: i32) -> bool {
+        self.cached
+            .send(cached::request_delete_char(account_id, char_id, socket_id))
+    }
+
     pub fn request_char_list(&self, account_id: i32, socket_id: i32) -> bool {
         self.cached
             .send(cached::request_load_char(account_id, socket_id))
@@ -108,8 +113,33 @@ impl Channel {
     pub fn handle_cached(&self, payload: Vec<u8>) {
         match gs::opcode(&payload, cached::DB_OPCODE_MAX) {
             Ok(cached::DB_LOAD_CHARACTER) => self.character_list(&payload),
+            Ok(cached::DB_DELETE_CHARACTER_OK) => self.delete_answered(&payload, true),
+            Ok(cached::DB_DELETE_CHARACTER_FAIL) => self.delete_answered(&payload, false),
             Ok(other) => log::debug!("cached opcode {other:#04x} ignored"),
             Err(e) => log::warn!("cached: {e}"),
+        }
+    }
+
+    /// `DeleteCharacterSuccessPacket` (0x575390) e `DeleteCharacterFailurePacket` (0x575670):
+    /// os dois avisam o cliente e **pedem a lista de novo** (chamadas a `CDB::RequestLoadChar`
+    /// em 0x575536 e 0x575822).
+    fn delete_answered(&self, payload: &[u8], ok: bool) {
+        let mut fields = Fields::after_opcode(payload);
+        let Ok(socket_id) = fields.d() else {
+            return log::warn!("resposta de delete sem socket");
+        };
+        let reason = if ok { 0 } else { fields.d().unwrap_or(0) };
+        let Some(mailbox) = self.world.mailbox_of(socket_id) else {
+            return log::warn!("delete respondeu para o socket {socket_id}, que ja foi");
+        };
+        let body = if ok {
+            game::char_delete_ok()
+        } else {
+            game::char_delete_fail(reason)
+        };
+        let _ = mailbox.send(Outbound::Packet(body));
+        if let Some(account_id) = self.world.account_of(socket_id) {
+            self.request_char_list(account_id, socket_id);
         }
     }
 
@@ -126,7 +156,10 @@ impl Channel {
         };
         let count = list.count.max(0) as usize;
         match game::char_ids(list.block, count) {
-            Ok(ids) => log::info!("socket {} has characters {ids:?}", list.socket_id),
+            Ok(ids) => {
+                log::info!("socket {} tem os personagens {ids:?}", list.socket_id);
+                self.world.remember_char_ids(list.socket_id, ids);
+            }
             Err(e) => return log::warn!("cached character block: {e}"),
         }
         let _ = mailbox.send(Outbound::Packet(game::char_select_info(

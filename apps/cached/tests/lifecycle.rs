@@ -88,8 +88,19 @@ fn seed() -> Fixture {
     let (account, uid) = (&f.account, f.uid);
     let (char_id, pledge_char_id, builder_char_id) = (f.free, f.pledged, f.builder);
     let item_id = f.builder + 1000;
+    // Apaga tudo da conta, nao so os tres ids conhecidos: o contador de fixture reinicia a
+    // cada execucao, entao sem isso sobra personagem da rodada anterior.
     psql(&format!(
-        "DELETE FROM lin2world.user_deleted WHERE char_id IN ({char_id}, {pledge_char_id}, {builder_char_id});
+        "DELETE FROM lin2world.user_deleted WHERE char_id IN
+           (SELECT char_id FROM lin2world.user_data WHERE account_id = {uid});
+         DELETE FROM lin2world.user_history WHERE char_id IN
+           (SELECT char_id FROM lin2world.user_data WHERE account_id = {uid});
+         DELETE FROM lin2world.quest WHERE char_id IN
+           (SELECT char_id FROM lin2world.user_data WHERE account_id = {uid});
+         DELETE FROM lin2world.user_item WHERE char_id IN
+           (SELECT char_id FROM lin2world.user_data WHERE account_id = {uid});
+         DELETE FROM lin2world.user_data WHERE account_id = {uid};
+         DELETE FROM lin2world.user_deleted WHERE char_id IN ({char_id}, {pledge_char_id}, {builder_char_id});
          DELETE FROM lin2world.user_item WHERE char_id IN ({char_id}, {pledge_char_id}, {builder_char_id});
          DELETE FROM lin2world.user_data WHERE char_id IN ({char_id}, {pledge_char_id}, {builder_char_id});
          DELETE FROM lin2db.user_account WHERE uid = {uid};

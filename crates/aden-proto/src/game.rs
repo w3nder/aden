@@ -2,9 +2,16 @@ use crate::wire::{Reader, Writer};
 
 pub const C_PROTOCOL_VERSION: u8 = 0x00;
 pub const C_AUTH_LOGIN: u8 = 0x08;
+pub const C_CHARACTER_CREATE: u8 = 0x0b;
+pub const C_CHARACTER_DELETE: u8 = 0x0c;
+pub const C_CHARACTER_RESTORE: u8 = 0x5d;
 
 pub const S_KEY_PACKET: u8 = 0x00;
 pub const S_CHAR_SELECT_INFO: u8 = 0x13;
+pub const S_CHAR_CREATE_OK: u8 = 0x19;
+pub const S_CHAR_CREATE_FAIL: u8 = 0x1a;
+pub const S_CHAR_DELETE_OK: u8 = 0x23;
+pub const S_CHAR_DELETE_FAIL: u8 = 0x24;
 pub const S_KICK_DUAL_LOGIN: u8 = 0xaf;
 
 pub const KEY_PACKET_LEN: usize = 14;
@@ -39,6 +46,42 @@ pub fn key_packet(version_ok: bool, seed: u32, tail: i32) -> Vec<u8> {
     w.write_d(1);
     w.write_d(tail);
     w.into_bytes()
+}
+
+pub fn char_create_ok() -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_CHAR_CREATE_OK);
+    w.write_d(1);
+    w.into_bytes()
+}
+
+pub fn char_create_fail(reason: i32) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_CHAR_CREATE_FAIL);
+    w.write_d(reason);
+    w.into_bytes()
+}
+
+pub fn char_delete_ok() -> Vec<u8> {
+    vec![S_CHAR_DELETE_OK]
+}
+
+pub fn char_delete_fail(reason: i32) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_CHAR_DELETE_FAIL);
+    w.write_d(reason);
+    w.into_bytes()
+}
+
+/// O cliente manda o **indice do slot** na lista, nao o `char_id`; quem traduz e o servidor,
+/// com a lista que guardou ao repassar o `CharSelectInfo` (handler do cliente 0x85f720,
+/// `Disassemble("d")` em 0x85f83e).
+pub fn read_character_slot(body: &[u8]) -> Result<i32, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != C_CHARACTER_DELETE {
+        return Err(GameError::Unexpected(opcode));
+    }
+    Ok(Reader::new(&body[1..]).read_d()?)
 }
 
 pub fn kick_dual_login() -> Vec<u8> {
@@ -300,6 +343,27 @@ mod tests {
         assert_eq!(body[0], S_CHAR_SELECT_INFO);
         assert_eq!(&body[1..5], &2i32.to_le_bytes());
         assert_eq!(&body[5..], &block);
+    }
+
+    #[test]
+    fn the_lobby_replies_match_the_official_opcodes() {
+        assert_eq!(char_create_ok(), vec![0x19, 1, 0, 0, 0]);
+        assert_eq!(char_create_fail(2), vec![0x1a, 2, 0, 0, 0]);
+        assert_eq!(char_delete_ok(), vec![0x23]);
+        assert_eq!(char_delete_fail(7), vec![0x24, 7, 0, 0, 0]);
+    }
+
+    #[test]
+    fn the_delete_request_carries_a_slot_index() {
+        let mut w = Writer::new();
+        w.write_c(C_CHARACTER_DELETE);
+        w.write_d(2);
+        assert_eq!(read_character_slot(&w.into_bytes()).unwrap(), 2);
+        assert_eq!(read_character_slot(&[]), Err(GameError::Empty));
+        assert_eq!(
+            read_character_slot(&[C_CHARACTER_CREATE, 0, 0, 0, 0]),
+            Err(GameError::Unexpected(C_CHARACTER_CREATE))
+        );
     }
 
     #[test]

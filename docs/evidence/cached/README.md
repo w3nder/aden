@@ -212,6 +212,39 @@ O efeito no banco e `EXEC lin_CharLogin %d` (0x524cc4) e `EXEC lin_CharLogout %d
 `mov eax, 0x10624dd3; mul; shr 6`) e acumula no proprio `CUser` em +0x550. Por isso o porte
 guarda o instante do login em memoria e calcula o tempo jogado no logout.
 
+## O lobby visto do cliente
+
+Os opcodes do cliente para o lobby foram identificados **pelo que cada handler chama**, nao pelo
+nome: `scripts/cached/l2s_dbtable.py` da a tabela, e cruzar com as funcoes `CDB::` resolve quem e
+quem.
+
+| opcode do cliente | handler | pede ao CacheD | request do cliente |
+|---|---|---|---|
+| 0x0b | 0x85edc0 | `CDB::RequestCreateChar` (0x85f417) | `Sdddddddddddd` |
+| 0x0c | 0x85f720 | `CDB::RequestDeleteChar` (0x85f870) | `d` (**indice do slot**) |
+| 0x03 | 0x888510 | `CDB::RequestLoadItems` (0x888cbe) | — |
+| 0x5d | 0x864fc0 | — | `ddddd` |
+
+Respostas ao cliente:
+
+| situacao | pacote | onde |
+|---|---|---|
+| criou | `c(0x19) d(1)` | 0x575a93..0x575aa4, dentro do `CreateInitItemsPacket` |
+| nao criou | `c(0x1a) d(motivo)` | 0x57525c |
+| apagou | `c(0x23)` (um byte) | 0x5754e0 |
+| nao apagou | `c(0x24) d(motivo)` | 0x5757cc |
+| lista | `c(0x13) d(count) b(bloco)` | 0x574c31 |
+
+Dois detalhes que mudam o comportamento:
+
+- O cliente manda **indice do slot**, nao `char_id`. Quem traduz e o L2Server, com a lista que
+  guardou ao repassar o `CharSelectInfo` — e por isso que o `LoadCharacterPacket` do L2Server
+  varre o bloco so para extrair o `char_id` de cada entrada.
+- Depois do delete, **nos dois casos**, o L2Server pede a lista de novo: ha uma chamada a
+  `CDB::RequestLoadChar` dentro do `DeleteCharacterSuccessPacket` (0x575536) e outra dentro do
+  `DeleteCharacterFailurePacket` (0x575822). O mesmo vale depois do `CreateInitItemsPacket`
+  (0x575afa). Como o delete normal e adiado, a lista volta com o mesmo numero de personagens.
+
 ## Dois catalogos que aceleram o resto
 
 ### `l2server_requests.tsv` — 272 funcoes `CDB::` do L2Server

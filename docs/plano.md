@@ -110,8 +110,16 @@ contra a mesma DLL.
 
 ### F2 — Login
 
-`apps/authd` + `aden-crypto`: protocolo `c621`, handshake Blowfish, `GGAuth`, lista de servidores.
-Portado do `L2AuthD.exe` **com os nomes do PDB**. **Prova:** o cliente `killer` loga.
+~~`apps/authd` + `aden-crypto`.~~ **Feito.** `aden-crypto` (Blowfish do login, `EncPwd`, XOR do
+jogo), `aden-proto` (quadro, primitivas, pacotes de login), `aden-auth` (sessão e verificação de
+conta sobre `ap_GPwd`/`ap_GStat`) e `apps/authd` (tokio, config TOML).
+**Provas:** `EncPwdL2` e `EncPwdShalo` conferidos **byte a byte** contra o `L2AuthD.exe` rodando
+no Unicorn (20 vetores gerados, não escritos à mão); handshake C4 completo contra o `authd` de
+verdade e o PostgreSQL, mais senha errada, conta inexistente, conta bloqueada, chave de sessão
+trocada e checksum inválido. Detalhe em [`docs/evidence/authd.md`](evidence/authd.md).
+**Próximo passo:** preencher as palavras do `LoginOk` que o cliente ignora (achar o emissor do
+opcode `0x03` no `L2AuthD`), e o protocolo interno da porta 2108 que entrega a sessão ao
+`l2server`.
 
 ### F3 — Lobby
 

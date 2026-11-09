@@ -27,18 +27,18 @@ impl IntTable {
                 row.push(
                     token
                         .parse::<i64>()
-                        .map_err(|_| fail(format!("inteiro invalido: `{token}`")))?,
+                        .map_err(|_| fail(format!("invalid integer: `{token}`")))?,
                 );
             }
             if row.last() != Some(&SENTINEL) {
-                return Err(fail(format!("linha sem sentinela {SENTINEL}")));
+                return Err(fail(format!("line without the {SENTINEL} sentinel")));
             }
             row.pop();
             if width == 0 {
                 width = row.len();
             } else if row.len() != width {
                 return Err(fail(format!(
-                    "largura {} difere da primeira linha ({width})",
+                    "width {} differs from the first line ({width})",
                     row.len()
                 )));
             }
@@ -79,16 +79,18 @@ impl VarTable {
                 nums.push(
                     token
                         .parse::<i64>()
-                        .map_err(|_| fail(format!("inteiro invalido: `{token}`")))?,
+                        .map_err(|_| fail(format!("invalid integer: `{token}`")))?,
                 );
             }
             let mut it = nums.into_iter();
-            let id = it.next().ok_or_else(|| fail("linha vazia".into()))?;
-            let count = it.next().ok_or_else(|| fail("linha sem contagem".into()))?;
+            let id = it.next().ok_or_else(|| fail("empty line".into()))?;
+            let count = it
+                .next()
+                .ok_or_else(|| fail("row without a count".into()))?;
             let values: Vec<i64> = it.collect();
             if values.len() as i64 != count {
                 return Err(fail(format!(
-                    "contagem {count} difere dos {} valores",
+                    "count {count} differs from the {} values present",
                     values.len()
                 )));
             }

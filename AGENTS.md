@@ -43,7 +43,10 @@ encoding, fuso), vale o original, e isso vira teste.
 
 ## Estilo e verificação
 
-- Rust estável 1.95, edição 2024. **Código sem comentários** — explicação vai para `docs/evidence/`.
+- Rust estável 1.95, edição 2024.
+- **Código Rust em inglês**: identificador, nome de teste e mensagem de erro. Português fica na
+  documentação, nos commits e na conversa.
+- **Código sem comentários** — o que precisa de explicação vai para `docs/evidence/`.
 - Sem `unsafe`; `unwrap()`/`expect()` só em testes; **sem warnings**
   (`cargo clippy -j2 --workspace --all-targets`).
 - Testes que leem o dado oficial são `#[ignore]` e rodam com:

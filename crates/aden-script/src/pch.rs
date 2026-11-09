@@ -12,7 +12,7 @@ pub struct Pch {
 pub struct Anomaly {
     pub line: usize,
     pub raw: String,
-    pub motivo: &'static str,
+    pub reason: &'static str,
 }
 
 impl Pch {
@@ -32,21 +32,21 @@ impl Pch {
                 Some(parts) => parts,
                 None => line
                     .split_once(char::is_whitespace)
-                    .ok_or_else(|| fail(format!("linha sem `=` nem separador: `{line}`")))?,
+                    .ok_or_else(|| fail(format!("line without `=` or separator: `{line}`")))?,
             };
             let bare = left.trim();
             let name = match bare.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
                 Some(name) => name,
                 None => match bare.strip_prefix('[') {
-                    Some(truncado) => {
+                    Some(truncated) => {
                         pch.anomalies.push(Anomaly {
                             line: index + 1,
                             raw: line.to_owned(),
-                            motivo: "nome sem `]` de fechamento no dado oficial",
+                            reason: "name missing the closing `]` in the official data",
                         });
-                        truncado.trim()
+                        truncated.trim()
                     }
-                    None => return Err(fail(format!("nome fora de `[]`: `{left}`"))),
+                    None => return Err(fail(format!("name not wrapped in `[]`: `{left}`"))),
                 },
             };
             let raw = right.trim();
@@ -54,12 +54,12 @@ impl Pch {
                 Some(hex) => i64::from_str_radix(hex, 16),
                 None => raw.parse::<i64>(),
             }
-            .map_err(|_| fail(format!("id invalido: `{raw}`")))?;
+            .map_err(|_| fail(format!("invalid id: `{raw}`")))?;
             if pch.by_name.insert(name.to_owned(), id).is_some() {
                 pch.anomalies.push(Anomaly {
                     line: index + 1,
                     raw: line.to_owned(),
-                    motivo: "nome repetido com id diferente",
+                    reason: "duplicate name with a different id",
                 });
             }
             pch.by_id.entry(id).or_insert_with(|| name.to_owned());

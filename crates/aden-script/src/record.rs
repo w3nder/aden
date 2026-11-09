@@ -84,7 +84,7 @@ impl<'a> Records<'a> {
                 return Some(Err(Error::Parse {
                     path: self.path.to_owned(),
                     line: open.line,
-                    msg: format!("bloco `{}_begin` sem `{}_end`", open.kind, open.kind),
+                    msg: format!("block `{}_begin` without `{}_end`", open.kind, open.kind),
                 }));
             };
             let lone = tokenize(line);
@@ -98,7 +98,7 @@ impl<'a> Records<'a> {
                     return Some(Err(Error::Parse {
                         path: self.path.to_owned(),
                         line: line_no,
-                        msg: format!("`{kind}_end` fecha bloco `{}_begin`", open.kind),
+                        msg: format!("`{kind}_end` closes block `{}_begin`", open.kind),
                     }));
                 }
                 let done = stack.pop().unwrap();
@@ -160,12 +160,12 @@ fn parse_line<'a>(
     let head = *tokens.first().ok_or_else(|| Error::Parse {
         path: path.to_owned(),
         line: line_no,
-        msg: "linha vazia".into(),
+        msg: "empty line".into(),
     })?;
     let kind = head.strip_suffix("_begin").ok_or_else(|| Error::Parse {
         path: path.to_owned(),
         line: line_no,
-        msg: format!("linha nao comeca com `*_begin`: `{head}`"),
+        msg: format!("line does not start with `*_begin`: `{head}`"),
     })?;
     let mut record = Record {
         kind,
@@ -202,7 +202,7 @@ fn absorb<'a>(
             continue;
         }
         if closed {
-            return Err(fail(format!("token `{token}` depois de `{end}`")));
+            return Err(fail(format!("token `{token}` after `{end}`")));
         }
         if let Some((key, value)) = split_field(token) {
             into.fields.push((key, value));
@@ -211,7 +211,7 @@ fn absorb<'a>(
         if tokens.get(index) == Some(&"=") {
             let value = tokens
                 .get(index + 1)
-                .ok_or_else(|| fail(format!("campo `{token}` sem valor")))?;
+                .ok_or_else(|| fail(format!("field `{token}` has no value")))?;
             into.fields.push((token, value));
             index += 2;
             continue;
@@ -219,7 +219,7 @@ fn absorb<'a>(
         if let Some(key) = token.strip_suffix('=') {
             let value = tokens
                 .get(index)
-                .ok_or_else(|| fail(format!("campo `{key}` sem valor")))?;
+                .ok_or_else(|| fail(format!("field `{key}` has no value")))?;
             into.fields.push((key, value));
             index += 1;
             continue;

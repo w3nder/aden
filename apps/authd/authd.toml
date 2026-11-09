@@ -1,0 +1,21 @@
+[net]
+client_bind = "0.0.0.0:2106"
+socket_timeout_secs = 60
+
+[game]
+id = 8
+protocol = 30810
+require_subscription = false
+
+[db]
+url = "postgres://unkbot@127.0.0.1:5432/lineage"
+
+[[servers]]
+id = 1
+name = "Lineage2"
+ip = "127.0.0.1"
+port = 7777
+age = 0
+pvp = false
+max_players = 5000
+brackets = false

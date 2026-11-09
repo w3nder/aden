@@ -82,7 +82,7 @@ fn pch_inteiro() {
         if !pch.anomalies().is_empty() {
             print!(" ({} anomalias no dado oficial)", pch.anomalies().len());
             for a in pch.anomalies() {
-                print!("\n    linha {}: {} -> `{}`", a.line, a.motivo, a.raw.trim());
+                print!("\n    linha {}: {} -> `{}`", a.line, a.reason, a.raw.trim());
             }
         }
         println!();

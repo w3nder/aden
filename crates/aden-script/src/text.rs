@@ -4,9 +4,9 @@ use std::path::Path;
 pub enum Error {
     #[error("{0}: {1}")]
     Io(String, #[source] std::io::Error),
-    #[error("{0}: tamanho impar para UTF-16 ({1} bytes)")]
+    #[error("{0}: odd byte count for UTF-16 ({1} bytes)")]
     OddLength(String, usize),
-    #[error("{0}: sem BOM UTF-16LE")]
+    #[error("{0}: missing UTF-16LE BOM")]
     NoBom(String),
     #[error("{path}:{line}: {msg}")]
     Parse {

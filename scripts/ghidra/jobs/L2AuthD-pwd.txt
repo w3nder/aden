@@ -1,0 +1,5 @@
+# As tres implementacoes de EncPwd (o ponteiro em 0x47f898) e o que as escolhe.
+addr 0x43aa2b
+addr 0x43ab0c
+addr 0x43abed
+addr 0x42ce36

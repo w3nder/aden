@@ -156,13 +156,11 @@ decisão: pledge barra, builder apaga na hora, o resto fica pendente), **0x3b**
 `RequestRestoreCharacter`, **0x16** `RequestCharacterLogin`, **0x17** `RequestCharacterLogout`
 (com o tempo jogado calculado pelo CacheD, como no oficial).
 
-**Falta:** os outros 245 handlers, todos enumerados com nome, endereço e formato de request. A
-fila imediata é 0x02 `CreateCharacterPacket` (a chamada é
-`EXEC lin_CreateChar N'%s',N'%s',%d×10,%f,%f,%d×10`, 24 parâmetros, mas o pacote traz 16 campos —
-falta mapear quais 8 o CacheD preenche), 0x05 `CreateInitItems` (stats iniciais do
-`PC_parameter.txt`), 0x04 `LoadItemsPacket`, 0x08 `SaveCharacterPacket`, e a faxina dos
-personagens com prazo de delete vencido dentro do `LoadCharacterPacket` (falta fixar de onde vem
-o prazo).
+**Falta:** os outros 244 handlers, todos enumerados com nome, endereço e formato de request. A
+fila imediata é 0x05 `CreateInitItems`, 0x04 `LoadItemsPacket`, 0x08 `SaveCharacterPacket`, e a
+faxina dos personagens com prazo de delete vencido dentro do `LoadCharacterPacket`.
+Pendência pontual do 0x02: as faixas de caractere por idioma da tabela de salto em 0x4b0b64
+(`CheckCharacterName` com `code` de 1 a 5) — o porte hoje só cobre o `code` 0, ASCII.
 **Prova pendente:** `killer` lista, cria e entra.
 
 ### F4 — Mundo mínimo

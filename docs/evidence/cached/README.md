@@ -107,6 +107,69 @@ Como cada linha foi estabelecida:
 
 ## Ciclo de vida do personagem
 
+### `CreateCharacterPacket` (0x02, handler 0x4689a0)
+
+O request e `"SSddddddddffdddd"` (16 campos, string em 0x52bff4) mas `lin_CreateChar` quer 24
+parametros. A conta fecha assim: **15 campos** vao para a procedure, **1 campo** e o socket,
+**1 valor vem do banco** e **8 sao constantes**.
+
+Isso foi estabelecido rastreando `esp` entre a chamada a `Disassemble` (0x468b1d) e a chamada a
+`CUserDb::CreateUser` (0x468d57) — as duas falam do mesmo quadro de pilha, mas com `esp`
+deslocado por cada `push` no meio. A ferramenta e `scripts/cached/stack_args.py`, que normaliza
+todo `[esp+X]` para um offset fixo do quadro. Casando os ponteiros de saida do `Disassemble` com
+os slots lidos no `CreateUser`:
+
+| campo | tipo | slot | parametro do `lin_CreateChar` |
+|---|---|---|---|
+| 1 | S (max 0x30) | +0x4a8 | `@char_name` |
+| 2 | S (max 0x30) | +0x4d8 | `@account_name` |
+| 3 | d | +0x4c | `@account_id` |
+| 4 | d | +0x5c | `@gender` |
+| 5 | d | +0x7c | `@race` |
+| 6 | d | +0x50 | `@class` (e tambem `subjob0_class`) |
+| 7 | d | +0x80 | `@world` |
+| 8 | d | +0x58 | `@xloc` |
+| 9 | d | +0x78 | `@yloc` |
+| 10 | d | +0x68 | `@zloc` |
+| 11 | f | +0x8c | `@HP` |
+| 12 | f | +0x84 | `@MP` |
+| 13 | d | +0x74 | `@FaceIndex` |
+| 14 | d | +0x6c | `@HairShapeIndex` |
+| 15 | d | +0x70 | `@HairColorIndex` |
+| 16 | d | +0x3c | **nao vai para a procedure: e o socket_id**, usado so nas respostas |
+
+O que o CacheD preenche sozinho:
+
+- `@builder` ← `EXEC lin_GetBuilderAccount N'%s'` (query em 0x468c9c), isto e
+  `select top 1 default_builder from builder_account where account_name = @account_name`.
+- `@pledge_id`, `@SP`, `@Exp`, `@align`, `@PK`, `@Duel`, `@PKPardon` = **0** (registro zerado).
+- `@Lev` = **1**, constante empilhada em 0x468cf9.
+
+Validacoes, em ordem, com a resposta de cada uma:
+
+| passo | onde | falha |
+|---|---|---|
+| `CheckCharacterName(nome, code)` | 0x468b34 | `c(4) d(3) d(socket)`, log `Uncreatable name. [%s]` |
+| conta tem menos de **7** personagens | `cmp eax, 7; jb` em 0x468ba0 | `c(4) d(3) d(socket)`, log `can not create char. too many chars [%d]` |
+| conta valida | 0x468c2f | `c(4) d(3) d(socket)`, log `can not create char. account is not valid[%s][%d]` |
+| insert deu certo | — | sucesso `c(3) d(char_id) d(class) d(socket)`, log `Create character Success~ %d` |
+| insert falhou | — | `c(4) d(2) d(socket)`, log `Create character fail~ %s` |
+
+**Atencao a ordem invertida:** na falha de criacao o motivo vem **antes** do socket, ao contrario
+do delete. Confere dos dois lados: o emissor em 0x468b68 manda `"cdd", 4, 3, socket`, e o
+`CreateCharacterFailurePacket` do L2Server faz `Disassemble("dd")` em 0x5751ab e usa o
+**segundo** campo para achar o socket (0x5751ba).
+
+`CheckCharacterName` (0x4b0990): comprimento em `1..=16`, ou `1..=24` quando o `code` e 5
+(0x4b0a36/0x4b0a3d); cada caractere tem de ser `0-9`, `a-z` ou `A-Z` (0x4b0a72..0x4b0a91). Os
+codigos 1 a 5 abrem faixas por idioma numa tabela de salto em 0x4b0b64 (Hangul, Hiragana e
+outras) — **o porte ainda nao cobre essas faixas**. O `code` vem do global 0x572980, que no porte
+e o `name_charset_code` do `cached.toml`.
+
+O `lin_CreateChar` original tem uma troca entre colunas e valores que vale registrar: as colunas
+sao `PK, PKpardon, duel` e os valores `@PK, @Duel, @PKPardon`, nessa ordem. Como o CacheD manda
+zero nos tres, a troca nao e observavel; o porte mantem o mapeamento do original.
+
 ### `DeleteCharacterPacket` (0x0a, handler 0x468f40)
 
 Request `"ddd"`. A ordem dos tres sai do proprio corpo: `Disassemble` preenche

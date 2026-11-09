@@ -17,6 +17,53 @@ pub struct Store {
     play_since: Mutex<HashMap<i32, Instant>>,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct NewCharacter {
+    pub char_name: String,
+    pub account_name: String,
+    pub account_id: i32,
+    pub builder: i32,
+    pub gender: i32,
+    pub race: i32,
+    pub class: i32,
+    pub world: i32,
+    pub xloc: i32,
+    pub yloc: i32,
+    pub zloc: i32,
+    pub hp: f64,
+    pub mp: f64,
+    pub face_index: i32,
+    pub hair_shape_index: i32,
+    pub hair_color_index: i32,
+}
+
+struct Narrow {
+    builder: i16,
+    gender: i16,
+    race: i16,
+    class: i16,
+    world: i16,
+}
+
+impl Narrow {
+    fn of(new: &NewCharacter) -> Option<Self> {
+        Some(Self {
+            builder: i16::try_from(new.builder).ok()?,
+            gender: i16::try_from(new.gender).ok()?,
+            race: i16::try_from(new.race).ok()?,
+            class: i16::try_from(new.class).ok()?,
+            world: i16::try_from(new.world).ok()?,
+        })
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CreateOutcome {
+    Created(i32),
+    BadName,
+    Failed,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DeleteTarget {
     pub pledge_id: i32,
@@ -165,6 +212,155 @@ impl Store {
             )
             .await?;
         Ok(rows.iter().map(|r| r.get::<_, i32>("item_id")).collect())
+    }
+
+    /// `lin_GetBuilderAccount`: `select top 1 default_builder from builder_account
+    /// where account_name = @account_name`. O `builder` do personagem novo nao vem do pacote,
+    /// vem daqui (o handler roda essa query em 0x468c9c).
+    pub async fn builder_of_account(&self, account_name: &str) -> Result<i32, DbError> {
+        let row = self
+            .client
+            .query_opt(
+                "SELECT default_builder FROM lin2world.builder_account \
+                 WHERE account_name = $1 LIMIT 1",
+                &[&account_name],
+            )
+            .await?;
+        Ok(row.map(|r| int(&r, "default_builder")).unwrap_or(0))
+    }
+
+    pub async fn character_count(&self, account_id: i32) -> Result<i64, DbError> {
+        let row = self
+            .client
+            .query_one(
+                "SELECT count(*) AS n FROM lin2world.user_data WHERE account_id = $1",
+                &[&account_id],
+            )
+            .await?;
+        Ok(row.get::<_, i64>("n"))
+    }
+
+    /// `lin_CreateChar`, passo a passo como o T-SQL original.
+    pub async fn create_character(&self, new: &NewCharacter) -> Result<CreateOutcome, DbError> {
+        let name = new.char_name.trim();
+        if name.is_empty() || name == " " {
+            return Ok(CreateOutcome::BadName);
+        }
+        let prohibited = self
+            .client
+            .query_opt(
+                "SELECT 1 FROM lin2world.user_prohibit WHERE char_name = $1",
+                &[&name],
+            )
+            .await?;
+        if prohibited.is_some() {
+            return Ok(CreateOutcome::BadName);
+        }
+        let word = self
+            .client
+            .query_opt(
+                "SELECT words FROM lin2world.user_prohibit_word \
+                 WHERE $1 LIKE '%' || words || '%' LIMIT 1",
+                &[&name],
+            )
+            .await?;
+        if word.is_some() {
+            return Ok(CreateOutcome::BadName);
+        }
+        let reserved = self
+            .client
+            .query_opt(
+                "SELECT char_name, account_id FROM lin2world.user_name_reserved \
+                 WHERE used = 0 AND char_name = $1 LIMIT 1",
+                &[&name],
+            )
+            .await?;
+        let reserved_for_me = match &reserved {
+            Some(row) => {
+                if int(row, "account_id") != new.account_id {
+                    return Ok(CreateOutcome::BadName);
+                }
+                true
+            }
+            None => false,
+        };
+
+        // As colunas builder/gender/race/class/world sao smallint (TINYINT/SMALLINT no
+        // original), entao vao como i16; o subjob0_class e integer e recebe a mesma classe,
+        // por isso entra como parametro separado. Fora de faixa o original estouraria no
+        // SQL Server, aqui vira falha de criacao.
+        let Some(narrow) = Narrow::of(new) else {
+            log::warn!("campo fora da faixa de smallint na criacao de {name}");
+            return Ok(CreateOutcome::Failed);
+        };
+        let inserted = self
+            .client
+            .query_opt(
+                "INSERT INTO lin2world.user_data
+                     (char_name, account_name, account_id, pledge_id, builder, gender, race,
+                      class, subjob0_class, world, xloc, yloc, zloc, hp, mp, max_hp, max_mp,
+                      sp, exp, lev, align, pk, pkpardon, duel, create_date,
+                      face_index, hair_shape_index, hair_color_index)
+                 VALUES ($1, $2, $3, 0, $4, $5, $6, $7, $17, $8,
+                         $9, $10, $11, $12::float8, $13::float8,
+                         ($12::float8)::integer, ($13::float8)::integer,
+                         0, 0, 1, 0, 0, 0, 0, now(), $14, $15, $16)
+                 RETURNING char_id",
+                &[
+                    &name,
+                    &new.account_name,
+                    &new.account_id,
+                    &narrow.builder,
+                    &narrow.gender,
+                    &narrow.race,
+                    &narrow.class,
+                    &narrow.world,
+                    &new.xloc,
+                    &new.yloc,
+                    &new.zloc,
+                    &new.hp,
+                    &new.mp,
+                    &new.face_index,
+                    &new.hair_shape_index,
+                    &new.hair_color_index,
+                    &new.class,
+                ],
+            )
+            .await;
+        let char_id = match inserted {
+            Ok(Some(row)) => row.get::<_, i32>("char_id"),
+            Ok(None) => {
+                log::error!("insert do personagem nao devolveu char_id");
+                return Ok(CreateOutcome::Failed);
+            }
+            Err(e) => {
+                log::error!("insert do personagem falhou: {e} | {:?}", e.as_db_error());
+                return Ok(CreateOutcome::Failed);
+            }
+        };
+        self.client
+            .execute(
+                "INSERT INTO lin2world.quest (char_id) VALUES ($1)",
+                &[&char_id],
+            )
+            .await?;
+        self.client
+            .execute(
+                "INSERT INTO lin2world.user_history \
+                     (char_name, char_id, log_action, account_name, create_date) \
+                 VALUES ($1, $2, 1, $3, now())",
+                &[&name, &char_id, &new.account_name],
+            )
+            .await?;
+        if reserved_for_me {
+            self.client
+                .execute(
+                    "UPDATE lin2world.user_name_reserved SET used = 1 WHERE char_name = $1",
+                    &[&name],
+                )
+                .await?;
+        }
+        Ok(CreateOutcome::Created(char_id))
     }
 
     pub async fn characters_of(&self, account_id: i32) -> Result<Vec<Character>, DbError> {

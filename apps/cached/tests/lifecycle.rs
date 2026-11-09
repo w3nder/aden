@@ -1,6 +1,7 @@
 use aden_proto::{cached, game, gs};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
+use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::time::Duration;
@@ -114,6 +115,7 @@ fn seed() -> Fixture {
 
 struct Link {
     stream: TcpStream,
+    log: PathBuf,
     _cached: Process,
 }
 
@@ -155,6 +157,7 @@ impl Link {
                 stream.set_read_timeout(Some(PATIENCE)).unwrap();
                 return Self {
                     stream,
+                    log: log.clone(),
                     _cached: child,
                 };
             }
@@ -181,6 +184,10 @@ impl Link {
         payload
     }
 
+    fn tail(&self) -> String {
+        std::fs::read_to_string(&self.log).unwrap_or_default()
+    }
+
     fn quiet(&mut self) {
         self.stream
             .set_read_timeout(Some(Duration::from_millis(300)))
@@ -196,6 +203,24 @@ impl Link {
 
 fn d(value: i32) -> [u8; 4] {
     value.to_le_bytes()
+}
+
+fn create_request(name: &str, f: &Fixture, socket: i32) -> Vec<u8> {
+    let mut w = aden_proto::Writer::new();
+    w.write_c(0x02);
+    w.write_s(name);
+    w.write_s(&f.account);
+    w.write_d(f.uid);
+    for value in [1i32, 2, 3, 0, -71338, 258271, -3104] {
+        w.write_d(value);
+    }
+    w.write_f(123.5);
+    w.write_f(77.25);
+    for value in [4i32, 5, 6] {
+        w.write_d(value);
+    }
+    w.write_d(socket);
+    w.into_bytes()
 }
 
 #[test]
@@ -370,4 +395,122 @@ fn the_character_list_comes_back_with_the_three_seeded_characters() {
     assert_eq!((list.socket_id, list.count), (77, 3));
     let ids = game::char_ids(list.block, 3).unwrap();
     assert_eq!(ids, vec![f.free, f.pledged, f.builder]);
+}
+
+#[test]
+#[ignore]
+fn creating_a_character_writes_the_row_the_official_procedure_would_write() {
+    let f = seed();
+    let name = format!("CdNovo{}", f.n);
+    psql(&format!(
+        "DELETE FROM lin2world.user_history WHERE char_name = '{name}';
+         DELETE FROM lin2world.quest WHERE char_id IN
+           (SELECT char_id FROM lin2world.user_data WHERE char_name = '{name}');
+         DELETE FROM lin2world.user_data WHERE char_name = '{name}'"
+    ));
+    let mut link = Link::start();
+    link.send(&create_request(&name, &f, 55));
+    let reply = link.read();
+    assert_eq!(
+        reply[0],
+        0x03,
+        "sucesso, corpo {reply:02x?}, log:\n{}",
+        link.tail()
+    );
+    let char_id = i32::from_le_bytes(reply[1..5].try_into().unwrap());
+    assert_eq!(
+        i32::from_le_bytes(reply[5..9].try_into().unwrap()),
+        3,
+        "o segundo campo e a classe, que o L2Server passa para o CreateInitItems"
+    );
+    assert_eq!(i32::from_le_bytes(reply[9..13].try_into().unwrap()), 55);
+
+    assert_eq!(
+        psql(&format!(
+            "SELECT lev, pledge_id, sp, exp, align, pk, duel, pkpardon, class, subjob0_class,
+                    hp, mp, max_hp, max_mp, face_index, hair_shape_index, hair_color_index,
+                    xloc, yloc, zloc, builder
+               FROM lin2world.user_data WHERE char_id = {char_id}"
+        )),
+        "1|0|0|0|0|0|0|0|3|3|123.5|77.25|124|77|4|5|6|-71338|258271|-3104|0",
+        "lev=1, pledge=0, sp/exp/align/pk/duel/pkpardon=0 e max_hp/max_mp recebendo HP/MP \
+         arredondados (as colunas sao int) sao todos do lin_CreateChar"
+    );
+    assert_eq!(
+        psql(&format!(
+            "SELECT count(*) FROM lin2world.quest WHERE char_id = {char_id}"
+        )),
+        "1",
+        "o lin_CreateChar tambem insere em quest"
+    );
+    assert_eq!(
+        psql(&format!(
+            "SELECT log_action FROM lin2world.user_history WHERE char_id = {char_id}"
+        )),
+        "1",
+        "user_history com log_action 1"
+    );
+}
+
+#[test]
+#[ignore]
+fn a_name_the_official_check_rejects_comes_back_as_reason_three() {
+    let f = seed();
+    let mut link = Link::start();
+    for bad in ["tem espaco", "", "abcdefghijklmnopq"] {
+        link.send(&create_request(bad, &f, 8));
+        let reply = link.read();
+        assert_eq!(reply[0], 0x04, "nome {bad:?} devia falhar");
+        assert_eq!(
+            i32::from_le_bytes(reply[1..5].try_into().unwrap()),
+            3,
+            "motivo vem antes do socket"
+        );
+        assert_eq!(i32::from_le_bytes(reply[5..9].try_into().unwrap()), 8);
+    }
+}
+
+#[test]
+#[ignore]
+fn a_duplicate_name_comes_back_as_reason_two() {
+    let f = seed();
+    let name = format!("CdDup{}", f.n);
+    psql(&format!(
+        "DELETE FROM lin2world.user_data WHERE char_name = '{name}'"
+    ));
+    let mut link = Link::start();
+    link.send(&create_request(&name, &f, 3));
+    assert_eq!(link.read()[0], 0x03);
+    link.send(&create_request(&name, &f, 3));
+    let reply = link.read();
+    assert_eq!(reply[0], 0x04);
+    assert_eq!(
+        i32::from_le_bytes(reply[1..5].try_into().unwrap()),
+        2,
+        "o indice unico em char_name derruba o insert"
+    );
+}
+
+#[test]
+#[ignore]
+fn the_eighth_character_is_refused() {
+    let f = seed();
+    let mut link = Link::start();
+    let mut created = 0;
+    for i in 0..6 {
+        let name = format!("CdLote{}x{i}", f.n);
+        psql(&format!(
+            "DELETE FROM lin2world.user_data WHERE char_name = '{name}'"
+        ));
+        link.send(&create_request(&name, &f, 1));
+        if link.read()[0] == 0x03 {
+            created += 1;
+        }
+    }
+    assert_eq!(created, 4, "a fixture ja tem 3, o limite oficial e 7");
+    let name = format!("CdLote{}x7", f.n);
+    link.send(&create_request(&name, &f, 1));
+    let reply = link.read();
+    assert_eq!(reply[0], 0x04);
+    assert_eq!(i32::from_le_bytes(reply[1..5].try_into().unwrap()), 3);
 }

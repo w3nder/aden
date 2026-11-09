@@ -17,6 +17,7 @@ use tokio::net::{TcpListener, TcpStream};
 struct Ctx {
     store: Store,
     size_offset: u16,
+    name_charset_code: i32,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -25,6 +26,8 @@ enum ServeError {
     Io(#[from] std::io::Error),
     #[error("protocol: {0}")]
     Protocol(#[from] gs::GsError),
+    #[error("packet: {0}")]
+    Packet(#[from] aden_proto::game::GameError),
     #[error("db: {0}")]
     Db(#[from] db::DbError),
 }
@@ -49,6 +52,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let ctx = Arc::new(Ctx {
         store,
         size_offset: config.net.packet_size_offset,
+        name_charset_code: config.cache.name_charset_code,
     });
 
     let listener = TcpListener::bind(&config.net.bind).await?;
@@ -106,6 +110,12 @@ async fn handle(ctx: &Arc<Ctx>, opcode: u8, payload: &[u8]) -> Result<Vec<Vec<u8
         opcodes::LOAD_CHARACTER_PACKET => {
             let request = handlers::read_load_character(payload)?;
             Ok(vec![handlers::load_character(&ctx.store, &request).await?])
+        }
+        opcodes::CREATE_CHARACTER_PACKET => {
+            let request = handlers::read_create(payload)?;
+            Ok(vec![
+                handlers::create_character(&ctx.store, &request, ctx.name_charset_code).await?,
+            ])
         }
         opcodes::DELETE_CHARACTER_PACKET => {
             let request = handlers::read_delete(payload)?;

@@ -1,8 +1,9 @@
-use crate::db::Store;
+use crate::db::{CreateOutcome, NewCharacter, Store};
 use crate::model::Character;
 use crate::{opcodes, replies};
 use aden_proto::cached;
 use aden_proto::game;
+use aden_proto::game::GameError;
 use aden_proto::gs::{self, Field, Fields};
 
 pub const PROTOCOL_REVISION: i32 = 447;
@@ -67,6 +68,149 @@ pub async fn load_character(
         request.socket_id
     );
     Ok(character_list_reply(request.socket_id, &characters))
+}
+
+pub const CREATE_FAIL_CANNOT: i32 = 3;
+pub const CREATE_FAIL_FAILED: i32 = 2;
+pub const MAX_CHARACTERS_PER_ACCOUNT: i64 = 7;
+pub const NAME_MAX_DEFAULT: usize = 0x10;
+pub const NAME_MAX_WIDE_CODE: usize = 0x18;
+pub const NAME_CHARSET_CODE_WIDE: i32 = 5;
+
+/// `CheckCharacterName` (0x4b0990). O comprimento tem de ficar em `1..=16`, ou `1..=24` quando
+/// o codigo de charset e 5 (0x4b0a36/0x4b0a3d). Cada caractere precisa ser `0-9`, `a-z` ou
+/// `A-Z` (0x4b0a72..0x4b0a91); os codigos 1 a 5 abrem faixas por idioma numa tabela de salto em
+/// 0x4b0b64, que este porte ainda nao cobre — ver a lista de pendencias.
+pub fn check_character_name(name: &str, charset_code: i32) -> bool {
+    let max = if charset_code == NAME_CHARSET_CODE_WIDE {
+        NAME_MAX_WIDE_CODE
+    } else {
+        NAME_MAX_DEFAULT
+    };
+    let units = name.encode_utf16().count();
+    if units < 1 || units > max {
+        return false;
+    }
+    name.chars().all(|c| c.is_ascii_alphanumeric())
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct CreateRequest {
+    pub char_name: String,
+    pub account_name: String,
+    pub account_id: i32,
+    pub gender: i32,
+    pub race: i32,
+    pub class: i32,
+    pub world: i32,
+    pub xloc: i32,
+    pub yloc: i32,
+    pub zloc: i32,
+    pub hp: f64,
+    pub mp: f64,
+    pub face_index: i32,
+    pub hair_shape_index: i32,
+    pub hair_color_index: i32,
+    pub socket_id: i32,
+}
+
+pub fn read_create(payload: &[u8]) -> Result<CreateRequest, GameError> {
+    let mut r = aden_proto::Reader::new(&payload[1..]);
+    Ok(CreateRequest {
+        char_name: r.read_s()?,
+        account_name: r.read_s()?,
+        account_id: r.read_d()?,
+        gender: r.read_d()?,
+        race: r.read_d()?,
+        class: r.read_d()?,
+        world: r.read_d()?,
+        xloc: r.read_d()?,
+        yloc: r.read_d()?,
+        zloc: r.read_d()?,
+        hp: r.read_f()?,
+        mp: r.read_f()?,
+        face_index: r.read_d()?,
+        hair_shape_index: r.read_d()?,
+        hair_color_index: r.read_d()?,
+        socket_id: r.read_d()?,
+    })
+}
+
+pub fn create_ok(char_id: i32, class: i32, socket_id: i32) -> Vec<u8> {
+    gs::assemble(&[
+        Field::C(replies::CREATE_CHARACTER_SUCCESS_PACKET),
+        Field::D(char_id),
+        Field::D(class),
+        Field::D(socket_id),
+    ])
+}
+
+/// Atencao a ordem: aqui o motivo vem **antes** do socket, ao contrario do delete. Confere dos
+/// dois lados — emissor em 0x468b68 e o `Disassemble("dd")` do `CreateCharacterFailurePacket`
+/// em 0x5751ab, que usa o **segundo** campo para achar o socket (0x5751ba).
+pub fn create_fail(reason: i32, socket_id: i32) -> Vec<u8> {
+    gs::assemble(&[
+        Field::C(replies::CREATE_CHARACTER_FAILURE_PACKET),
+        Field::D(reason),
+        Field::D(socket_id),
+    ])
+}
+
+pub async fn create_character(
+    store: &Store,
+    request: &CreateRequest,
+    charset_code: i32,
+) -> Result<Vec<u8>, crate::db::DbError> {
+    if !check_character_name(&request.char_name, charset_code) {
+        log::info!("Uncreatable name. [{}]", request.char_name);
+        return Ok(create_fail(CREATE_FAIL_CANNOT, request.socket_id));
+    }
+    if !store.account_exists(request.account_id).await? {
+        log::info!(
+            "can not create char. account is not valid[{}][{}]",
+            request.account_name,
+            request.account_id
+        );
+        return Ok(create_fail(CREATE_FAIL_CANNOT, request.socket_id));
+    }
+    let count = store.character_count(request.account_id).await?;
+    if count >= MAX_CHARACTERS_PER_ACCOUNT {
+        log::info!("can not create char. too many chars [{count}]");
+        return Ok(create_fail(CREATE_FAIL_CANNOT, request.socket_id));
+    }
+    let builder = store.builder_of_account(&request.account_name).await?;
+    let new = NewCharacter {
+        char_name: request.char_name.clone(),
+        account_name: request.account_name.clone(),
+        account_id: request.account_id,
+        builder,
+        gender: request.gender,
+        race: request.race,
+        class: request.class,
+        world: request.world,
+        xloc: request.xloc,
+        yloc: request.yloc,
+        zloc: request.zloc,
+        hp: request.hp,
+        mp: request.mp,
+        face_index: request.face_index,
+        hair_shape_index: request.hair_shape_index,
+        hair_color_index: request.hair_color_index,
+    };
+    match store.create_character(&new).await? {
+        CreateOutcome::Created(char_id) => {
+            log::info!("Create character Success~ {char_id}");
+            Ok(create_ok(char_id, request.class, request.socket_id))
+        }
+        CreateOutcome::BadName => {
+            log::info!("Create character fail~ {}", request.char_name);
+            Ok(create_fail(CREATE_FAIL_CANNOT, request.socket_id))
+        }
+        CreateOutcome::Failed => {
+            log::info!("Create character fail~ {}", request.char_name);
+            Ok(create_fail(CREATE_FAIL_FAILED, request.socket_id))
+        }
+    }
 }
 
 pub const DELETE_FAIL_CANNOT: i32 = 1;
@@ -186,6 +330,74 @@ pub fn unimplemented(opcode: u8) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_name_check_follows_the_official_limits() {
+        assert!(check_character_name("Heroi", 0));
+        assert!(check_character_name("a", 0));
+        assert!(check_character_name(&"a".repeat(16), 0));
+        assert!(!check_character_name(&"a".repeat(17), 0));
+        assert!(check_character_name(
+            &"a".repeat(24),
+            NAME_CHARSET_CODE_WIDE
+        ));
+        assert!(!check_character_name(
+            &"a".repeat(25),
+            NAME_CHARSET_CODE_WIDE
+        ));
+        assert!(!check_character_name("", 0));
+        assert!(!check_character_name("tem espaco", 0));
+        assert!(!check_character_name("acento-e", 0));
+        assert!(!check_character_name("Dá", 0));
+    }
+
+    #[test]
+    fn the_create_request_has_the_sixteen_fields_of_the_official_format() {
+        let mut w = aden_proto::Writer::new();
+        w.write_c(opcodes::CREATE_CHARACTER_PACKET);
+        w.write_s("Heroi");
+        w.write_s("conta");
+        for value in [11i32, 1, 2, 3, 0, 10, 20, 30] {
+            w.write_d(value);
+        }
+        w.write_f(123.5);
+        w.write_f(77.25);
+        for value in [4i32, 5, 6, 99] {
+            w.write_d(value);
+        }
+        let parsed = read_create(&w.into_bytes()).unwrap();
+        assert_eq!(
+            parsed,
+            CreateRequest {
+                char_name: "Heroi".into(),
+                account_name: "conta".into(),
+                account_id: 11,
+                gender: 1,
+                race: 2,
+                class: 3,
+                world: 0,
+                xloc: 10,
+                yloc: 20,
+                zloc: 30,
+                hp: 123.5,
+                mp: 77.25,
+                face_index: 4,
+                hair_shape_index: 5,
+                hair_color_index: 6,
+                socket_id: 99,
+            }
+        );
+    }
+
+    #[test]
+    fn the_create_replies_put_the_reason_before_the_socket() {
+        assert_eq!(create_ok(7, 3, 99).len(), 1 + 4 * 3);
+        assert_eq!(create_ok(7, 3, 99)[0], 0x03);
+        let fail = create_fail(CREATE_FAIL_FAILED, 99);
+        assert_eq!(fail[0], 0x04);
+        assert_eq!(&fail[1..5], &2i32.to_le_bytes(), "motivo primeiro");
+        assert_eq!(&fail[5..9], &99i32.to_le_bytes(), "socket depois");
+    }
 
     #[test]
     fn the_delete_request_is_account_then_char_then_socket() {

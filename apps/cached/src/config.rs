@@ -25,12 +25,16 @@ pub struct Db {
 pub struct Cache {
     #[serde(default = "default_max_characters")]
     pub max_characters_per_account: i64,
+    /// O `code` que o oficial passa para `CheckCharacterName`, lido do global 0x572980.
+    #[serde(default)]
+    pub name_charset_code: i32,
 }
 
 impl Default for Cache {
     fn default() -> Self {
         Self {
             max_characters_per_account: default_max_characters(),
+            name_charset_code: 0,
         }
     }
 }
@@ -76,6 +80,7 @@ mod tests {
     fn the_ten_character_limit_is_the_default() {
         let config: Config = toml::from_str("[net]\nbind=\"a\"\n[db]\nurl=\"b\"\n").unwrap();
         assert_eq!(config.cache.max_characters_per_account, 10);
+        assert_eq!(config.cache.name_charset_code, 0);
         assert_eq!(config.net.packet_size_offset, 3);
     }
 }

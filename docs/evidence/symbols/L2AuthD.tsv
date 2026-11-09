@@ -1,0 +1,3 @@
+# L2AuthD base=0x400000 x86
+0x436cd0	Select Max(kind) From server With (Nolock)
+0x4374a8	Select Max(kind) From server With (Nolock)

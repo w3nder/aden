@@ -12,15 +12,34 @@ Ordem de autoridade, sem exceção:
 
 1. **Cliente C4 656** (`engine.dll`) — o contrato de fio.
 2. **Binários oficiais C4** (`../C4L2OFF/`) — o comportamento. Cita endereço em `docs/evidence/`.
-   `L2AuthD.pdb` e `NPCExt.pdb` são PDBs de build reais: use os símbolos.
+   Comece sempre por `docs/evidence/symbols/<binario>.tsv` e por
+   `scripts/pe_probe.py --bin X string/xref/fn`. `L2AuthD.pdb` e `NPCExt.pdb` são PDBs reais.
 3. **Dado oficial C4** (`../C4L2OFF/Script/`, `ai.obj`, `dbscriptsSQL/`) — lido como é.
 4. **`../L2OFF162`** (fonte C++ oficial, Interlude) — mapa de arquitetura e nomes de função.
 
 Oráculos, nunca verdade: L2J e forks, l2cpp, l2auth, NodeL2, `C4Extender`/`ExtC4.dll`.
 
 - Nada de correção por sintoma: porte a função inteira, com todos os ramos.
-- Comportamento que o binário não tem, ou dado que falta, vira "em aberto" **com o motivo**.
+- **Nada fica em aberto.** Os binários carregam a própria tabela de símbolos: 7.162 funções com
+  assinatura C++ (`docs/evidence/symbols/*.tsv`, geradas por `scripts/symbols.py`), mais o PDB
+  original do `L2AuthD`. Toda dúvida tem endereço. Um item não lido ainda se registra com **o
+  binário e a função onde a resposta está** — nunca como "não se sabe", nunca como pendência sem
+  alvo.
+- Hipótese sobre o dado se **mede sobre o dado inteiro**, não se opina. Ex.: `c5 == effect_point`
+  = 100,0% em 24.767 skills; `c10 == reuse_delay` = 24%, descartada.
 - Anomalia no dado oficial (há várias) se **tolera e registra**, nunca se engole em silêncio.
+- Divergência entre dois arquivos oficiais pode ser **defasagem de build** (o `skill_pch2.txt` é
+  11 dias mais velho que o `skilldata.txt`). Confira a data antes de culpar o leitor.
+
+## O contrato com o L2OFF
+
+**Comportamento visível ao cliente: idêntico.** Pacote, ordem, timing, fórmula, mensagem de
+sistema. **Encanação: moderna e portátil.** tokio no lugar do IOCP, PostgreSQL no lugar do MSSQL,
+TOML no lugar do `.ini`, macOS/Linux/Windows nativo. O `ai.obj` e os `Script/*.txt` oficiais são
+lidos como são — a AI e o mundo não se reescrevem.
+
+Onde a plataforma puder mudar comportamento (ordem de `std::map`, arredondamento de float,
+encoding, fuso), vale o original, e isso vira teste.
 
 ## Estilo e verificação
 

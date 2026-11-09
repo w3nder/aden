@@ -17,7 +17,8 @@ original para executar.
 | Protocolo | login `c621`, jogo `656` (Chronicle 4: Scions of Destiny) |
 | Banco | PostgreSQL (schema oficial `lin2world`/`lin2user`/`lin2db`… traduzido do MSSQL) |
 | Cliente de teste | [`killer-web`](../killer-web) — cliente C4 em Rust, no mesmo dono |
-| Estado | fase 0 (evidência) — ver [`docs/plano.md`](docs/plano.md) |
+| Plataformas | macOS, Linux, Windows — nativo, sem emulação |
+| Estado | fase 0 (evidência): tabela de símbolos extraída, leitor do dado oficial pronto — ver [`docs/plano.md`](docs/plano.md) |
 | Licença | MIT |
 
 ## Princípio: porte real, sem inventar
@@ -38,18 +39,41 @@ Fontes que **não** são verdade, só oráculos de comparação: L2J e seus fork
 l2cpp, l2auth, NodeL2, e o `C4Extender`/`ExtC4.dll` — o extender serve de mapa de offsets e
 structs do `L2Server` C4, não de código para portar.
 
-Quando o binário não tem o comportamento, ou o dado falta, isso fica escrito como "em aberto"
-**com o motivo** — nunca se chuta um valor, nunca se resolve por exceção.
+**Nada fica em aberto.** Os binários são instrumentados: cada função carrega a própria assinatura
+C++ como string. `scripts/symbols.py` extrai **7.162 funções nomeadas**, com classe, tipo de
+retorno e nome de parâmetro, e o `L2AuthD` ainda tem o PDB de build original da NCSoft. Então todo
+desconhecido tem endereço onde se resolve, e a regra é resolver — não documentar como pendência.
+Um item que ainda não foi lido se registra com **o binário e a função onde a resposta está**, nunca
+como "não se sabe". Ver [`docs/evidence/symbols.md`](docs/evidence/symbols.md).
+
+## O contrato: comportamento do L2OFF, infraestrutura moderna
+
+"Seguir 100% o L2OFF C4" e "rodar em mac/Linux/Windows de forma moderna" só conflitam na
+encanação, nunca no comportamento. A regra:
+
+| | L2OFF C4 original | Aden |
+|---|---|---|
+| **Comportamento visível ao cliente** | — | **idêntico.** Pacote, ordem, timing, fórmula, mensagem de sistema. É isto que significa 100% |
+| Plataforma | Windows 32/64 | macOS, Linux, Windows — um binário por app, sem camada de emulação |
+| Rede | IOCP do Windows | `tokio`, async, mesmo modelo de sessão |
+| Banco | MSSQL + `CacheD` | PostgreSQL, com o schema oficial (`dbscriptsSQL/`) traduzido tabela por tabela |
+| Processos | 6 executáveis + `.ini` | 6 executáveis + config em TOML, e um modo `--all-in-one` para desenvolver |
+| AI de NPC | `ai.obj` interpretado pelo `L2NPC` | `ai.obj` interpretado por `aden-nasc` — o **mesmo** arquivo, sem reescrever a AI |
+| Dados do mundo | `Script/*.txt` | os **mesmos** arquivos, lidos como são |
+| Observabilidade | `ErrLog/`, `log/` | log estruturado, métricas, tracing |
+
+Onde a diferença de plataforma puder mudar comportamento (ordem de `std::map`, arredondamento de
+float, encoding de string, fuso), vale o original e isso vira teste.
 
 ## Arquitetura
 
-Os cinco processos oficiais viram cinco binários, com as mesmas fronteiras:
+Os seis processos oficiais viram seis binários, com as mesmas fronteiras:
 
 ```
 cliente C4 ──Blowfish c621──▶ authd  ──▶ (lista de servidores)
 cliente C4 ──XOR 656────────▶ l2server ◀──▶ cached ◀──▶ PostgreSQL
-                                   ▲
-                                   └──▶ l2npc (interpreta ai.obj)  ──▶ logd
+                                 ▲  ▲
+                 l2npc (ai.obj) ─┘  └─ comm (entre servidores) ──▶ logd
 ```
 
 | Crate | Papel | Origem |
@@ -61,6 +85,15 @@ cliente C4 ──XOR 656────────▶ l2server ◀──▶ cached
 | `aden-db` | schema e acesso | `dbscriptsSQL/*.sql`, `Cached.exe` |
 | `aden-geo` | geodata e pathing | `GeoData/`, `L2Server.exe` |
 | `aden-core` | tipos de mundo compartilhados | — |
+
+| Binário | Porta o | Símbolos |
+|---|---|---|
+| `authd` | `L2AuthD.exe` + `AuthGate` | **PDB original** |
+| `cached` | `Cached.exe` | 655 funções |
+| `l2server` | `L2Server.exe` | 4.938 funções |
+| `l2npc` | `L2NPC.exe` | 1.382 funções |
+| `comm` | `L2Comm.exe` | 111 funções |
+| `logd` | `L2LogD.exe` | 74 funções |
 
 ## Como verificar
 

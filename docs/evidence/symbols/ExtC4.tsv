@@ -1,0 +1,3 @@
+# ExtC4 base=0x1b000000 x64
+0x1b073200	CopyVMT() failed!
+0x1b080490	Parsing HTML CMD (%ls)

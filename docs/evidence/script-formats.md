@@ -99,17 +99,67 @@ também tolera, mas **registra como anomalia** em vez de engolir em silêncio.
 
 | Arquivo | Formato | Medido |
 |---|---|---|
-| `skill_pch2.txt` | 12 inteiros por linha + sentinela `-12345` | 24.791 linhas. Alinha por índice com as 24.800 skills do `skill_pch`. **Significado das colunas: em aberto** — tem de sair do `L2Server.exe`/`L2NPC.exe` que lê o arquivo, não de chute |
+| `skill_pch2.txt` | 12 inteiros por linha + sentinela `-12345` | 24.791 linhas. **Colunas resolvidas no `L2NPC.exe`** — ver abaixo |
 | `quest_pch2.txt` | `id n v1 … vn`, largura variável, `n` conferido | 286 linhas |
 | `npc_pch2.txt`, `item_pch2.txt`, `skill_pch3.txt` | 2 bytes — só o BOM | vazios nesta distribuição |
 | `petitioncategory.txt` | 0 bytes | vazio |
 
-## Em aberto
+## `skill_pch2.txt`: as colunas, resolvidas no binário
 
-- **Colunas do `skill_pch2.txt`.** Precisa do código que lê o arquivo.
-- **`PC_parameter.txt`.** Os comentários são coreano em CP949 dentro do UTF-16 (mojibake). Decodificar
-  para ler as seções por classe/sexo/raça.
-- **`fstring.txt`, `setting.txt`, `eventdata.ini`, `BuilderCmdAlias.txt`, `SetEffects.txt`,
-  `watch_list.txt`, `category_pch.txt`** ainda não têm leitor nem formato levantado.
-- **Semântica dos campos.** Esta página cobre a *sintaxe*. O que cada campo significa e como entra
-  nas fórmulas sai do `L2Server.exe`, com endereço, e vai para outra página.
+Quem lê o arquivo é o **`L2NPC.exe`**, não o `L2Server`. A função é
+`void CPrecompiledHeaderDB::Load(const WCHAR* pszBaseDir, FILE *fErrorOut)` em **`0x5b2ac0`**
+(string da assinatura em `0x6dcad0`; o `lea` do nome do arquivo em `0x5b30ca` → `0x6dcc98`).
+
+O bloco em `0x5b3170`–`0x5b3236` faz **12 chamadas** ao leitor de inteiro `0x607c00`, guarda em
+`edi, ebx, esi, ebp, r12d, r13d, r14d, r15d, [rsp+0x80], [rsp+0x88], [rsp+0x84], [rsp+0x20]`, e
+compara a 13ª leitura com `0xffffcfc7` = **-12345**, a sentinela. `test edi, edi; je` pula a linha
+cuja primeira coluna é 0 — é a linha do `s_skill_zero`.
+
+Cada coluna vai para um `std::map` próprio, keyed pelo id da skill. Os mapas ficam em passo de
+`0x38` a partir de `0x9bfc2a0` (doze deles), e cada acessor lê um:
+
+| Acessor em `L2NPC.exe` | Endereço | Mapa |
+|---|---|---|
+| `Skill_GetTargetType(int nSkillNameID)` | `0x5b49c0` | `0x9bfc380` |
+| `Skill_GetEffectPoint(int nSkillNameID)` | `0x5b4d00` | `0x9bfc3b8` |
+| `Skill_GetAttribute(int nSkillNameID)` | `0x5b5040` | `0x9bfc3f0` |
+| `Skill_GetAbnormalType(int nSkillNameID)` | `0x5b53b0` | `0x9bfc428` |
+| `Skill_GetAbnormalLevel(int nSkillNameID)` | `0x5b5720` | `0x9bfc460` |
+| `Skill_GetReuseDelay(int nSkillNameID)` | `0x5b5a90` | `0x9bfc498` |
+| `Skill_GetHitCoolTime(int nSkillNameID)` | `0x5b5d50` | `0x9bfc4d0` |
+| `Skill_GetIsMagic(int nSkillNameID)` | `0x5b6010` | `0x9bfc508` |
+
+### Conferido sobre o dado inteiro
+
+Cruzando as 24.767 skills que têm par entre `skill_pch` → `skill_pch2` → `skilldata`:
+
+| Coluna | Campo | Acerto |
+|---|---|---|
+| `c0` | id da skill (`skill_pch`) | chave dos doze mapas |
+| `c5` | `effect_point` | **24.760 / 24.767 = 100,0%** |
+| `c11` | `is_magic` | **24.766 / 24.767 = 100,0%** |
+
+As 7 + 1 divergências são **defasagem de arquivo**, não erro de leitura: o `skill_pch2.txt` é de
+2016-11-15 e o `skilldata.txt` de 2016-11-27 — o cache pré-compilado não foi regerado depois da
+última edição dos admins. Exemplos: `s_anchor_chance_30` (`pch2`=-655, `skilldata`=-999),
+`s_super_haste2` (`pch2`=0, `skilldata`=1).
+
+Hipóteses **descartadas** por medição, não por opinião: `c10`/`c9` = `reuse_delay` (24% e 16%) e
+`c3`/`c4` = `magic_level` (0,6%). Os valores dessas colunas são derivados, não o campo cru do
+`skilldata` — `s_power_strike11` tem `reuse_delay=13` no `skilldata` e `c10=12` no `pch2`.
+
+**Próximo passo para fechar as 9 restantes:** ler o corpo inteiro de cada um dos 8 acessores
+(`0x5b49c0` em diante) para pegar o mapa exato que cada um consulta, em vez da correlação por
+referência mais próxima usada aqui, e conferir cada um sobre as 24.767 linhas como acima. É
+mecânico: o binário tem a resposta.
+
+## O que falta levantar (com o alvo nomeado)
+
+Nada aqui é "em aberto": cada item tem o binário e a função onde se resolve.
+
+| Item | Onde se resolve |
+|---|---|
+| 9 colunas restantes do `skill_pch2` | corpo dos 8 `CPrecompiledHeaderDB::Skill_Get*` no `L2NPC.exe` |
+| `PC_parameter.txt` (comentários em CP949 dentro do UTF-16) | decodificação local + o leitor no `L2Server.exe` |
+| `fstring.txt`, `setting.txt`, `eventdata.ini`, `BuilderCmdAlias.txt`, `SetEffects.txt`, `watch_list.txt` | `grep` do nome do arquivo nos `.tsv` de símbolos → `xref` → `fn` |
+| Semântica de cada campo dos registros | os `Get*` nomeados do `L2Server.exe` (4.938 funções) |

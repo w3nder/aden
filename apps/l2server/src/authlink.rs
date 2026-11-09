@@ -1,7 +1,7 @@
 use crate::creation::Creation;
 use crate::link::Link;
 use aden_game::world::{Outbound, World};
-use aden_game::{combat, reach, stats};
+use aden_game::{combat, movement, reach, stats};
 use aden_script::itemdata::{WEAPON_BOW, WEAPON_DUAL, WEAPON_DUALFIST};
 use aden_proto::cached;
 use aden_proto::game;
@@ -11,8 +11,7 @@ use std::time::Duration;
 
 pub const PLAY_FAIL_ALREADY_IN_GAME: u8 = 0x0e;
 pub const MELEE_RANGE: i32 = 40;
-pub const CHASE_STEP_MS: u64 = 300;
-pub const CHASE_STEP_LIMIT: u32 = 120;
+pub const CHASE_STEP_LIMIT: u32 = 60;
 pub const RUN_SPEED_INDEX: usize = 1;
 pub const ATTACK_TIME_CONSTANT: f64 = 500.0;
 pub const NO_SPEED_ATTACK_TIME: f64 = 1.8;
@@ -848,19 +847,18 @@ impl Channel {
                     }
                     if steps > CHASE_STEP_LIMIT {
                         log::info!(
-                            "socket {socket_id}: {object_id} nao alcancado em {}s, desisto",
-                            u64::from(CHASE_STEP_LIMIT) * CHASE_STEP_MS / 1000
+                            "socket {socket_id}: {object_id} nao alcancado em {CHASE_STEP_LIMIT} passos, desisto"
                         );
                         break;
                     }
-                    let step = channel.run_speed_of(socket_id) * CHASE_STEP_MS as f64 / 1000.0;
-                    channel.step_toward(
+                    let Some(taken) = channel.walk_one_tick(
                         socket_id,
                         [npc.x, npc.y, npc.z],
                         f64::from(approach.distance),
-                        step,
-                    );
-                    tokio::time::sleep(Duration::from_millis(CHASE_STEP_MS)).await;
+                    ) else {
+                        break;
+                    };
+                    tokio::time::sleep(Duration::from_millis(taken.tick_ms as u64)).await;
                     continue;
                 }
                 chasing = false;
@@ -927,23 +925,32 @@ impl Channel {
         Some([c.x, c.y, c.z])
     }
 
-    pub fn step_toward(&self, socket_id: i32, target: [i32; 3], stop_at: f64, step: f64) {
-        let Some(from) = self.position_of(socket_id) else {
-            return;
-        };
-        let dx = f64::from(target[0] - from[0]);
-        let dy = f64::from(target[1] - from[1]);
-        let distance = (dx * dx + dy * dy).sqrt();
-        if distance <= stop_at || distance == 0.0 {
-            return;
-        }
-        let travel = step.min(distance - stop_at);
-        let at = [
-            from[0] + (dx / distance * travel).round() as i32,
-            from[1] + (dy / distance * travel).round() as i32,
-            target[2],
+    pub fn walk_one_tick(
+        &self,
+        socket_id: i32,
+        target: [i32; 3],
+        stop_at: f64,
+    ) -> Option<movement::Step> {
+        let from = self.position_of(socket_id)?;
+        let speed = self.speed_of(socket_id);
+        let here = [f64::from(from[0]), f64::from(from[1]), f64::from(from[2])];
+        let there = [
+            f64::from(target[0]),
+            f64::from(target[1]),
+            f64::from(target[2]),
         ];
-        self.world.set_position(socket_id, at, 0);
+        let destination = movement::point_at(here, there, stop_at);
+        let taken = movement::step(here, destination, speed);
+        self.world.set_position(
+            socket_id,
+            [
+                taken.at[0].round() as i32,
+                taken.at[1].round() as i32,
+                taken.at[2].round() as i32,
+            ],
+            0,
+        );
+        Some(taken)
     }
 
     pub fn body_of(&self, socket_id: i32) -> (f64, f64) {
@@ -1010,18 +1017,25 @@ impl Channel {
     }
 
 
-    pub fn run_speed_of(&self, socket_id: i32) -> f64 {
-        self.world
+    pub fn speed_of(&self, socket_id: i32) -> f64 {
+        let Some(c) = self
+            .world
             .selected_block(socket_id)
             .and_then(|b| cached::read_loaded_character(&b).ok())
-            .and_then(|c| {
-                self.creation
-                    .of_class(c.class_id)
-                    .map(|k| k.speeds[usize::from(c.gender != 0)][RUN_SPEED_INDEX])
-            })
-            .filter(|speed| *speed > 0)
-            .map(f64::from)
-            .unwrap_or(115.0)
+        else {
+            return 0.0;
+        };
+        let Some(class) = self.creation.of_class(c.class_id) else {
+            return 0.0;
+        };
+        let org = class.speeds[usize::from(c.gender != 0)][RUN_SPEED_INDEX];
+        let bonus = self.creation.bonus_of(c.level, &class.stats);
+        movement::speed(
+            bonus.dexterity,
+            f64::from(org),
+            0,
+            &movement::SpeedMod::default(),
+        )
     }
 
     pub fn weapon_of(&self, socket_id: i32) -> Option<aden_script::itemdata::Item> {

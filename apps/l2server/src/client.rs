@@ -68,6 +68,12 @@ async fn write_loop(
     while let Some(item) = outbox.recv().await {
         match item {
             Outbound::Packet(mut body) => {
+                log::info!(
+                    "-> opcode {:#04x}, {} byte(s): {:02x?}",
+                    body.first().copied().unwrap_or(0),
+                    body.len(),
+                    &body[..body.len().min(24)]
+                );
                 if let Some(crypt) = crypt.as_mut() {
                     crypt.encrypt(&mut body);
                 }
@@ -152,6 +158,88 @@ async fn read_loop(
                     Err(e) => log::warn!("{peer}: malformed delete request: {e}"),
                 }
             }
+            game::C_ACTION if account_id.is_some() => match game::read_action(&body) {
+                Ok(action) => {
+                    log::info!("{peer}: action on object {}", action.object_id);
+                    let _ = mailbox.send(Outbound::Packet(game::my_target_selected(
+                        action.object_id,
+                        0,
+                    )));
+                }
+                Err(e) => log::warn!("{peer}: malformed action: {e}"),
+            },
+            game::C_VALIDATE_POSITION if account_id.is_some() => {
+                match game::read_validate_position(&body) {
+                    Ok(p) => {
+                        if let Some(char_id) = channel.world.selected_char_id(socket_id) {
+                            let _ = mailbox.send(Outbound::Packet(game::validate_location(
+                                char_id, p.x, p.y, p.z, p.heading,
+                            )));
+                        }
+                    }
+                    Err(e) => log::warn!("{peer}: malformed position: {e}"),
+                }
+            }
+            game::C_MOVE_BACKWARD_TO_LOCATION if account_id.is_some() => {
+                match game::read_move_request(&body) {
+                    Ok(m) => {
+                        if let Some(char_id) = channel.world.selected_char_id(socket_id) {
+                            let _ = mailbox.send(Outbound::Packet(game::move_to_location(
+                                char_id,
+                                [m.to_x, m.to_y, m.to_z],
+                                [m.from_x, m.from_y, m.from_z],
+                            )));
+                        }
+                    }
+                    Err(e) => log::warn!("{peer}: malformed move: {e}"),
+                }
+            }
+            game::C_USE_ITEM if account_id.is_some() => {
+                match game::read_use_item_request(&body) {
+                    Ok(object_id) => channel.request_use_item(socket_id, object_id),
+                    Err(e) => log::warn!("{peer}: malformed use item: {e}"),
+                }
+            }
+            game::C_REQUEST_ITEM_LIST if account_id.is_some() => {
+                channel.send_item_list(socket_id, true);
+            }
+            game::C_REQUEST_SKILL_LIST if account_id.is_some() => {
+                channel.send_skill_list(socket_id);
+            }
+            game::C_REPLY_GAME_GUARD if account_id.is_some() => {
+                log::info!("{peer}: game guard reply accepted");
+            }
+            game::C_MAGIC_SKILL_LIST if account_id.is_some() => {
+                log::debug!("{peer}: magic skill list");
+            }
+            game::C_REMAIN_COOL_TIME if account_id.is_some() => {
+                let _ = mailbox.send(Outbound::Packet(game::cool_time(0, &[])));
+            }
+            game::C_ENTER_WORLD if account_id.is_some() => {
+                match game::read_enter_world(&body) {
+                    Ok(tokens) => {
+                        let Some(char_id) = channel.world.selected_char_id(socket_id) else {
+                            log::warn!("socket {socket_id} entered the world without a character");
+                            continue;
+                        };
+                        log::info!(
+                            "socket {socket_id} enters the world as character {char_id}, tokens {tokens:?}"
+                        );
+                        channel.request_load_items(char_id, socket_id);
+                        channel.send_user_info(socket_id);
+                    }
+                    Err(e) => log::warn!("{peer}: malformed enter world: {e}"),
+                }
+            }
+            game::C_CHARACTER_SELECTED if account_id.is_some() => {
+                if !SELECT_ALLOWED_AFTER.contains(&last_opcode) {
+                    log::info!(
+                        "{peer}: Try hack ? select out of sequence, last use packet [{last_opcode:#04x}]"
+                    );
+                } else {
+                    select_character(&body, socket_id, mailbox, channel);
+                }
+            }
             game::C_CHARACTER_CREATE if account_id.is_some() => {
                 if !CREATE_ALLOWED_AFTER.contains(&last_opcode) {
                     log::info!(
@@ -185,6 +273,42 @@ async fn read_loop(
         }
         last_opcode = opcode;
     }
+}
+
+pub const SELECT_ALLOWED_AFTER: [u8; 3] = [
+    game::C_AUTH_LOGIN,
+    game::C_CHARACTER_CREATE,
+    game::C_NEW_CHARACTER,
+];
+
+fn select_character(
+    body: &[u8],
+    socket_id: i32,
+    mailbox: &mpsc::UnboundedSender<Outbound>,
+    channel: &Arc<Channel>,
+) {
+    let request = match game::read_character_selected(body) {
+        Ok(request) => request,
+        Err(e) => return log::warn!("socket {socket_id}: malformed select request: {e}"),
+    };
+    if request.slot < 0 || request.slot as usize >= MAX_CHARACTERS {
+        return log::info!("Try hack ? char index[{}]", request.slot);
+    }
+    let Some(char_id) = channel.world.char_id_at(socket_id, request.slot) else {
+        return log::info!("socket {socket_id} selected empty slot {}", request.slot);
+    };
+    if char_id <= 0 {
+        return log::info!("Try hack ? char_db[{char_id}]");
+    }
+    let Some(account_id) = channel.world.account_of(socket_id) else {
+        return log::warn!("socket {socket_id} has no account bound");
+    };
+    log::info!(
+        "account {account_id} selected character {char_id} (slot {})",
+        request.slot
+    );
+    channel.request_load_selected_char(char_id, socket_id, &request);
+    let _ = mailbox.send(Outbound::Packet(game::selected_ack(false)));
 }
 
 pub const CREATE_ALLOWED_AFTER: [u8; 3] = [

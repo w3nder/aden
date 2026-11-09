@@ -239,6 +239,206 @@ pub async fn create_character(
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LoadSelectedRequest {
+    pub char_id: i32,
+    pub socket_id: i32,
+    pub flag: u16,
+    pub x: i32,
+    pub y: i32,
+    pub z: i32,
+}
+
+pub fn read_load_selected(payload: &[u8]) -> Result<LoadSelectedRequest, GameError> {
+    let mut r = aden_proto::Reader::new(&payload[1..]);
+    let char_id = r.read_d()?;
+    let socket_id = r.read_d()?;
+    let flag = r.read_h()?;
+    let mut out = LoadSelectedRequest {
+        char_id,
+        socket_id,
+        flag,
+        x: 0,
+        y: 0,
+        z: 0,
+    };
+    if flag != 0 {
+        out.x = r.read_d()?;
+        out.y = r.read_d()?;
+        out.z = r.read_d()?;
+    }
+    Ok(out)
+}
+
+pub async fn load_selected_character(
+    store: &Store,
+    request: &LoadSelectedRequest,
+) -> Result<Vec<u8>, crate::db::DbError> {
+    let Some(mut selected) = store.selected_character(request.char_id).await? else {
+        log::warn!("Cannot find user, char id[{}]", request.char_id);
+        return Ok(aden_proto::cached::selected_character(
+            request.socket_id,
+            &[],
+        ));
+    };
+    if request.flag != 0 {
+        selected.base.xloc = request.x;
+        selected.base.yloc = request.y;
+        selected.base.zloc = request.z;
+    }
+    let block = selected.block();
+    log::info!(
+        "character {} ({}) loaded for socket {}, {} byte(s)",
+        selected.base.char_id,
+        selected.base.char_name,
+        request.socket_id,
+        block.len()
+    );
+    Ok(aden_proto::cached::selected_character(
+        request.socket_id,
+        &block,
+    ))
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LoadItemsRequest {
+    pub char_id: i32,
+    pub socket_id: i32,
+}
+
+pub fn read_load_items(payload: &[u8]) -> Result<LoadItemsRequest, GameError> {
+    let mut r = aden_proto::Reader::new(&payload[1..]);
+    Ok(LoadItemsRequest {
+        char_id: r.read_d()?,
+        socket_id: r.read_d()?,
+    })
+}
+
+pub async fn load_items(
+    store: &Store,
+    request: &LoadItemsRequest,
+) -> Result<Vec<u8>, crate::db::DbError> {
+    let items = store.items_of(request.char_id).await?;
+    log::info!(
+        "character {} has {} item(s) for socket {}",
+        request.char_id,
+        items.len(),
+        request.socket_id
+    );
+    Ok(aden_proto::cached::item_list(request.socket_id, &items))
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LoadSkillRequest {
+    pub char_id: i32,
+    pub socket_id: i32,
+}
+
+pub fn read_load_skill(payload: &[u8]) -> Result<LoadSkillRequest, GameError> {
+    let mut r = aden_proto::Reader::new(&payload[1..]);
+    Ok(LoadSkillRequest {
+        char_id: r.read_d()?,
+        socket_id: r.read_d()?,
+    })
+}
+
+pub async fn load_skill(
+    store: &Store,
+    request: &LoadSkillRequest,
+) -> Result<Vec<u8>, crate::db::DbError> {
+    let subjob = store
+        .class_and_subjob_of(request.char_id)
+        .await?
+        .map(|(_, subjob)| subjob)
+        .unwrap_or(0);
+    let skills = store.skills_of(request.char_id, subjob).await?;
+    log::info!(
+        "character {} has {} skill(s) for socket {}",
+        request.char_id,
+        skills.len(),
+        request.socket_id
+    );
+    Ok(aden_proto::cached::skill_list(
+        request.socket_id,
+        request.char_id,
+        &skills,
+    ))
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ShortcutRequest {
+    pub char_id: i32,
+    pub socket_id: i32,
+    pub subjob_id: i32,
+}
+
+pub fn read_shortcut_request(payload: &[u8]) -> Result<ShortcutRequest, GameError> {
+    let mut r = aden_proto::Reader::new(&payload[1..]);
+    Ok(ShortcutRequest {
+        char_id: r.read_d()?,
+        socket_id: r.read_d()?,
+        subjob_id: r.read_d()?,
+    })
+}
+
+pub async fn shortcut_info(
+    store: &Store,
+    request: &ShortcutRequest,
+) -> Result<Vec<u8>, crate::db::DbError> {
+    let shortcuts = store
+        .shortcuts_of(request.char_id, request.subjob_id)
+        .await?;
+    log::info!(
+        "character {} has {} shortcut(s) for socket {}",
+        request.char_id,
+        shortcuts.len(),
+        request.socket_id
+    );
+    Ok(aden_proto::cached::shortcut_info(
+        request.socket_id,
+        &shortcuts,
+    ))
+}
+
+pub const CONSUME_TYPE_KEEP: i32 = 1;
+
+pub async fn use_item(
+    store: &Store,
+    request: &aden_proto::cached::UseItem,
+) -> Result<Vec<u8>, crate::db::DbError> {
+    let remaining = store
+        .change_item_amount(
+            request.char_id,
+            request.item_db_id,
+            -request.count,
+            request.consume_type == CONSUME_TYPE_KEEP,
+        )
+        .await?;
+    if remaining < 0 {
+        log::info!(
+            "Useitem::amount fail, [{}][{}][{}][{}]",
+            request.item_db_id,
+            request.consume_type,
+            request.count,
+            request.char_id
+        );
+    } else {
+        log::info!(
+            "character {} used item {} ({} left)",
+            request.char_id,
+            request.item_db_id,
+            remaining
+        );
+    }
+    Ok(aden_proto::cached::used_item(
+        &aden_proto::cached::UsedItem {
+            socket_id: request.socket_id,
+            item_db_id: request.item_db_id,
+            amount: remaining,
+        },
+    ))
+}
+
 pub const DELETE_FAIL_CANNOT: i32 = 1;
 pub const DELETE_FAIL_IN_PLEDGE: i32 = 2;
 pub const DELETE_FAIL_NO_ACCOUNT: i32 = 3;

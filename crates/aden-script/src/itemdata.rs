@@ -61,6 +61,7 @@ fn slot_mask(name: &str) -> Option<u32> {
 pub struct Item {
     pub item_type: i32,
     pub slot_bits: u32,
+    pub consume_type: i32,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -104,10 +105,20 @@ impl ItemData {
             })?;
             let name = unbracket(fields[3]).to_owned();
             let mut slot_bits = 0u32;
+            let mut consume_type = 0i32;
             for field in &fields[4..] {
                 let Some((key, value)) = field.split_once('=') else {
                     continue;
                 };
+                if key.trim() == "consume_type" {
+                    consume_type = match value.trim() {
+                        "consume_type_normal" => 0,
+                        "consume_type_stackable" => 1,
+                        "consume_type_asset" => 2,
+                        _ => 0,
+                    };
+                    continue;
+                }
                 if key.trim() != "slot_bit_type" {
                     continue;
                 }
@@ -131,6 +142,7 @@ impl ItemData {
                 Item {
                     item_type,
                     slot_bits,
+                    consume_type,
                 },
             );
         }

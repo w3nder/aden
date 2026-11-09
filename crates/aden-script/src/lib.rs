@@ -1,4 +1,6 @@
 pub mod itemdata;
+pub mod npcdata;
+pub mod npcpos;
 pub mod pc_parameter;
 pub mod pch;
 pub mod record;
@@ -8,6 +10,8 @@ pub mod text;
 pub mod value;
 
 pub use itemdata::{Item, ItemData, Paperdoll};
+pub use npcdata::{Npc, NpcData};
+pub use npcpos::{NpcPos, Roaming, Spawn, Territory};
 pub use pc_parameter::PcParameter;
 pub use pch::{Anomaly, Pch};
 pub use record::{Record, Records};

@@ -1,0 +1,2554 @@
+// opcode 0x00, handler 0x8782d0 (VersionPacket)
+// 'd'@0x878382 + 'b'@0x878651
+pub struct VersionPacketStage1 {
+    pub field_1: i32,
+}
+
+pub struct VersionPacketStage2 {
+    pub field_1: Vec<u8>,
+}
+
+pub fn read_version_packet(body: &[u8]) -> Result<VersionPacketStage1, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x00 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(VersionPacketStage1 {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x01, handler 0x85e1d0 (MoveToLocationPacket)
+// 'ddddddd'@0x85e2d0
+pub struct MoveToLocationPacket {
+    pub field_1: i32,
+    pub field_2: i32,
+    pub field_3: i32,
+    pub field_4: i32,
+    pub field_5: i32,
+    pub field_6: i32,
+    pub field_7: i32,
+}
+
+pub fn read_move_to_location_packet(body: &[u8]) -> Result<MoveToLocationPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x01 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(MoveToLocationPacket {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+        field_3: r.read_d()?,
+        field_4: r.read_d()?,
+        field_5: r.read_d()?,
+        field_6: r.read_d()?,
+        field_7: r.read_d()?,
+    })
+}
+
+// opcode 0x02, handler 0x85e780 (SayPacket)
+// 'S'@0x85e837
+pub struct SayPacket {
+    pub field_1: String,
+}
+
+pub fn read_say_packet(body: &[u8]) -> Result<SayPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x02 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(SayPacket {
+        field_1: r.read_s()?,
+    })
+}
+
+// opcode 0x03, handler 0x888510 (EnterWorldPacket)
+// 'd'@0x888652 + 'dddd'@0x8886a9
+pub struct EnterWorldPacketStage1 {
+    pub field_1: i32,
+}
+
+pub struct EnterWorldPacketStage2 {
+    pub field_1: i32,
+    pub field_2: i32,
+    pub field_3: i32,
+    pub field_4: i32,
+}
+
+pub fn read_enter_world_packet(body: &[u8]) -> Result<EnterWorldPacketStage1, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x03 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(EnterWorldPacketStage1 {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x04, handler 0x860bb0 (ActionPacket)
+// 'ddddc'@0x860cae
+pub struct ActionPacket {
+    pub field_1: i32,
+    pub field_2: i32,
+    pub field_3: i32,
+    pub field_4: i32,
+    pub field_5: u8,
+}
+
+pub fn read_action_packet(body: &[u8]) -> Result<ActionPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x04 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(ActionPacket {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+        field_3: r.read_d()?,
+        field_4: r.read_d()?,
+        field_5: r.read_c()?,
+    })
+}
+
+// opcode 0x08, handler 0x885f20 (LoginPacket)
+// 'Sddddd'@0x886027
+pub struct LoginPacket {
+    pub field_1: String,
+    pub field_2: i32,
+    pub field_3: i32,
+    pub field_4: i32,
+    pub field_5: i32,
+    pub field_6: i32,
+}
+
+pub fn read_login_packet(body: &[u8]) -> Result<LoginPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x08 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(LoginPacket {
+        field_1: r.read_s()?,
+        field_2: r.read_d()?,
+        field_3: r.read_d()?,
+        field_4: r.read_d()?,
+        field_5: r.read_d()?,
+        field_6: r.read_d()?,
+    })
+}
+
+// opcode 0x0a, handler 0x85fd50 (AttackPacket)
+// 'ddddc'@0x85fe25
+pub struct AttackPacket {
+    pub field_1: i32,
+    pub field_2: i32,
+    pub field_3: i32,
+    pub field_4: i32,
+    pub field_5: u8,
+}
+
+pub fn read_attack_packet(body: &[u8]) -> Result<AttackPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x0a {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(AttackPacket {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+        field_3: r.read_d()?,
+        field_4: r.read_d()?,
+        field_5: r.read_c()?,
+    })
+}
+
+// opcode 0x0b, handler 0x85edc0 (CharacterCreatePacket)
+// 'Sdddddddddddd'@0x85f01a
+pub struct CharacterCreatePacket {
+    pub field_1: String,
+    pub field_2: i32,
+    pub field_3: i32,
+    pub field_4: i32,
+    pub field_5: i32,
+    pub field_6: i32,
+    pub field_7: i32,
+    pub field_8: i32,
+    pub field_9: i32,
+    pub field_10: i32,
+    pub field_11: i32,
+    pub field_12: i32,
+    pub field_13: i32,
+}
+
+pub fn read_character_create_packet(body: &[u8]) -> Result<CharacterCreatePacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x0b {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(CharacterCreatePacket {
+        field_1: r.read_s()?,
+        field_2: r.read_d()?,
+        field_3: r.read_d()?,
+        field_4: r.read_d()?,
+        field_5: r.read_d()?,
+        field_6: r.read_d()?,
+        field_7: r.read_d()?,
+        field_8: r.read_d()?,
+        field_9: r.read_d()?,
+        field_10: r.read_d()?,
+        field_11: r.read_d()?,
+        field_12: r.read_d()?,
+        field_13: r.read_d()?,
+    })
+}
+
+// opcode 0x0c, handler 0x85f720 (CharacterDeletePacket)
+// 'd'@0x85f848
+pub struct CharacterDeletePacket {
+    pub field_1: i32,
+}
+
+pub fn read_character_delete_packet(body: &[u8]) -> Result<CharacterDeletePacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x0c {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(CharacterDeletePacket {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x0d, handler 0x85e9b0 (CharacterSelectPacket)
+// 'd'@0x85eaa3 + 'dh'@0x85eb76 + 'ddd'@0x85eba5
+pub struct CharacterSelectPacketStage1 {
+    pub field_1: i32,
+}
+
+pub struct CharacterSelectPacketStage2 {
+    pub field_1: i32,
+    pub field_2: u16,
+}
+
+pub struct CharacterSelectPacketStage3 {
+    pub field_1: i32,
+    pub field_2: i32,
+    pub field_3: i32,
+}
+
+pub fn read_character_select_packet(body: &[u8]) -> Result<CharacterSelectPacketStage1, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x0d {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(CharacterSelectPacketStage1 {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x10, handler 0x879c20 (EquipItemPacket)
+// 'dd'@0x879cde
+pub struct EquipItemPacket {
+    pub field_1: i32,
+    pub field_2: i32,
+}
+
+pub fn read_equip_item_packet(body: &[u8]) -> Result<EquipItemPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x10 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(EquipItemPacket {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+    })
+}
+
+// opcode 0x11, handler 0x860310 (TradeStartPacket)
+// 'd'@0x8603bd
+pub struct TradeStartPacket {
+    pub field_1: i32,
+}
+
+pub fn read_trade_start_packet(body: &[u8]) -> Result<TradeStartPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x11 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(TradeStartPacket {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x12, handler 0x86ce20 (invalidamount)
+// 'ddddd'@0x86cf0c
+pub struct invalidamount {
+    pub field_1: i32,
+    pub field_2: i32,
+    pub field_3: i32,
+    pub field_4: i32,
+    pub field_5: i32,
+}
+
+pub fn read_invalidamount(body: &[u8]) -> Result<invalidamount, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x12 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(invalidamount {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+        field_3: r.read_d()?,
+        field_4: r.read_d()?,
+        field_5: r.read_d()?,
+    })
+}
+
+// opcode 0x13, handler 0x86d5c0 (GetItemPacket)
+// 'dd'@0x86d672
+pub struct GetItemPacket {
+    pub field_1: i32,
+    pub field_2: i32,
+}
+
+pub fn read_get_item_packet(body: &[u8]) -> Result<GetItemPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x13 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(GetItemPacket {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+    })
+}
+
+// opcode 0x14, handler 0x86c8e0 (UseItemPacket)
+// 'dd'@0x86c9a5
+pub struct UseItemPacket {
+    pub field_1: i32,
+    pub field_2: i32,
+}
+
+pub fn read_use_item_packet(body: &[u8]) -> Result<UseItemPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x14 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(UseItemPacket {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+    })
+}
+
+// opcode 0x15, handler 0x87c930 (TradeRequestPacket)
+// 'd'@0x87ca20
+pub struct TradeRequestPacket {
+    pub field_1: i32,
+}
+
+pub fn read_trade_request_packet(body: &[u8]) -> Result<TradeRequestPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x15 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(TradeRequestPacket {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x17, handler 0x860940 (TradeDonePacket)
+// 'd'@0x860b04
+pub struct TradeDonePacket {
+    pub field_1: i32,
+}
+
+pub fn read_trade_done_packet(body: &[u8]) -> Result<TradeDonePacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x17 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(TradeDonePacket {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x1b, handler 0x860e30 (SocialActionPacket)
+// 'd'@0x860ee5
+pub struct SocialActionPacket {
+    pub field_1: i32,
+}
+
+pub fn read_social_action_packet(body: &[u8]) -> Result<SocialActionPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x1b {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(SocialActionPacket {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x1c, handler 0x861130 (ChangeMoveTypePacket)
+// 'd'@0x8611f6
+pub struct ChangeMoveTypePacket {
+    pub field_1: i32,
+}
+
+pub fn read_change_move_type_packet(body: &[u8]) -> Result<ChangeMoveTypePacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x1c {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(ChangeMoveTypePacket {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x1d, handler 0x86d8e0 (ChangeStopTypePacket)
+// 'd'@0x86d98e
+pub struct ChangeStopTypePacket {
+    pub field_1: i32,
+}
+
+pub fn read_change_stop_type_packet(body: &[u8]) -> Result<ChangeStopTypePacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x1d {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(ChangeStopTypePacket {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x1e, handler 0x879f60 (SellPacket)
+// 'd'@0x87a4e2 + 'd'@0x87a596 + 'ddd'@0x87a643
+pub struct SellPacketStage1 {
+    pub field_1: i32,
+}
+
+pub struct SellPacketStage2 {
+    pub field_1: i32,
+}
+
+pub struct SellPacketStage3 {
+    pub field_1: i32,
+    pub field_2: i32,
+    pub field_3: i32,
+}
+
+pub fn read_sell_packet(body: &[u8]) -> Result<SellPacketStage1, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x1e {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(SellPacketStage1 {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x1f, handler 0x87d230 (BuyPacket)
+// 'd'@0x87d805 + 'd'@0x87d8bd + 'dd'@0x87d9ba + 'dd'@0x87daff
+pub struct BuyPacketStage1 {
+    pub field_1: i32,
+}
+
+pub struct BuyPacketStage2 {
+    pub field_1: i32,
+}
+
+pub struct BuyPacketStage3 {
+    pub field_1: i32,
+    pub field_2: i32,
+}
+
+pub struct BuyPacketStage4 {
+    pub field_1: i32,
+    pub field_2: i32,
+}
+
+pub fn read_buy_packet(body: &[u8]) -> Result<BuyPacketStage1, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x1f {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(BuyPacketStage1 {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x20, handler 0x894370 (Client20)
+// 'S'@0x8943bf
+pub struct Client20 {
+    pub field_1: String,
+}
+
+pub fn read_client20(body: &[u8]) -> Result<Client20, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x20 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(Client20 {
+        field_1: r.read_s()?,
+    })
+}
+
+// opcode 0x21, handler 0x8948a0 (come)
+// 'S'@0x894911
+pub struct come {
+    pub field_1: String,
+}
+
+pub fn read_come(body: &[u8]) -> Result<come, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x21 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(come {
+        field_1: r.read_s()?,
+    })
+}
+
+// opcode 0x22, handler 0x86db00 (WriteHtmlPacket)
+// 'S'@0x86dd2d + 'SSSSS'@0x86e148
+pub struct WriteHtmlPacketStage1 {
+    pub field_1: String,
+}
+
+pub struct WriteHtmlPacketStage2 {
+    pub field_1: String,
+    pub field_2: String,
+    pub field_3: String,
+    pub field_4: String,
+    pub field_5: String,
+}
+
+pub fn read_write_html_packet(body: &[u8]) -> Result<WriteHtmlPacketStage1, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x22 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(WriteHtmlPacketStage1 {
+        field_1: r.read_s()?,
+    })
+}
+
+// opcode 0x23, handler 0x861340 (CreatePledgePacket)
+// 'S'@0x861416
+pub struct CreatePledgePacket {
+    pub field_1: String,
+}
+
+pub fn read_create_pledge_packet(body: &[u8]) -> Result<CreatePledgePacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x23 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(CreatePledgePacket {
+        field_1: r.read_s()?,
+    })
+}
+
+// opcode 0x24, handler 0x888e10 (JoinPledgePacket)
+// 'd'@0x888f47
+pub struct JoinPledgePacket {
+    pub field_1: i32,
+}
+
+pub fn read_join_pledge_packet(body: &[u8]) -> Result<JoinPledgePacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x24 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(JoinPledgePacket {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x25, handler 0x889730 (AnswerJoinPledgePacket)
+// 'd'@0x889806
+pub struct AnswerJoinPledgePacket {
+    pub field_1: i32,
+}
+
+pub fn read_answer_join_pledge_packet(body: &[u8]) -> Result<AnswerJoinPledgePacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x25 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(AnswerJoinPledgePacket {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x27, handler 0x87ea30 (OustPledgeMemberPacket)
+// 'S'@0x87eb17
+pub struct OustPledgeMemberPacket {
+    pub field_1: String,
+}
+
+pub fn read_oust_pledge_member_packet(body: &[u8]) -> Result<OustPledgeMemberPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x27 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(OustPledgeMemberPacket {
+        field_1: r.read_s()?,
+    })
+}
+
+// opcode 0x29, handler 0x889c50 (JoinPartyPacket)
+// 'Sd'@0x889dba
+pub struct JoinPartyPacket {
+    pub field_1: String,
+    pub field_2: i32,
+}
+
+pub fn read_join_party_packet(body: &[u8]) -> Result<JoinPartyPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x29 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(JoinPartyPacket {
+        field_1: r.read_s()?,
+        field_2: r.read_d()?,
+    })
+}
+
+// opcode 0x2a, handler 0x88a860 (AnswerJoinPartyPacket)
+// 'd'@0x88a948
+pub struct AnswerJoinPartyPacket {
+    pub field_1: i32,
+}
+
+pub fn read_answer_join_party_packet(body: &[u8]) -> Result<AnswerJoinPartyPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x2a {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(AnswerJoinPartyPacket {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x2c, handler 0x86eef0 (DismissPartyPacket)
+// 'S'@0x86efc9
+pub struct DismissPartyPacket {
+    pub field_1: String,
+}
+
+pub fn read_dismiss_party_packet(body: &[u8]) -> Result<DismissPartyPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x2c {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(DismissPartyPacket {
+        field_1: r.read_s()?,
+    })
+}
+
+// opcode 0x2e, handler 0x862860 (MagicSkillListPacket)
+// 'ddd'@0x862942
+pub struct MagicSkillListPacket {
+    pub field_1: i32,
+    pub field_2: i32,
+    pub field_3: i32,
+}
+
+pub fn read_magic_skill_list_packet(body: &[u8]) -> Result<MagicSkillListPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x2e {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(MagicSkillListPacket {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+        field_3: r.read_d()?,
+    })
+}
+
+// opcode 0x2f, handler 0x87aee0 (StartRotatingPacket)
+// 'ddc'@0x87afa9
+pub struct StartRotatingPacket {
+    pub field_1: i32,
+    pub field_2: i32,
+    pub field_3: u8,
+}
+
+pub fn read_start_rotating_packet(body: &[u8]) -> Result<StartRotatingPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x2f {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(StartRotatingPacket {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+        field_3: r.read_c()?,
+    })
+}
+
+// opcode 0x32, handler 0x8622c0 (WarehouseWithdrawPacket)
+// 'd'@0x862460 + 'dd'@0x8625b1
+pub struct WarehouseWithdrawPacketStage1 {
+    pub field_1: i32,
+}
+
+pub struct WarehouseWithdrawPacketStage2 {
+    pub field_1: i32,
+    pub field_2: i32,
+}
+
+pub fn read_warehouse_withdraw_packet(body: &[u8]) -> Result<WarehouseWithdrawPacketStage1, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x32 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(WarehouseWithdrawPacketStage1 {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x33, handler 0x861860 (ShortCutRegisterPacket)
+// 'dddd'@0x861927
+pub struct ShortCutRegisterPacket {
+    pub field_1: i32,
+    pub field_2: i32,
+    pub field_3: i32,
+    pub field_4: i32,
+}
+
+pub fn read_short_cut_register_packet(body: &[u8]) -> Result<ShortCutRegisterPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x33 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(ShortCutRegisterPacket {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+        field_3: r.read_d()?,
+        field_4: r.read_d()?,
+    })
+}
+
+// opcode 0x35, handler 0x861b50 (ShortCutDeletePacket)
+// 'd'@0x861c01
+pub struct ShortCutDeletePacket {
+    pub field_1: i32,
+}
+
+pub fn read_short_cut_delete_packet(body: &[u8]) -> Result<ShortCutDeletePacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x35 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(ShortCutDeletePacket {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x36, handler 0x861cc0 (CannotMoveAnymorePacket)
+// 'dddd'@0x861dbc
+pub struct CannotMoveAnymorePacket {
+    pub field_1: i32,
+    pub field_2: i32,
+    pub field_3: i32,
+    pub field_4: i32,
+}
+
+pub fn read_cannot_move_anymore_packet(body: &[u8]) -> Result<CannotMoveAnymorePacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x36 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(CannotMoveAnymorePacket {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+        field_3: r.read_d()?,
+        field_4: r.read_d()?,
+    })
+}
+
+// opcode 0x37, handler 0x86f390 (SekCostume)
+// 'h'@0x86f460
+pub struct SekCostume {
+    pub field_1: u16,
+}
+
+pub fn read_sek_costume(body: &[u8]) -> Result<SekCostume, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x37 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(SekCostume {
+        field_1: r.read_h()?,
+    })
+}
+
+// opcode 0x38, handler 0x886870 (SayPacket2)
+// 'Sd'@0x8869ee
+pub struct SayPacket2 {
+    pub field_1: String,
+    pub field_2: i32,
+}
+
+pub fn read_say_packet2(body: &[u8]) -> Result<SayPacket2, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x38 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(SayPacket2 {
+        field_1: r.read_s()?,
+        field_2: r.read_d()?,
+    })
+}
+
+// opcode 0x41, handler 0x862fe0 (MoveWithDeltaPacket)
+// 'ddd'@0x86309e
+pub struct MoveWithDeltaPacket {
+    pub field_1: i32,
+    pub field_2: i32,
+    pub field_3: i32,
+}
+
+pub fn read_move_with_delta_packet(body: &[u8]) -> Result<MoveWithDeltaPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x41 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(MoveWithDeltaPacket {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+        field_3: r.read_d()?,
+    })
+}
+
+// opcode 0x42, handler 0x8631c0 (GetOnVehiclePacket)
+// 'dddd'@0x86328a
+pub struct GetOnVehiclePacket {
+    pub field_1: i32,
+    pub field_2: i32,
+    pub field_3: i32,
+    pub field_4: i32,
+}
+
+pub fn read_get_on_vehicle_packet(body: &[u8]) -> Result<GetOnVehiclePacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x42 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(GetOnVehiclePacket {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+        field_3: r.read_d()?,
+        field_4: r.read_d()?,
+    })
+}
+
+// opcode 0x43, handler 0x863450 (GetOffVehiclePacket)
+// 'dddd'@0x86351b
+pub struct GetOffVehiclePacket {
+    pub field_1: i32,
+    pub field_2: i32,
+    pub field_3: i32,
+    pub field_4: i32,
+}
+
+pub fn read_get_off_vehicle_packet(body: &[u8]) -> Result<GetOffVehiclePacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x43 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(GetOffVehiclePacket {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+        field_3: r.read_d()?,
+        field_4: r.read_d()?,
+    })
+}
+
+// opcode 0x44, handler 0x8605a0 (TradeStartPacket)
+// 'd'@0x860650
+pub struct TradeStartPacket {
+    pub field_1: i32,
+}
+
+pub fn read_trade_start_packet(body: &[u8]) -> Result<TradeStartPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x44 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(TradeStartPacket {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x45, handler 0x863a50 (IconAction)
+// 'ddc'@0x863b0d
+pub struct IconAction {
+    pub field_1: i32,
+    pub field_2: i32,
+    pub field_3: u8,
+}
+
+pub fn read_icon_action(body: &[u8]) -> Result<IconAction, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x45 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(IconAction {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+        field_3: r.read_c()?,
+    })
+}
+
+// opcode 0x48, handler 0x8788a0 (FriendRemove)
+// 'ddddd'@0x878988
+pub struct FriendRemove {
+    pub field_1: i32,
+    pub field_2: i32,
+    pub field_3: i32,
+    pub field_4: i32,
+    pub field_5: i32,
+}
+
+pub fn read_friend_remove(body: &[u8]) -> Result<FriendRemove, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x48 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(FriendRemove {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+        field_3: r.read_d()?,
+        field_4: r.read_d()?,
+        field_5: r.read_d()?,
+    })
+}
+
+// opcode 0x4a, handler 0x87b2a0 (StartRotatingPacket)
+// 'dd'@0x87b356
+pub struct StartRotatingPacket {
+    pub field_1: i32,
+    pub field_2: i32,
+}
+
+pub fn read_start_rotating_packet(body: &[u8]) -> Result<StartRotatingPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x4a {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(StartRotatingPacket {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+    })
+}
+
+// opcode 0x4b, handler 0x87b4e0 (FinishRotatingPacket)
+// 'd'@0x87b591
+pub struct FinishRotatingPacket {
+    pub field_1: i32,
+}
+
+pub fn read_finish_rotating_packet(body: &[u8]) -> Result<FinishRotatingPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x4b {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(FinishRotatingPacket {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x4c, handler 0x863cd0 (ReplyStartPledgeWarPacket)
+// 'dddddd'@0x863dbe
+pub struct ReplyStartPledgeWarPacket {
+    pub field_1: i32,
+    pub field_2: i32,
+    pub field_3: i32,
+    pub field_4: i32,
+    pub field_5: i32,
+    pub field_6: i32,
+}
+
+pub fn read_reply_start_pledge_war_packet(body: &[u8]) -> Result<ReplyStartPledgeWarPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x4c {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(ReplyStartPledgeWarPacket {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+        field_3: r.read_d()?,
+        field_4: r.read_d()?,
+        field_5: r.read_d()?,
+        field_6: r.read_d()?,
+    })
+}
+
+// opcode 0x4d, handler 0x884a30 (StartPledgeWarPacket)
+// 'S'@0x884b9a
+pub struct StartPledgeWarPacket {
+    pub field_1: String,
+}
+
+pub fn read_start_pledge_war_packet(body: &[u8]) -> Result<StartPledgeWarPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x4d {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(StartPledgeWarPacket {
+        field_1: r.read_s()?,
+    })
+}
+
+// opcode 0x4f, handler 0x885270 (StopPledgeWarPacket)
+// 'S'@0x8853d6
+pub struct StopPledgeWarPacket {
+    pub field_1: String,
+}
+
+pub fn read_stop_pledge_war_packet(body: &[u8]) -> Result<StopPledgeWarPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x4f {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(StopPledgeWarPacket {
+        field_1: r.read_s()?,
+    })
+}
+
+// opcode 0x53, handler 0x86fab0 (SetPledgeCrestPacket)
+// 'd'@0x86fb68
+pub struct SetPledgeCrestPacket {
+    pub field_1: i32,
+}
+
+pub fn read_set_pledge_crest_packet(body: &[u8]) -> Result<SetPledgeCrestPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x53 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(SetPledgeCrestPacket {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x55, handler 0x87ef30 (GiveNicknamePacket)
+// 'SS'@0x87f050
+pub struct GiveNicknamePacket {
+    pub field_1: String,
+    pub field_2: String,
+}
+
+pub fn read_give_nickname_packet(body: &[u8]) -> Result<GiveNicknamePacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x55 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(GiveNicknamePacket {
+        field_1: r.read_s()?,
+        field_2: r.read_s()?,
+    })
+}
+
+// opcode 0x57, handler 0x864490 (ShowBBSBoard)
+// 'd'@0x864546
+pub struct ShowBBSBoard {
+    pub field_1: i32,
+}
+
+pub fn read_show_b_b_s_board(body: &[u8]) -> Result<ShowBBSBoard, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x57 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(ShowBBSBoard {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x58, handler 0x864660 (ChooseInventoryItem)
+// 'd'@0x86471d
+pub struct ChooseInventoryItem {
+    pub field_1: i32,
+}
+
+pub fn read_choose_inventory_item(body: &[u8]) -> Result<ChooseInventoryItem, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x58 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(ChooseInventoryItem {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x59, handler 0x86fc00 (DestroyItem)
+// 'dd'@0x86fcc5
+pub struct DestroyItem {
+    pub field_1: i32,
+    pub field_2: i32,
+}
+
+pub fn read_destroy_item(body: &[u8]) -> Result<DestroyItem, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x59 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(DestroyItem {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+    })
+}
+
+// opcode 0x5a, handler 0x87f620 (TargetUserFromMenu)
+// 'S'@0x87f711
+pub struct TargetUserFromMenu {
+    pub field_1: String,
+}
+
+pub fn read_target_user_from_menu(body: &[u8]) -> Result<TargetUserFromMenu, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x5a {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(TargetUserFromMenu {
+        field_1: r.read_s()?,
+    })
+}
+
+// opcode 0x5c, handler 0x864cb0 (MoveToLocationInVehiclePacket)
+// 'ddddddd'@0x864d9c
+pub struct MoveToLocationInVehiclePacket {
+    pub field_1: i32,
+    pub field_2: i32,
+    pub field_3: i32,
+    pub field_4: i32,
+    pub field_5: i32,
+    pub field_6: i32,
+    pub field_7: i32,
+}
+
+pub fn read_move_to_location_in_vehicle_packet(body: &[u8]) -> Result<MoveToLocationInVehiclePacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x5c {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(MoveToLocationInVehiclePacket {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+        field_3: r.read_d()?,
+        field_4: r.read_d()?,
+        field_5: r.read_d()?,
+        field_6: r.read_d()?,
+        field_7: r.read_d()?,
+    })
+}
+
+// opcode 0x5d, handler 0x864fc0 (RestoreCharacter)
+// 'ddddd'@0x8650b6
+pub struct RestoreCharacter {
+    pub field_1: i32,
+    pub field_2: i32,
+    pub field_3: i32,
+    pub field_4: i32,
+    pub field_5: i32,
+}
+
+pub fn read_restore_character(body: &[u8]) -> Result<RestoreCharacter, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x5d {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RestoreCharacter {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+        field_3: r.read_d()?,
+        field_4: r.read_d()?,
+        field_5: r.read_d()?,
+    })
+}
+
+// opcode 0x5e, handler 0x88c750 (FriendAddRequest)
+// 'S'@0x88c806
+pub struct FriendAddRequest {
+    pub field_1: String,
+}
+
+pub fn read_friend_add_request(body: &[u8]) -> Result<FriendAddRequest, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x5e {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(FriendAddRequest {
+        field_1: r.read_s()?,
+    })
+}
+
+// opcode 0x5f, handler 0x88caf0 (FriendAddReply)
+// 'd'@0x88cba8
+pub struct FriendAddReply {
+    pub field_1: i32,
+}
+
+pub fn read_friend_add_reply(body: &[u8]) -> Result<FriendAddReply, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x5f {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(FriendAddReply {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x61, handler 0x878e30 (FriendRemove)
+// 'S'@0x878ee3
+pub struct FriendRemove {
+    pub field_1: String,
+}
+
+pub fn read_friend_remove(body: &[u8]) -> Result<FriendRemove, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x61 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(FriendRemove {
+        field_1: r.read_s()?,
+    })
+}
+
+// opcode 0x62, handler 0x8651a0 (RestoreCharacter)
+// 'd'@0x86525a
+pub struct RestoreCharacter {
+    pub field_1: i32,
+}
+
+pub fn read_restore_character(body: &[u8]) -> Result<RestoreCharacter, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x62 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RestoreCharacter {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x64, handler 0x865460 (DestroyQuest)
+// 'd'@0x865525
+pub struct DestroyQuest {
+    pub field_1: i32,
+}
+
+pub fn read_destroy_quest(body: &[u8]) -> Result<DestroyQuest, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x64 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(DestroyQuest {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x66, handler 0x87fcd0 (PledgeBasicInfo)
+// 'd'@0x87fd9e
+pub struct PledgeBasicInfo {
+    pub field_1: i32,
+}
+
+pub fn read_pledge_basic_info(body: &[u8]) -> Result<PledgeBasicInfo, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x66 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(PledgeBasicInfo {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x67, handler 0x87fea0 (PledgeExtendedInfo)
+// 'S'@0x87ff87
+pub struct PledgeExtendedInfo {
+    pub field_1: String,
+}
+
+pub fn read_pledge_extended_info(body: &[u8]) -> Result<PledgeExtendedInfo, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x67 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(PledgeExtendedInfo {
+        field_1: r.read_s()?,
+    })
+}
+
+// opcode 0x68, handler 0x880360 (PledgeCrest)
+// 'd'@0x880433
+pub struct PledgeCrest {
+    pub field_1: i32,
+}
+
+pub fn read_pledge_crest(body: &[u8]) -> Result<PledgeCrest, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x68 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(PledgeCrest {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x6a, handler 0x87b710 (RidePacket)
+// 'dd'@0x87b7e7
+pub struct RidePacket {
+    pub field_1: i32,
+    pub field_2: i32,
+}
+
+pub fn read_ride_packet(body: &[u8]) -> Result<RidePacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x6a {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RidePacket {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+    })
+}
+
+// opcode 0x6b, handler 0x8658d0 (AcquireSkillInfo)
+// 'ddd'@0x8659ba
+pub struct AcquireSkillInfo {
+    pub field_1: i32,
+    pub field_2: i32,
+    pub field_3: i32,
+}
+
+pub fn read_acquire_skill_info(body: &[u8]) -> Result<AcquireSkillInfo, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x6b {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(AcquireSkillInfo {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+        field_3: r.read_d()?,
+    })
+}
+
+// opcode 0x6c, handler 0x865da0 (RequestAcquireSkill)
+// 'ddd'@0x865e6e
+pub struct RequestAcquireSkill {
+    pub field_1: i32,
+    pub field_2: i32,
+    pub field_3: i32,
+}
+
+pub fn read_request_acquire_skill(body: &[u8]) -> Result<RequestAcquireSkill, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x6c {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RequestAcquireSkill {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+        field_3: r.read_d()?,
+    })
+}
+
+// opcode 0x6d, handler 0x866750 (RestartPointPacket)
+// 'd'@0x866806
+pub struct RestartPointPacket {
+    pub field_1: i32,
+}
+
+pub fn read_restart_point_packet(body: &[u8]) -> Result<RestartPointPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x6d {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RestartPointPacket {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x6e, handler 0x880580 (GMCommand)
+// 'Sdd'@0x8807d3
+pub struct GMCommand {
+    pub field_1: String,
+    pub field_2: i32,
+    pub field_3: i32,
+}
+
+pub fn read_g_m_command(body: &[u8]) -> Result<GMCommand, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x6e {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(GMCommand {
+        field_1: r.read_s()?,
+        field_2: r.read_d()?,
+        field_3: r.read_d()?,
+    })
+}
+
+// opcode 0x6f, handler 0x876560 (ReplyListPartyWaitingPacket)
+// 'ddd'@0x87668b
+pub struct ReplyListPartyWaitingPacket {
+    pub field_1: i32,
+    pub field_2: i32,
+    pub field_3: i32,
+}
+
+pub fn read_reply_list_party_waiting_packet(body: &[u8]) -> Result<ReplyListPartyWaitingPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x6f {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(ReplyListPartyWaitingPacket {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+        field_3: r.read_d()?,
+    })
+}
+
+// opcode 0x70, handler 0x876900 (ReplyManagePartyRoom)
+// 'dddddS'@0x876a54
+pub struct ReplyManagePartyRoom {
+    pub field_1: i32,
+    pub field_2: i32,
+    pub field_3: i32,
+    pub field_4: i32,
+    pub field_5: i32,
+    pub field_6: String,
+}
+
+pub fn read_reply_manage_party_room(body: &[u8]) -> Result<ReplyManagePartyRoom, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x70 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(ReplyManagePartyRoom {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+        field_3: r.read_d()?,
+        field_4: r.read_d()?,
+        field_5: r.read_d()?,
+        field_6: r.read_s()?,
+    })
+}
+
+// opcode 0x71, handler 0x876c50 (ReplyJoinPartyRoom)
+// 'dd'@0x876d64
+pub struct ReplyJoinPartyRoom {
+    pub field_1: i32,
+    pub field_2: i32,
+}
+
+pub fn read_reply_join_party_room(body: &[u8]) -> Result<ReplyJoinPartyRoom, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x71 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(ReplyJoinPartyRoom {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+    })
+}
+
+// opcode 0x72, handler 0x8701f0 (ItemCrystallizePacket)
+// 'dd'@0x8702cf
+pub struct ItemCrystallizePacket {
+    pub field_1: i32,
+    pub field_2: i32,
+}
+
+pub fn read_item_crystallize_packet(body: &[u8]) -> Result<ItemCrystallizePacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x72 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(ItemCrystallizePacket {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+    })
+}
+
+// opcode 0x79, handler 0x880bf0 (PrivateStoreBuyListSend)
+// 'd'@0x880d86
+pub struct PrivateStoreBuyListSend {
+    pub field_1: i32,
+}
+
+pub fn read_private_store_buy_list_send(body: &[u8]) -> Result<PrivateStoreBuyListSend, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x79 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(PrivateStoreBuyListSend {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x7b, handler 0x871510 (TutorialLinkHTML)
+// 'S'@0x871656
+pub struct TutorialLinkHTML {
+    pub field_1: String,
+}
+
+pub fn read_tutorial_link_h_t_m_l(body: &[u8]) -> Result<TutorialLinkHTML, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x7b {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(TutorialLinkHTML {
+        field_1: r.read_s()?,
+    })
+}
+
+// opcode 0x7c, handler 0x892580 (TutorialPassCmdToServer)
+// 'S'@0x89263d
+pub struct TutorialPassCmdToServer {
+    pub field_1: String,
+}
+
+pub fn read_tutorial_pass_cmd_to_server(body: &[u8]) -> Result<TutorialPassCmdToServer, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x7c {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(TutorialPassCmdToServer {
+        field_1: r.read_s()?,
+    })
+}
+
+// opcode 0x7d, handler 0x866b90 (TutorialQuestionMarkPressed)
+// 'd'@0x866c3e
+pub struct TutorialQuestionMarkPressed {
+    pub field_1: i32,
+}
+
+pub fn read_tutorial_question_mark_pressed(body: &[u8]) -> Result<TutorialQuestionMarkPressed, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x7d {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(TutorialQuestionMarkPressed {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x7e, handler 0x866d20 (TutorialClientEvent)
+// 'd'@0x866dce
+pub struct TutorialClientEvent {
+    pub field_1: i32,
+}
+
+pub fn read_tutorial_client_event(body: &[u8]) -> Result<TutorialClientEvent, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x7e {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(TutorialClientEvent {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x7f, handler 0x866ec0 (PetitionPacket)
+// 'Sd'@0x866fa3
+pub struct PetitionPacket {
+    pub field_1: String,
+    pub field_2: i32,
+}
+
+pub fn read_petition_packet(body: &[u8]) -> Result<PetitionPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x7f {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(PetitionPacket {
+        field_1: r.read_s()?,
+        field_2: r.read_d()?,
+    })
+}
+
+// opcode 0x82, handler 0x88cc40 (JoinAlliancePacket)
+// 'd'@0x88cd7a
+pub struct JoinAlliancePacket {
+    pub field_1: i32,
+}
+
+pub fn read_join_alliance_packet(body: &[u8]) -> Result<JoinAlliancePacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x82 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(JoinAlliancePacket {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x83, handler 0x88d710 (AnswerJoinAlliancePacket)
+// 'd'@0x88d7eb
+pub struct AnswerJoinAlliancePacket {
+    pub field_1: i32,
+}
+
+pub fn read_answer_join_alliance_packet(body: &[u8]) -> Result<AnswerJoinAlliancePacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x83 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(AnswerJoinAlliancePacket {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x85, handler 0x8856d0 (OustAllianceMemberPacket)
+// 'S'@0x8857b0
+pub struct OustAllianceMemberPacket {
+    pub field_1: String,
+}
+
+pub fn read_oust_alliance_member_packet(body: &[u8]) -> Result<OustAllianceMemberPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x85 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(OustAllianceMemberPacket {
+        field_1: r.read_s()?,
+    })
+}
+
+// opcode 0x87, handler 0x871de0 (SetAllianceCrestPacket)
+// 'd'@0x871f20
+pub struct SetAllianceCrestPacket {
+    pub field_1: i32,
+}
+
+pub fn read_set_alliance_crest_packet(body: &[u8]) -> Result<SetAllianceCrestPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x87 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(SetAllianceCrestPacket {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x88, handler 0x8811d0 (AllianceCrestPacket)
+// 'd'@0x8812a3
+pub struct AllianceCrestPacket {
+    pub field_1: i32,
+}
+
+pub fn read_alliance_crest_packet(body: &[u8]) -> Result<AllianceCrestPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x88 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(AllianceCrestPacket {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x89, handler 0x867200 (ChangePetNamePacket)
+// 'S'@0x8672f7
+pub struct ChangePetNamePacket {
+    pub field_1: String,
+}
+
+pub fn read_change_pet_name_packet(body: &[u8]) -> Result<ChangePetNamePacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x89 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(ChangePetNamePacket {
+        field_1: r.read_s()?,
+    })
+}
+
+// opcode 0x8a, handler 0x8720a0 (PetUseItemPacket)
+// 'd'@0x872170
+pub struct PetUseItemPacket {
+    pub field_1: i32,
+}
+
+pub fn read_pet_use_item_packet(body: &[u8]) -> Result<PetUseItemPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x8a {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(PetUseItemPacket {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x8b, handler 0x872380 (GiveItemToPetPacket)
+// 'dd'@0x872458
+pub struct GiveItemToPetPacket {
+    pub field_1: i32,
+    pub field_2: i32,
+}
+
+pub fn read_give_item_to_pet_packet(body: &[u8]) -> Result<GiveItemToPetPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x8b {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(GiveItemToPetPacket {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+    })
+}
+
+// opcode 0x8c, handler 0x8727f0 (GetItemFromPetPacket)
+// 'ddd'@0x8728ce
+pub struct GetItemFromPetPacket {
+    pub field_1: i32,
+    pub field_2: i32,
+    pub field_3: i32,
+}
+
+pub fn read_get_item_from_pet_packet(body: &[u8]) -> Result<GetItemFromPetPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x8c {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(GetItemFromPetPacket {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+        field_3: r.read_d()?,
+    })
+}
+
+// opcode 0x8e, handler 0x88e3a0 (AllianceInfoPacket)
+// 'SddSdd'@0x88e944
+pub struct AllianceInfoPacket {
+    pub field_1: String,
+    pub field_2: i32,
+    pub field_3: i32,
+    pub field_4: String,
+    pub field_5: i32,
+    pub field_6: i32,
+}
+
+pub fn read_alliance_info_packet(body: &[u8]) -> Result<AllianceInfoPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x8e {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(AllianceInfoPacket {
+        field_1: r.read_s()?,
+        field_2: r.read_d()?,
+        field_3: r.read_d()?,
+        field_4: r.read_s()?,
+        field_5: r.read_d()?,
+        field_6: r.read_d()?,
+    })
+}
+
+// opcode 0x8f, handler 0x872a70 (PetGetItem)
+// 'd'@0x872b1f
+pub struct PetGetItem {
+    pub field_1: i32,
+}
+
+pub fn read_pet_get_item(body: &[u8]) -> Result<PetGetItem, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x8f {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(PetGetItem {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x96, handler 0x8813f0 (PrivateStoreBuyBuyListSend)
+// 'd'@0x881586
+pub struct PrivateStoreBuyBuyListSend {
+    pub field_1: i32,
+}
+
+pub fn read_private_store_buy_buy_list_send(body: &[u8]) -> Result<PrivateStoreBuyBuyListSend, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x96 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(PrivateStoreBuyBuyListSend {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0x9e, handler 0x867bf0 (RequestPackageSendableItemList)
+// 'd'@0x867cc8
+pub struct RequestPackageSendableItemList {
+    pub field_1: i32,
+}
+
+pub fn read_request_package_sendable_item_list(body: &[u8]) -> Result<RequestPackageSendableItemList, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0x9e {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RequestPackageSendableItemList {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0xa0, handler 0x8819d0 (RequestBlockPacket)
+// 'd'@0x881ab2
+pub struct RequestBlockPacket {
+    pub field_1: i32,
+}
+
+pub fn read_request_block_packet(body: &[u8]) -> Result<RequestBlockPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xa0 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RequestBlockPacket {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0xa1, handler 0x867f40 (RequestCastleSiegeInfoPacket)
+// 'd'@0x867ff0
+pub struct RequestCastleSiegeInfoPacket {
+    pub field_1: i32,
+}
+
+pub fn read_request_castle_siege_info_packet(body: &[u8]) -> Result<RequestCastleSiegeInfoPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xa1 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RequestCastleSiegeInfoPacket {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0xa2, handler 0x868080 (RequestCastleSiegeAttackerListPacket)
+// 'd'@0x868158
+pub struct RequestCastleSiegeAttackerListPacket {
+    pub field_1: i32,
+}
+
+pub fn read_request_castle_siege_attacker_list_packet(body: &[u8]) -> Result<RequestCastleSiegeAttackerListPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xa2 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RequestCastleSiegeAttackerListPacket {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0xa3, handler 0x868280 (RequestCastleSiegeDefenderListPacket)
+// 'd'@0x868358
+pub struct RequestCastleSiegeDefenderListPacket {
+    pub field_1: i32,
+}
+
+pub fn read_request_castle_siege_defender_list_packet(body: &[u8]) -> Result<RequestCastleSiegeDefenderListPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xa3 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RequestCastleSiegeDefenderListPacket {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0xa4, handler 0x873d50 (RequestJoinCastleSiegePacket)
+// 'ddd'@0x873e36
+pub struct RequestJoinCastleSiegePacket {
+    pub field_1: i32,
+    pub field_2: i32,
+    pub field_3: i32,
+}
+
+pub fn read_request_join_castle_siege_packet(body: &[u8]) -> Result<RequestJoinCastleSiegePacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xa4 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RequestJoinCastleSiegePacket {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+        field_3: r.read_d()?,
+    })
+}
+
+// opcode 0xa5, handler 0x874330 (RequestConfirmCastleSiegeWaitingListPacket)
+// 'ddd'@0x874412
+pub struct RequestConfirmCastleSiegeWaitingListPacket {
+    pub field_1: i32,
+    pub field_2: i32,
+    pub field_3: i32,
+}
+
+pub fn read_request_confirm_castle_siege_waiting_list_packet(body: &[u8]) -> Result<RequestConfirmCastleSiegeWaitingListPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xa5 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RequestConfirmCastleSiegeWaitingListPacket {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+        field_3: r.read_d()?,
+    })
+}
+
+// opcode 0xa6, handler 0x8745f0 (RequestSetCastleSiegeTimePacket)
+// 'dd'@0x8746c8
+pub struct RequestSetCastleSiegeTimePacket {
+    pub field_1: i32,
+    pub field_2: i32,
+}
+
+pub fn read_request_set_castle_siege_time_packet(body: &[u8]) -> Result<RequestSetCastleSiegeTimePacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xa6 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RequestSetCastleSiegeTimePacket {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+    })
+}
+
+// opcode 0xa7, handler 0x868480 (RequestMultiSellChoose)
+// 'ddd'@0x868574
+pub struct RequestMultiSellChoose {
+    pub field_1: i32,
+    pub field_2: i32,
+    pub field_3: i32,
+}
+
+pub fn read_request_multi_sell_choose(body: &[u8]) -> Result<RequestMultiSellChoose, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xa7 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RequestMultiSellChoose {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+        field_3: r.read_d()?,
+    })
+}
+
+// opcode 0xa8, handler 0x8686e0 (RequestNetPing)
+// 'ddd'@0x8687b2
+pub struct RequestNetPing {
+    pub field_1: i32,
+    pub field_2: i32,
+    pub field_3: i32,
+}
+
+pub fn read_request_net_ping(body: &[u8]) -> Result<RequestNetPing, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xa8 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RequestNetPing {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+        field_3: r.read_d()?,
+    })
+}
+
+// opcode 0xaa, handler 0x88ef50 (RequestUserCommand)
+// 'd'@0x88f063
+pub struct RequestUserCommand {
+    pub field_1: i32,
+}
+
+pub fn read_request_user_command(body: &[u8]) -> Result<RequestUserCommand, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xaa {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RequestUserCommand {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0xab, handler 0x881fa0 (SnoopQuit)
+// 'd'@0x88204d
+pub struct SnoopQuit {
+    pub field_1: i32,
+}
+
+pub fn read_snoop_quit(body: &[u8]) -> Result<SnoopQuit, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xab {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(SnoopQuit {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0xac, handler 0x8688e0 (RequestRecipeBookOpen)
+// 'd'@0x868a61
+pub struct RequestRecipeBookOpen {
+    pub field_1: i32,
+}
+
+pub fn read_request_recipe_book_open(body: &[u8]) -> Result<RequestRecipeBookOpen, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xac {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RequestRecipeBookOpen {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0xad, handler 0x868b20 (RequestRecipeBookItemDelete)
+// 'd'@0x868c8a
+pub struct RequestRecipeBookItemDelete {
+    pub field_1: i32,
+}
+
+pub fn read_request_recipe_book_item_delete(body: &[u8]) -> Result<RequestRecipeBookItemDelete, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xad {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RequestRecipeBookItemDelete {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0xae, handler 0x868d80 (RequestRecipeBookItemInfo)
+// 'd'@0x868eea
+pub struct RequestRecipeBookItemInfo {
+    pub field_1: i32,
+}
+
+pub fn read_request_recipe_book_item_info(body: &[u8]) -> Result<RequestRecipeBookItemInfo, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xae {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RequestRecipeBookItemInfo {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0xaf, handler 0x868fd0 (RequestRecipeBookItemMake)
+// 'd'@0x8690c7
+pub struct RequestRecipeBookItemMake {
+    pub field_1: i32,
+}
+
+pub fn read_request_recipe_book_item_make(body: &[u8]) -> Result<RequestRecipeBookItemMake, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xaf {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RequestRecipeBookItemMake {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0xb5, handler 0x8821b0 (RequestRecipeShopItemInfo)
+// 'dd'@0x882338
+pub struct RequestRecipeShopItemInfo {
+    pub field_1: i32,
+    pub field_2: i32,
+}
+
+pub fn read_request_recipe_shop_item_info(body: &[u8]) -> Result<RequestRecipeShopItemInfo, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xb5 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RequestRecipeShopItemInfo {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+    })
+}
+
+// opcode 0xb6, handler 0x882680 (RequestRecipeShopItemMake)
+// 'd'@0x882807
+pub struct RequestRecipeShopItemMake {
+    pub field_1: i32,
+}
+
+pub fn read_request_recipe_shop_item_make(body: &[u8]) -> Result<RequestRecipeShopItemMake, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xb6 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RequestRecipeShopItemMake {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0xb7, handler 0x882b20 (RequestRecipeShopSellList)
+// 'd'@0x882ca1
+pub struct RequestRecipeShopSellList {
+    pub field_1: i32,
+}
+
+pub fn read_request_recipe_shop_sell_list(body: &[u8]) -> Result<RequestRecipeShopSellList, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xb7 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RequestRecipeShopSellList {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0xb9, handler 0x882f60 (RequestVoteSociality)
+// 'd'@0x88305c
+pub struct RequestVoteSociality {
+    pub field_1: i32,
+}
+
+pub fn read_request_vote_sociality(body: &[u8]) -> Result<RequestVoteSociality, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xb9 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RequestVoteSociality {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0xbb, handler 0x8696a0 (RequestHennaItemInfo)
+// 'd'@0x869807
+pub struct RequestHennaItemInfo {
+    pub field_1: i32,
+}
+
+pub fn read_request_henna_item_info(body: &[u8]) -> Result<RequestHennaItemInfo, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xbb {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RequestHennaItemInfo {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0xbc, handler 0x8698f0 (RequestHennaEquip)
+// 'd'@0x869a57
+pub struct RequestHennaEquip {
+    pub field_1: i32,
+}
+
+pub fn read_request_henna_equip(body: &[u8]) -> Result<RequestHennaEquip, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xbc {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RequestHennaEquip {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0xbe, handler 0x869b40 (RequestHennaUnequipInfo)
+// 'd'@0x869ca7
+pub struct RequestHennaUnequipInfo {
+    pub field_1: i32,
+}
+
+pub fn read_request_henna_unequip_info(body: &[u8]) -> Result<RequestHennaUnequipInfo, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xbe {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RequestHennaUnequipInfo {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0xbf, handler 0x869d90 (RequestHennaUnequip)
+// 'd'@0x869ef7
+pub struct RequestHennaUnequip {
+    pub field_1: i32,
+}
+
+pub fn read_request_henna_unequip(body: &[u8]) -> Result<RequestHennaUnequip, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xbf {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RequestHennaUnequip {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0xc0, handler 0x875a60 (RequestManagePledgePower)
+// 'dd'@0x875b55
+pub struct RequestManagePledgePower {
+    pub field_1: i32,
+    pub field_2: i32,
+}
+
+pub fn read_request_manage_pledge_power(body: &[u8]) -> Result<RequestManagePledgePower, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xc0 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RequestManagePledgePower {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+    })
+}
+
+// opcode 0xc1, handler 0x869fe0 (RequestMakeMacro)
+// 'dSSScc'@0x86a21a + 'ccdcS'@0x86a2f1
+pub struct RequestMakeMacroStage1 {
+    pub field_1: i32,
+    pub field_2: String,
+    pub field_3: String,
+    pub field_4: String,
+    pub field_5: u8,
+    pub field_6: u8,
+}
+
+pub struct RequestMakeMacroStage2 {
+    pub field_1: u8,
+    pub field_2: u8,
+    pub field_3: i32,
+    pub field_4: u8,
+    pub field_5: String,
+}
+
+pub fn read_request_make_macro(body: &[u8]) -> Result<RequestMakeMacroStage1, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xc1 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RequestMakeMacroStage1 {
+        field_1: r.read_d()?,
+        field_2: r.read_s()?,
+        field_3: r.read_s()?,
+        field_4: r.read_s()?,
+        field_5: r.read_c()?,
+        field_6: r.read_c()?,
+    })
+}
+
+// opcode 0xc2, handler 0x86a490 (RequestDeleteMacro)
+// 'd'@0x86a568
+pub struct RequestDeleteMacro {
+    pub field_1: i32,
+}
+
+pub fn read_request_delete_macro(body: &[u8]) -> Result<RequestDeleteMacro, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xc2 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RequestDeleteMacro {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0xc4, handler 0x86a600 (RequestBuySeed)
+// 'dd'@0x86a773
+pub struct RequestBuySeed {
+    pub field_1: i32,
+    pub field_2: i32,
+}
+
+pub fn read_request_buy_seed(body: &[u8]) -> Result<RequestBuySeed, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xc4 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RequestBuySeed {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+    })
+}
+
+// opcode 0xc5, handler 0x86b030 (ConfirmDialog)
+// 'dd'@0x86b0e6
+pub struct ConfirmDialog {
+    pub field_1: i32,
+    pub field_2: i32,
+}
+
+pub fn read_confirm_dialog(body: &[u8]) -> Result<ConfirmDialog, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xc5 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(ConfirmDialog {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+    })
+}
+
+// opcode 0xc6, handler 0x87c020 (BuyPreviewPacket)
+// 'ddd'@0x87c168 + 'd'@0x87c67f
+pub struct BuyPreviewPacketStage1 {
+    pub field_1: i32,
+    pub field_2: i32,
+    pub field_3: i32,
+}
+
+pub struct BuyPreviewPacketStage2 {
+    pub field_1: i32,
+}
+
+pub fn read_buy_preview_packet(body: &[u8]) -> Result<BuyPreviewPacketStage1, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xc6 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(BuyPreviewPacketStage1 {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+        field_3: r.read_d()?,
+    })
+}
+
+// opcode 0xc7, handler 0x86b1e0 (RequestSSQStatus)
+// 'c'@0x86b2ce
+pub struct RequestSSQStatus {
+    pub field_1: u8,
+}
+
+pub fn read_request_s_s_q_status(body: &[u8]) -> Result<RequestSSQStatus, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xc7 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RequestSSQStatus {
+        field_1: r.read_c()?,
+    })
+}
+
+// opcode 0xc8, handler 0x86b4a0 (RequestPetitionVote)
+// 'd'@0x86b5e9 + 'd'@0x86b624 + 'S'@0x86b6a1
+pub struct RequestPetitionVoteStage1 {
+    pub field_1: i32,
+}
+
+pub struct RequestPetitionVoteStage2 {
+    pub field_1: i32,
+}
+
+pub struct RequestPetitionVoteStage3 {
+    pub field_1: String,
+}
+
+pub fn read_request_petition_vote(body: &[u8]) -> Result<RequestPetitionVoteStage1, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xc8 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(RequestPetitionVoteStage1 {
+        field_1: r.read_d()?,
+    })
+}
+
+// opcode 0xca, handler 0x8761c0 (ReplyGameGuardInfo)
+// 'dddd'@0x8762be
+pub struct ReplyGameGuardInfo {
+    pub field_1: i32,
+    pub field_2: i32,
+    pub field_3: i32,
+    pub field_4: i32,
+}
+
+pub fn read_reply_game_guard_info(body: &[u8]) -> Result<ReplyGameGuardInfo, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xca {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(ReplyGameGuardInfo {
+        field_1: r.read_d()?,
+        field_2: r.read_d()?,
+        field_3: r.read_d()?,
+        field_4: r.read_d()?,
+    })
+}
+
+// opcode 0xcc, handler 0x883750 (L2FriendSayPacket)
+// 'SS'@0x8838ef
+pub struct L2FriendSayPacket {
+    pub field_1: String,
+    pub field_2: String,
+}
+
+pub fn read_l2_friend_say_packet(body: &[u8]) -> Result<L2FriendSayPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xcc {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(L2FriendSayPacket {
+        field_1: r.read_s()?,
+        field_2: r.read_s()?,
+    })
+}
+
+// opcode 0xce, handler 0x86ba40 (MSNChatLogPacket)
+// 'SSd'@0x86bbb4
+pub struct MSNChatLogPacket {
+    pub field_1: String,
+    pub field_2: String,
+    pub field_3: i32,
+}
+
+pub fn read_m_s_n_chat_log_packet(body: &[u8]) -> Result<MSNChatLogPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xce {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(MSNChatLogPacket {
+        field_1: r.read_s()?,
+        field_2: r.read_s()?,
+        field_3: r.read_d()?,
+    })
+}
+
+// opcode 0xd0, handler 0x86be60 (UserExPacket)
+// 'h'@0x86bf18
+pub struct UserExPacket {
+    pub field_1: u16,
+}
+
+pub fn read_user_ex_packet(body: &[u8]) -> Result<UserExPacket, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != 0xd0 {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(UserExPacket {
+        field_1: r.read_h()?,
+    })
+}

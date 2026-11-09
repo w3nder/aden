@@ -97,7 +97,23 @@ const CHARACTER_COLUMNS: &str = "ud.char_name, ud.char_id, ud.account_name, ud.a
           ELSE least(604800, extract(epoch from now() - temp_delete_date)::integer) \
      END AS delete_elapsed, \
      coalesce(ub.status, 0) AS ban_status, coalesce(ub.ban_end, 0) AS ban_end, \
-     ud.login";
+     coalesce(ud.subjob_id, 0) AS subjob_id, ud.login";
+
+const SELECTED_COLUMNS: &str = "ud.isinvehicle, coalesce(ud.nickname, '') AS nickname, \
+     ud.cp, ud.max_cp, ud.quest_flag, ud.pledge_dismiss_time, ud.pledge_leave_time, \
+     ud.pledge_leave_status, ud.pledge_ousted_time, ud.pledge_withdraw_time, \
+     ud.surrender_war_id, ud.use_time, ud.drop_exp, \
+     coalesce(ud.subjob0_class, -1) AS subjob0_class, \
+     coalesce(ud.subjob1_class, -1) AS subjob1_class, \
+     coalesce(ud.subjob2_class, -1) AS subjob2_class, \
+     coalesce(ud.subjob3_class, -1) AS subjob3_class, \
+     coalesce(EXTRACT(year FROM ud.temp_delete_date)::integer, 0) AS del_year, \
+     coalesce(EXTRACT(month FROM ud.temp_delete_date)::integer, 0) AS del_month, \
+     coalesce(EXTRACT(day FROM ud.temp_delete_date)::integer, 0) AS del_day, \
+     coalesce(EXTRACT(hour FROM ud.temp_delete_date)::integer, 0) AS del_hour, \
+     coalesce(EXTRACT(minute FROM ud.temp_delete_date)::integer, 0) AS del_minute, \
+     coalesce(EXTRACT(second FROM ud.temp_delete_date)::integer, 0) AS del_second, \
+     coalesce(unc.color_rgb, 16777215) AS color_rgb";
 
 impl Store {
     pub async fn connect(url: &str, max_characters: i64) -> Result<Self, DbError> {
@@ -577,6 +593,186 @@ impl Store {
         Ok(row.map(|r| (int(&r, "class"), int(&r, "subjob_id"))))
     }
 
+    pub async fn selected_character(
+        &self,
+        char_id: i32,
+    ) -> Result<Option<crate::selected::SelectedCharacter>, DbError> {
+        let equip = EQUIP_COLUMNS
+            .iter()
+            .map(|c| format!("ud.{c}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let sql = format!(
+            "SELECT {CHARACTER_COLUMNS}, {equip}, {SELECTED_COLUMNS} \
+             FROM lin2world.user_data ud \
+             LEFT JOIN lin2world.user_ban ub ON ub.char_id = ud.char_id \
+             LEFT JOIN lin2world.user_name_color unc ON unc.char_id = ud.char_id \
+             WHERE ud.char_id = $1"
+        );
+        let Some(row) = self.client.query_opt(&sql, &[&char_id]).await? else {
+            return Ok(None);
+        };
+        let mut base = row_to_character(&row);
+        let items = self
+            .client
+            .query(
+                "SELECT item_id, item_type, enchant FROM lin2world.user_item \
+                 WHERE char_id = $1",
+                &[&char_id],
+            )
+            .await?;
+        let mut by_item: HashMap<i32, (i32, i32)> = HashMap::new();
+        for item in &items {
+            by_item.insert(
+                item.get("item_id"),
+                (item.get("item_type"), item.get("enchant")),
+            );
+        }
+        for slot in 0..PAPERDOLL_SLOTS {
+            let object_id = base.equip[slot];
+            if object_id == 0 {
+                continue;
+            }
+            if let Some((item_type, enchant)) = by_item.get(&object_id) {
+                base.equip_type[slot] = *item_type;
+                if slot == WEAPON_SLOT {
+                    base.enchant_effect = (*enchant).clamp(0, i32::from(u8::MAX)) as u8;
+                }
+            }
+        }
+        let mut quest_flag = [0u8; crate::selected::QUEST_FLAG_BYTES];
+        if let Ok(stored) = row.try_get::<_, Vec<u8>>("quest_flag") {
+            let n = stored.len().min(quest_flag.len());
+            quest_flag[..n].copy_from_slice(&stored[..n]);
+        }
+        Ok(Some(crate::selected::SelectedCharacter {
+            base,
+            is_in_vehicle: int(&row, "isinvehicle"),
+            nickname: row.try_get::<_, String>("nickname").unwrap_or_default(),
+            cp: float(&row, "cp"),
+            max_cp: float(&row, "max_cp"),
+            temp_delete_date: crate::selected::DateParts {
+                year: int(&row, "del_year"),
+                month: int(&row, "del_month"),
+                day: int(&row, "del_day"),
+                hour: int(&row, "del_hour"),
+                minute: int(&row, "del_minute"),
+                second: int(&row, "del_second"),
+            },
+            sociality: 0,
+            used_sulffrage_count: 0,
+            sociality_last_check: [0u8; crate::selected::SYSTEMTIME_BYTES],
+            pledge_times: [
+                int(&row, "pledge_dismiss_time"),
+                int(&row, "pledge_leave_time"),
+                int(&row, "pledge_leave_status"),
+                int(&row, "pledge_ousted_time"),
+                int(&row, "pledge_withdraw_time"),
+                int(&row, "surrender_war_id"),
+                int(&row, "use_time"),
+                int(&row, "drop_exp"),
+            ],
+            name_color: int(&row, "color_rgb"),
+            quest_flag,
+            subjob_classes: [
+                int(&row, "subjob0_class"),
+                int(&row, "subjob1_class"),
+                int(&row, "subjob2_class"),
+                int(&row, "subjob3_class"),
+            ],
+        }))
+    }
+
+    pub async fn change_item_amount(
+        &self,
+        char_id: i32,
+        item_id: i32,
+        change: i32,
+        zero_delete: bool,
+    ) -> Result<i32, DbError> {
+        let row = self
+            .client
+            .query_opt(
+                "SELECT * FROM lin2world.\"lin_AmountChange\"($1, $2, $3, $4) AS t(remaining integer)",
+                &[&char_id, &item_id, &change, &i32::from(zero_delete)],
+            )
+            .await?;
+        Ok(row.map(|r| int(&r, "remaining")).unwrap_or(-1))
+    }
+
+    pub async fn shortcuts_of(
+        &self,
+        char_id: i32,
+        subjob_id: i32,
+    ) -> Result<Vec<aden_proto::cached::ShortcutRecord>, DbError> {
+        let rows = self
+            .client
+            .query(
+                "SELECT slotnum, shortcut_type, shortcut_id FROM lin2world.shortcut_data \
+                 WHERE char_id = $1 AND subjob_id = $2 ORDER BY slotnum",
+                &[&char_id, &subjob_id],
+            )
+            .await?;
+        Ok(rows
+            .iter()
+            .map(|r| aden_proto::cached::ShortcutRecord {
+                slot: int(r, "slotnum"),
+                kind: int(r, "shortcut_type"),
+                id: int(r, "shortcut_id"),
+            })
+            .collect())
+    }
+
+    pub async fn skills_of(
+        &self,
+        char_id: i32,
+        subjob_id: i32,
+    ) -> Result<Vec<aden_proto::cached::SkillRecord>, DbError> {
+        let rows = self
+            .client
+            .query(
+                "SELECT skill_id, skill_lev, to_end_time FROM lin2world.user_skill \
+                 WHERE char_id = $1 AND coalesce(subjob_id, 0) = $2 ORDER BY 1, 2",
+                &[&char_id, &subjob_id],
+            )
+            .await?;
+        Ok(rows
+            .iter()
+            .map(|r| aden_proto::cached::SkillRecord {
+                skill_id: int(r, "skill_id"),
+                skill_lev: int(r, "skill_lev"),
+                to_end_time: int(r, "to_end_time"),
+            })
+            .collect())
+    }
+
+    pub async fn items_of(
+        &self,
+        char_id: i32,
+    ) -> Result<Vec<aden_proto::cached::ItemRecord>, DbError> {
+        let rows = self
+            .client
+            .query(
+                "SELECT item_id, item_type, amount, enchant, eroded, bless, ident, wished \
+                 FROM lin2world.user_item WHERE char_id = $1 ORDER BY item_id",
+                &[&char_id],
+            )
+            .await?;
+        Ok(rows
+            .iter()
+            .map(|r| aden_proto::cached::ItemRecord {
+                item_id: int(r, "item_id"),
+                item_type: int(r, "item_type"),
+                amount: int(r, "amount"),
+                enchant: int(r, "enchant"),
+                eroded: int(r, "eroded"),
+                bless: int(r, "bless"),
+                ident: int(r, "ident"),
+                wished: int(r, "wished"),
+            })
+            .collect())
+    }
+
     pub async fn characters_of(&self, account_id: i32) -> Result<Vec<Character>, DbError> {
         let equip = EQUIP_COLUMNS
             .iter()
@@ -689,6 +885,7 @@ fn row_to_character(row: &Row) -> Character {
         delete_elapsed_seconds: int(row, "delete_elapsed"),
         ban_status: int(row, "ban_status"),
         ban_end: int(row, "ban_end"),
+        subjob_id: int(row, "subjob_id"),
         ..Character::default()
     };
     for (slot, column) in EQUIP_COLUMNS.iter().enumerate() {

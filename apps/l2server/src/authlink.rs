@@ -7,6 +7,7 @@ use aden_proto::gs::{self, AboutToPlay, Fields};
 use std::sync::Arc;
 
 pub const PLAY_FAIL_ALREADY_IN_GAME: u8 = 0x0e;
+pub const NPC_VIEW_RANGE: i32 = 3072;
 
 pub struct Channel {
     pub world: Arc<World>,
@@ -120,6 +121,11 @@ impl Channel {
     pub fn handle_cached(&self, payload: Vec<u8>) {
         match gs::opcode(&payload, cached::DB_OPCODE_MAX) {
             Ok(cached::DB_LOAD_CHARACTER) => self.character_list(&payload),
+            Ok(cached::DB_ITEM_LIST) => self.items_loaded(&payload),
+            Ok(cached::DB_SKILL_LIST) => self.skills_loaded(&payload),
+            Ok(cached::DB_SHORTCUT_INFO) => self.shortcuts_loaded(&payload),
+            Ok(cached::DB_USE_ITEM) => self.item_used(&payload),
+            Ok(cached::DB_SELECTED_CHARACTER) => self.selected_loaded(&payload),
             Ok(cached::DB_CREATE_CHARACTER_OK) => self.create_answered(&payload),
             Ok(cached::DB_CREATE_CHARACTER_FAIL) => self.create_refused(&payload),
             Ok(cached::DB_CREATE_INIT_ITEMS) => self.init_items_done(&payload),
@@ -128,6 +134,546 @@ impl Channel {
             Ok(other) => log::debug!("cached opcode {other:#04x} ignored"),
             Err(e) => log::warn!("cached: {e}"),
         }
+    }
+
+    pub fn request_load_selected_char(
+        &self,
+        char_id: i32,
+        socket_id: i32,
+        request: &game::CharacterSelected,
+    ) -> bool {
+        let payload = if request.flag == 0 {
+            cached::request_load_selected_char(char_id, socket_id)
+        } else {
+            cached::request_load_selected_char_at(
+                char_id,
+                socket_id,
+                request.flag,
+                request.x,
+                request.y,
+                request.z,
+            )
+        };
+        self.cached.send(payload)
+    }
+
+    fn selected_loaded(&self, payload: &[u8]) {
+        let loaded = match cached::read_selected_character(payload) {
+            Ok(loaded) => loaded,
+            Err(e) => return log::warn!("cached selected character: {e}"),
+        };
+        if loaded.block.is_empty() {
+            return log::warn!(
+                "cached could not load the selected character for socket {}",
+                loaded.socket_id
+            );
+        }
+        let character = match cached::read_loaded_character(loaded.block) {
+            Ok(character) => character,
+            Err(e) => return log::warn!("selected character block: {e}"),
+        };
+        let Some(mailbox) = self.world.mailbox_of(loaded.socket_id) else {
+            return log::warn!(
+                "selected character for socket {}, which is gone",
+                loaded.socket_id
+            );
+        };
+        let stats = self
+            .creation
+            .stats_of_class(character.class_id)
+            .unwrap_or_default();
+        let selected = game::SelectedChar {
+            name: character.char_name.clone(),
+            char_id: character.char_id,
+            session_id: loaded.socket_id,
+            clan_id: character.pledge_id,
+            sex: character.gender,
+            race: character.race,
+            class_id: character.class_id,
+            x: character.x,
+            y: character.y,
+            z: character.z,
+            hp: character.hp,
+            mp: character.mp,
+            sp: character.sp,
+            exp: character.exp,
+            level: character.level,
+            karma: character.align,
+            stats,
+            game_time: game_time_minutes(),
+            extra: Vec::new(),
+            tail: character.subjob_classes,
+        };
+        log::info!(
+            "socket {} enters as {:?} (char {}, class {}, level {}) at ({}, {}, {})",
+            loaded.socket_id,
+            selected.name,
+            selected.char_id,
+            selected.class_id,
+            selected.level,
+            selected.x,
+            selected.y,
+            selected.z
+        );
+        self.world.remember_selected(
+            loaded.socket_id,
+            character.char_id,
+            loaded.block.to_vec(),
+        );
+        let _ = mailbox.send(Outbound::Packet(game::char_selected(&selected)));
+    }
+
+    fn items_loaded(&self, payload: &[u8]) {
+        let loaded = match cached::read_item_list(payload) {
+            Ok(loaded) => loaded,
+            Err(e) => return log::warn!("cached item list: {e}"),
+        };
+        log::info!(
+            "socket {} has {} item(s)",
+            loaded.socket_id,
+            loaded.items.len()
+        );
+        self.world.remember_items(loaded.socket_id, loaded.items);
+        self.send_item_list(loaded.socket_id, false);
+        if let Some(char_id) = self.world.selected_char_id(loaded.socket_id) {
+            self.request_load_skill(char_id, loaded.socket_id);
+        }
+    }
+
+    fn skills_loaded(&self, payload: &[u8]) {
+        let loaded = match cached::read_skill_list(payload) {
+            Ok(loaded) => loaded,
+            Err(e) => return log::warn!("cached skill list: {e}"),
+        };
+        log::info!(
+            "socket {} has {} skill(s)",
+            loaded.socket_id,
+            loaded.skills.len()
+        );
+        self.world.remember_skills(loaded.socket_id, loaded.skills);
+        self.send_skill_list(loaded.socket_id);
+        if let Some(char_id) = self.world.selected_char_id(loaded.socket_id) {
+            self.request_shortcut_info(char_id, loaded.socket_id);
+        }
+    }
+
+    fn shortcuts_loaded(&self, payload: &[u8]) {
+        let loaded = match cached::read_shortcut_info(payload) {
+            Ok(loaded) => loaded,
+            Err(e) => return log::warn!("cached shortcut info: {e}"),
+        };
+        log::info!(
+            "socket {} has {} shortcut(s)",
+            loaded.socket_id,
+            loaded.shortcuts.len()
+        );
+        self.world
+            .remember_shortcuts(loaded.socket_id, loaded.shortcuts);
+        self.send_short_cut_init(loaded.socket_id);
+        if let Some(block) = self.world.selected_block(loaded.socket_id) {
+            if let Ok(c) = cached::read_loaded_character(&block) {
+                self.send_npcs_around(loaded.socket_id, c.x, c.y, NPC_VIEW_RANGE);
+            }
+        }
+    }
+
+    pub fn request_use_item(&self, socket_id: i32, object_id: i32) {
+        let Some(char_id) = self.world.selected_char_id(socket_id) else {
+            return;
+        };
+        let items = self.world.items_of(socket_id);
+        let Some(item) = items.iter().find(|i| i.item_id == object_id) else {
+            return log::info!("socket {socket_id} asked to use unknown object {object_id}");
+        };
+        let body_part = self.creation.body_part_of(item.item_type).unwrap_or(0);
+        if body_part != 0 {
+            return self.toggle_equip(socket_id, *item, body_part);
+        }
+        let consume_type = self
+            .creation
+            .consume_type_of(item.item_type)
+            .unwrap_or(0);
+        log::info!(
+            "socket {socket_id} uses object {object_id} (type {}, consume {consume_type})",
+            item.item_type
+        );
+        self.cached.send(cached::request_use_item(&cached::UseItem {
+            item_db_id: item.item_id,
+            consume_type,
+            count: 1,
+            char_id,
+            item_type: item.item_type,
+            socket_id,
+        }));
+    }
+
+    fn toggle_equip(&self, socket_id: i32, item: cached::ItemRecord, body_part: i32) {
+        let Some(mailbox) = self.world.mailbox_of(socket_id) else {
+            return;
+        };
+        let Some(block) = self.world.selected_block(socket_id) else {
+            return;
+        };
+        let Ok(mut c) = cached::read_loaded_character(&block) else {
+            return;
+        };
+        let slot = (0..game::PAPERDOLL).find(|bit| body_part & (1 << bit) != 0);
+        let Some(slot) = slot else {
+            return log::info!("socket {socket_id}: item {} has no slot", item.item_id);
+        };
+        let equipping = c.equip[slot] != item.item_id;
+        c.equip[slot] = if equipping { item.item_id } else { 0 };
+        c.equip_type[slot] = if equipping { item.item_type } else { 0 };
+        log::info!(
+            "socket {socket_id}: {} object {} on slot {slot}",
+            if equipping { "equips" } else { "unequips" },
+            item.item_id
+        );
+        let mut updated = block.clone();
+        let offset = game::loaded_character_equip_offset(&block);
+        if let Some(at) = offset {
+            for (n, value) in c.equip.iter().chain(c.equip_type.iter()).enumerate() {
+                let p = at + n * 4;
+                if p + 4 <= updated.len() {
+                    updated[p..p + 4].copy_from_slice(&value.to_le_bytes());
+                }
+            }
+            self.world
+                .remember_selected(socket_id, c.char_id, updated);
+        }
+        let _ = mailbox.send(Outbound::Packet(game::equip_update(
+            if equipping {
+                game::EQUIP_CHANGE_EQUIP
+            } else {
+                game::EQUIP_CHANGE_UNEQUIP
+            },
+            item.item_id,
+            body_part,
+        )));
+        self.send_item_list(socket_id, false);
+        self.send_user_info(socket_id);
+    }
+
+    fn item_used(&self, payload: &[u8]) {
+        let used = match cached::read_used_item(payload) {
+            Ok(used) => used,
+            Err(e) => return log::warn!("cached used item: {e}"),
+        };
+        let Some(mailbox) = self.world.mailbox_of(used.socket_id) else {
+            return;
+        };
+        if used.amount == cached::USE_ITEM_FAILED {
+            log::info!("socket {} could not use object {}", used.socket_id, used.item_db_id);
+            let _ = mailbox.send(Outbound::Packet(game::action_failed()));
+            return;
+        }
+        let mut items = self.world.items_of(used.socket_id);
+        let mut changed = None;
+        for item in items.iter_mut() {
+            if item.item_id == used.item_db_id {
+                item.amount = used.amount;
+                changed = Some(*item);
+            }
+        }
+        if used.amount == 0 {
+            items.retain(|i| i.item_id != used.item_db_id);
+        }
+        self.world.remember_items(used.socket_id, items);
+        let Some(item) = changed else { return };
+        let body_part = self.creation.body_part_of(item.item_type).unwrap_or(0);
+        let change = if used.amount == 0 {
+            game::INVENTORY_UPDATE_REMOVE
+        } else {
+            game::INVENTORY_UPDATE_MODIFY
+        };
+        log::info!(
+            "socket {}: object {} now {}",
+            used.socket_id,
+            used.item_db_id,
+            used.amount
+        );
+        let _ = mailbox.send(Outbound::Packet(game::inventory_update(&[(
+            change,
+            game::ItemEntry {
+                type1: 0,
+                object_id: item.item_id,
+                item_type: item.item_type,
+                amount: item.amount,
+                bless: item.bless as u16,
+                custom_type1: 0,
+                equipped: 0,
+                body_part,
+                eroded: item.eroded as u16,
+                custom_type2: 0,
+            },
+        )])));
+    }
+
+    pub fn send_npcs_around(&self, socket_id: i32, x: i32, y: i32, range: i32) {
+        let Some(mailbox) = self.world.mailbox_of(socket_id) else {
+            return;
+        };
+        let mut sent = 0usize;
+        let mut wanted: Vec<(String, i32, i32, i32, i32)> = Vec::new();
+        for spawn in self.creation.spawns.near(x, y, range) {
+            wanted.push((
+                spawn.npc_name.clone(),
+                spawn.x,
+                spawn.y,
+                spawn.z,
+                spawn.heading,
+            ));
+        }
+        for (roaming, territory) in self.creation.spawns.roaming_near(x, y, range) {
+            for n in 0..roaming.total.clamp(0, 64) {
+                let seed = (roaming.npc_name.len() as u32)
+                    .wrapping_mul(2654435761)
+                    .wrapping_add(n as u32);
+                let (px, py, pz) = territory.point(seed);
+                wanted.push((roaming.npc_name.clone(), px, py, pz, 0));
+            }
+        }
+        for (npc_name, sx, sy, sz, heading) in wanted {
+            let Some(npc) = self.creation.npcs.get(&npc_name) else {
+                continue;
+            };
+            let object_id = self.world.next_object_id();
+            let info = game::NpcInfoData {
+                object_id,
+                npc_id: npc.class_id,
+                attackable: i32::from(npc.can_be_attacked),
+                x: sx,
+                y: sy,
+                z: sz,
+                heading,
+                m_atk_speed: npc.attack_speed,
+                p_atk_speed: npc.attack_speed,
+                run_speed: npc.run_speed,
+                walk_speed: npc.walk_speed,
+                move_multiplier: 1.0,
+                attack_multiplier: 1.0,
+                collision_radius: npc.collision_radius,
+                collision_height: npc.collision_height,
+                rhand: 0,
+                chest: 0,
+                lhand: 0,
+                name_above: 1,
+                running: 0,
+                in_combat: 0,
+                alike_dead: 0,
+                spawn_animation: 0,
+                name: String::new(),
+                title: String::new(),
+            };
+            let _ = mailbox.send(Outbound::Packet(game::npc_info(&info)));
+            sent += 1;
+        }
+        log::info!("socket {socket_id}: {sent} npc(s) around ({x}, {y}) within {range}");
+    }
+
+    pub fn send_short_cut_init(&self, socket_id: i32) {
+        let Some(mailbox) = self.world.mailbox_of(socket_id) else {
+            return;
+        };
+        let skills = self.world.skills_of(socket_id);
+        let entries: Vec<game::ShortcutEntry> = self
+            .world
+            .shortcuts_of(socket_id)
+            .iter()
+            .map(|s| game::ShortcutEntry {
+                kind: s.kind,
+                slot: s.slot,
+                id: s.id,
+                level: skills
+                    .iter()
+                    .find(|k| k.skill_id == s.id)
+                    .map(|k| k.skill_lev)
+                    .unwrap_or(1),
+                character_type: 0,
+            })
+            .collect();
+        log::info!("socket {socket_id}: ShortCutInit with {} entry(ies)", entries.len());
+        let _ = mailbox.send(Outbound::Packet(game::short_cut_init(&entries)));
+    }
+
+    pub fn request_shortcut_info(&self, char_id: i32, socket_id: i32) -> bool {
+        self.cached
+            .send(cached::request_shortcut_info(char_id, socket_id, 0))
+    }
+
+    pub fn send_skill_list(&self, socket_id: i32) {
+        let Some(mailbox) = self.world.mailbox_of(socket_id) else {
+            return;
+        };
+        let skills = self.world.skills_of(socket_id);
+        let mut block = Vec::with_capacity(skills.len() * game::SKILL_ENTRY_BYTES);
+        for skill in &skills {
+            game::write_skill_entry(
+                &mut block,
+                &game::SkillEntry {
+                    passive: 0,
+                    level: skill.skill_lev,
+                    id: skill.skill_id,
+                },
+            );
+        }
+        log::info!("socket {socket_id}: SkillList with {} skill(s)", skills.len());
+        let _ = mailbox.send(Outbound::Packet(game::skill_list(
+            skills.len() as i32,
+            &block,
+        )));
+    }
+
+    pub fn request_load_skill(&self, char_id: i32, socket_id: i32) -> bool {
+        self.cached
+            .send(cached::request_load_skill(char_id, socket_id))
+    }
+
+    pub fn send_item_list(&self, socket_id: i32, show_window: bool) {
+        let Some(mailbox) = self.world.mailbox_of(socket_id) else {
+            return;
+        };
+        let items = self.world.items_of(socket_id);
+        let equipped = self
+            .world
+            .selected_block(socket_id)
+            .and_then(|b| cached::read_loaded_character(&b).ok())
+            .map(|c| c.equip)
+            .unwrap_or([0; game::PAPERDOLL]);
+        let mut block = Vec::new();
+        for item in &items {
+            let slot = equipped.iter().position(|id| *id == item.item_id);
+            let body_part = self.creation.body_part_of(item.item_type).unwrap_or(0);
+            game::write_item_entry(
+                &mut block,
+                &game::ItemEntry {
+                    type1: 0,
+                    object_id: item.item_id,
+                    item_type: item.item_type,
+                    amount: item.amount,
+                    bless: item.bless as u16,
+                    custom_type1: 0,
+                    equipped: u16::from(slot.is_some()),
+                    body_part,
+                    eroded: item.eroded as u16,
+                    custom_type2: 0,
+                },
+            );
+        }
+        log::info!(
+            "socket {socket_id}: ItemList with {} item(s), show_window {show_window}",
+            items.len()
+        );
+        let _ = mailbox.send(Outbound::Packet(game::item_list(
+            u16::from(show_window),
+            &block,
+            items.len() as u16,
+        )));
+    }
+
+    pub fn send_user_info(&self, socket_id: i32) {
+        let Some(block) = self.world.selected_block(socket_id) else {
+            return log::warn!("socket {socket_id} has no loaded character");
+        };
+        let c = match cached::read_loaded_character(&block) {
+            Ok(c) => c,
+            Err(e) => return log::warn!("loaded character block: {e}"),
+        };
+        let Some(mailbox) = self.world.mailbox_of(socket_id) else {
+            return;
+        };
+        let class = self.creation.of_class(c.class_id);
+        let sexed = usize::from(c.gender != 0);
+        let body = class.map(|k| k.body[sexed]).unwrap_or_default();
+        let speeds = class.map(|k| k.speeds[sexed]).unwrap_or_default();
+        let stats = class.map(|k| k.wire_stats).unwrap_or_default();
+        let info = game::UserInfoData {
+            x: c.x,
+            y: c.y,
+            z: c.z,
+            heading: 0,
+            object_id: c.char_id,
+            name: c.char_name.clone(),
+            race: c.race,
+            sex: c.gender,
+            class_id: c.class_id,
+            level: c.level,
+            exp: c.exp,
+            stats,
+            max_hp: c.max_hp as i32,
+            hp: c.hp as i32,
+            max_mp: c.max_mp as i32,
+            mp: c.mp as i32,
+            sp: c.sp,
+            load: 0,
+            max_load: 0,
+            equip: c.equip,
+            equip_type: c.equip_type,
+            combat: [0; game::COMBAT_FIELDS],
+            pvp_flag: 0,
+            karma: c.align,
+            speeds,
+            move_multiplier: 1.0,
+            attack_multiplier: 1.0,
+            collision_radius: body.radius,
+            collision_height: body.height,
+            hair_shape: c.hair_shape,
+            hair_color: c.hair_color,
+            face: c.face,
+            title: String::new(),
+            clan_id: c.pledge_id,
+            inventory_limit: game::INVENTORY_LOAD_CONSTANT,
+            cubics: Vec::new(),
+        };
+        let packet = game::user_info(&info);
+        log::info!(
+            "socket {socket_id}: UserInfo {:?} lv {} hp {}/{} mp {}/{} stats {:?} collision {:.1}/{:.1}, {} byte(s)",
+            info.name,
+            info.level,
+            info.hp,
+            info.max_hp,
+            info.mp,
+            info.max_mp,
+            info.stats,
+            info.collision_radius,
+            info.collision_height,
+            packet.len()
+        );
+        let _ = mailbox.send(Outbound::Packet(packet));
+        let _ = mailbox.send(Outbound::Packet(game::status_update(
+            c.char_id,
+            &[
+                (game::STATUS_CUR_HP, c.hp as i32),
+                (game::STATUS_MAX_HP, c.max_hp as i32),
+                (game::STATUS_CUR_MP, c.mp as i32),
+                (game::STATUS_MAX_MP, c.max_mp as i32),
+            ],
+        )));
+        let _ = mailbox.send(Outbound::Packet(game::system_message(
+            game::SYSMSG_WELCOME,
+            0,
+        )));
+        let _ = mailbox.send(Outbound::Packet(game::enter_world_echo([0; 4])));
+        let _ = mailbox.send(Outbound::Packet(game::enter_world_state(
+            c.char_id, socket_id,
+        )));
+        let _ = mailbox.send(Outbound::Packet(game::ex_enter_world([
+            0,
+            0,
+            game::EX_ENTER_WORLD_CONSTANT,
+            0,
+            0,
+            0,
+            0,
+        ])));
+        let _ = mailbox.send(Outbound::Packet(game::item_list(0, &[], 0)));
+        let _ = mailbox.send(Outbound::Packet(game::skill_list(0, &[])));
+        log::info!("socket {socket_id}: enter world sequence sent");
+    }
+
+    pub fn request_load_items(&self, char_id: i32, socket_id: i32) -> bool {
+        self.cached
+            .send(cached::request_load_items(char_id, socket_id))
     }
 
     pub fn request_create_char(&self, new: &cached::NewCharacter<'_>) -> bool {
@@ -228,4 +774,15 @@ impl Channel {
             list.count, list.block,
         )));
     }
+}
+
+pub const GAME_DAY_MINUTES: i64 = 24 * 60;
+pub const GAME_TICKS_PER_MINUTE: i64 = 10;
+
+fn game_time_minutes() -> i32 {
+    let seconds = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0);
+    ((seconds * GAME_TICKS_PER_MINUTE / 60) % GAME_DAY_MINUTES) as i32
 }

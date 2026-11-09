@@ -107,6 +107,13 @@ pub struct Fields<'a> {
 }
 
 impl<'a> Fields<'a> {
+    pub fn whole(payload: &'a [u8]) -> Self {
+        Self {
+            body: payload,
+            at: 0,
+        }
+    }
+
     pub fn after_opcode(payload: &'a [u8]) -> Self {
         Self {
             body: payload,
@@ -134,6 +141,26 @@ impl<'a> Fields<'a> {
     pub fn h(&mut self) -> Result<u16, GsError> {
         let b = self.take(2)?;
         Ok(u16::from_le_bytes([b[0], b[1]]))
+    }
+
+    pub fn f(&mut self) -> Result<f64, GsError> {
+        let b = self.take(8)?;
+        Ok(f64::from_le_bytes([
+            b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7],
+        ]))
+    }
+
+    pub fn wide(&mut self) -> Result<String, GsError> {
+        let mut units = Vec::new();
+        loop {
+            let b = self.take(2)?;
+            let unit = u16::from_le_bytes([b[0], b[1]]);
+            if unit == 0 {
+                break;
+            }
+            units.push(unit);
+        }
+        Ok(String::from_utf16_lossy(&units))
     }
 
     pub fn d(&mut self) -> Result<i32, GsError> {

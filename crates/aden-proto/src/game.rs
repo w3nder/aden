@@ -3,6 +3,23 @@ use crate::wire::{Reader, Writer};
 pub const C_PROTOCOL_VERSION: u8 = 0x00;
 pub const C_AUTH_LOGIN: u8 = 0x08;
 pub const C_CHARACTER_CREATE: u8 = 0x0b;
+pub const C_CHARACTER_SELECTED: u8 = 0x0d;
+pub const C_ENTER_WORLD: u8 = 0x03;
+pub const C_REPLY_GAME_GUARD: u8 = 0xca;
+pub const C_MAGIC_SKILL_LIST: u8 = 0x2e;
+pub const C_REMAIN_COOL_TIME: u8 = 0x9d;
+pub const C_REQUEST_ITEM_LIST: u8 = 0x0f;
+pub const C_REQUEST_SKILL_LIST: u8 = 0x3f;
+pub const C_ACTION: u8 = 0x04;
+pub const C_USE_ITEM: u8 = 0x14;
+pub const S_INVENTORY_UPDATE: u8 = 0x27;
+pub const S_EQUIP_UPDATE: u8 = 0x4b;
+pub const EQUIP_CHANGE_EQUIP: i32 = 1;
+pub const EQUIP_CHANGE_UNEQUIP: i32 = 2;
+pub const C_VALIDATE_POSITION: u8 = 0x48;
+pub const C_MOVE_BACKWARD_TO_LOCATION: u8 = 0x01;
+pub const S_COOL_TIME: u8 = 0xc1;
+pub const ENTER_WORLD_TOKENS: usize = 4;
 pub const C_CHARACTER_DELETE: u8 = 0x0c;
 pub const C_CHARACTER_RESTORE: u8 = 0x62;
 pub const C_NEW_CHARACTER: u8 = 0x0e;
@@ -16,6 +33,43 @@ pub const S_CHAR_DELETE_FAIL: u8 = 0x24;
 pub const S_NEW_CHARACTER_TEMPLATES: u8 = 0x17;
 pub const S_NEW_CHARACTER_FAIL: u8 = 0x25;
 pub const S_KICK_DUAL_LOGIN: u8 = 0xaf;
+pub const S_SELECTED_ACK: u8 = 0xf8;
+pub const S_CHAR_SELECTED: u8 = 0x15;
+pub const S_USER_INFO: u8 = 0x04;
+pub const S_SYSTEM_MESSAGE: u8 = 0x64;
+pub const S_STATUS_UPDATE: u8 = 0x0e;
+pub const S_SHORT_CUT_INIT: u8 = 0x45;
+pub const S_NPC_INFO: u8 = 0x16;
+pub const S_TARGET_SELECTED: u8 = 0x29;
+pub const S_ACTION_FAILED: u8 = 0x25;
+pub const S_MOVE_TO_LOCATION: u8 = 0x01;
+pub const S_VALIDATE_LOCATION: u8 = 0x61;
+pub const S_MY_TARGET_SELECTED: u8 = 0xa6;
+pub const S_STOP_MOVE: u8 = 0x47;
+pub const NPC_TYPE_OFFSET: i32 = 1_000_000;
+pub const SHORTCUT_ITEM: i32 = 1;
+pub const SHORTCUT_SKILL: i32 = 2;
+pub const STATUS_CUR_HP: i32 = 0x09;
+pub const STATUS_MAX_HP: i32 = 0x0a;
+pub const STATUS_CUR_MP: i32 = 0x21;
+pub const STATUS_MAX_MP: i32 = 0x22;
+pub const S_ITEM_LIST: u8 = 0x1b;
+pub const S_SKILL_LIST: u8 = 0x58;
+pub const S_ENTER_WORLD_ECHO: u8 = 0xf9;
+pub const S_ENTER_WORLD_STATE: u8 = 0x40;
+pub const S_EX_PACKET: u8 = 0xfe;
+pub const EX_ENTER_WORLD: u16 = 0x2e;
+pub const SYSMSG_WELCOME: i32 = 0x22;
+pub const ENTER_WORLD_STATE_CONSTANT: i32 = 0xb2586;
+pub const EX_ENTER_WORLD_CONSTANT: i32 = 0xc8;
+pub const USER_INFO_MIDDLE: usize = 71;
+pub const PAPERDOLL: usize = 16;
+pub const INVENTORY_LOAD_CONSTANT: i32 = 0x28;
+pub const COMBAT_FIELDS: usize = 10;
+pub const SPEED_FIELDS: usize = 8;
+pub const USER_INFO_FLAG_BYTES: usize = 32;
+pub const CHAR_SELECTED_ZEROS: usize = 32;
+pub const CHAR_SELECTED_TAIL: usize = 4;
 
 pub const KEY_PACKET_LEN: usize = 14;
 pub const PROTOCOL_VERSION: i32 = 656;
@@ -82,6 +136,643 @@ pub fn new_character_templates(templates: &[CharTemplate]) -> Vec<u8> {
 
 pub fn new_character_fail() -> Vec<u8> {
     vec![S_NEW_CHARACTER_FAIL]
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct SelectedChar {
+    pub name: String,
+    pub char_id: i32,
+    pub session_id: i32,
+    pub clan_id: i32,
+    pub sex: i32,
+    pub race: i32,
+    pub class_id: i32,
+    pub x: i32,
+    pub y: i32,
+    pub z: i32,
+    pub hp: f64,
+    pub mp: f64,
+    pub sp: i32,
+    pub exp: i32,
+    pub level: i32,
+    pub karma: i32,
+    pub stats: [i32; CREATE_STATS],
+    pub game_time: i32,
+    pub extra: Vec<u8>,
+    pub tail: [i32; CHAR_SELECTED_TAIL],
+}
+
+pub fn char_selected(c: &SelectedChar) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_CHAR_SELECTED);
+    w.write_s(&c.name);
+    w.write_d(c.char_id);
+    w.write_s("");
+    w.write_d(c.session_id);
+    w.write_d(c.clan_id);
+    w.write_d(0);
+    w.write_d(c.sex);
+    w.write_d(c.race);
+    w.write_d(c.class_id);
+    w.write_d(1);
+    w.write_d(c.x);
+    w.write_d(c.y);
+    w.write_d(c.z);
+    w.write_f(c.hp);
+    w.write_f(c.mp);
+    w.write_d(c.sp);
+    w.write_d(c.exp);
+    w.write_d(c.level);
+    w.write_d(c.karma);
+    w.write_d(0);
+    for stat in c.stats {
+        w.write_d(stat);
+    }
+    for _ in 0..CHAR_SELECTED_ZEROS {
+        w.write_d(0);
+    }
+    w.write_d(c.game_time);
+    w.write_b(&c.extra);
+    w.write_d(0);
+    for value in c.tail {
+        w.write_d(value);
+    }
+    w.into_bytes()
+}
+
+pub fn read_enter_world(body: &[u8]) -> Result<[i32; ENTER_WORLD_TOKENS], GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != C_ENTER_WORLD {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    let mut out = [0i32; ENTER_WORLD_TOKENS];
+    for slot in out.iter_mut() {
+        *slot = r.read_d().unwrap_or(0);
+    }
+    Ok(out)
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct UserInfoData {
+    pub x: i32,
+    pub y: i32,
+    pub z: i32,
+    pub heading: i32,
+    pub object_id: i32,
+    pub name: String,
+    pub race: i32,
+    pub sex: i32,
+    pub class_id: i32,
+    pub level: i32,
+    pub exp: i32,
+    pub stats: [i32; CREATE_STATS],
+    pub max_hp: i32,
+    pub hp: i32,
+    pub max_mp: i32,
+    pub mp: i32,
+    pub sp: i32,
+    pub load: i32,
+    pub max_load: i32,
+    pub equip: [i32; PAPERDOLL],
+    pub equip_type: [i32; PAPERDOLL],
+    pub combat: [i32; COMBAT_FIELDS],
+    pub pvp_flag: i32,
+    pub karma: i32,
+    pub speeds: [i32; SPEED_FIELDS],
+    pub move_multiplier: f64,
+    pub attack_multiplier: f64,
+    pub collision_radius: f64,
+    pub collision_height: f64,
+    pub hair_shape: i32,
+    pub hair_color: i32,
+    pub face: i32,
+    pub title: String,
+    pub clan_id: i32,
+    pub inventory_limit: i32,
+    pub cubics: Vec<u16>,
+}
+
+pub fn user_info(u: &UserInfoData) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_USER_INFO);
+    w.write_d(u.x);
+    w.write_d(u.y);
+    w.write_d(u.z);
+    w.write_d(u.heading);
+    w.write_d(u.object_id);
+    w.write_s(&u.name);
+    w.write_d(u.race);
+    w.write_d(u.sex);
+    w.write_d(u.class_id);
+    w.write_d(u.level);
+    w.write_d(u.exp);
+    for stat in u.stats {
+        w.write_d(stat);
+    }
+    w.write_d(u.max_hp);
+    w.write_d(u.hp);
+    w.write_d(u.max_mp);
+    w.write_d(u.mp);
+    w.write_d(u.sp);
+    w.write_d(u.load);
+    w.write_d(u.max_load);
+    w.write_d(u.inventory_limit);
+    for slot in u.equip {
+        w.write_d(slot);
+    }
+    for slot in u.equip_type {
+        w.write_d(slot);
+    }
+    for value in u.combat {
+        w.write_d(value);
+    }
+    w.write_d(u.pvp_flag);
+    w.write_d(u.karma);
+    for speed in u.speeds {
+        w.write_d(speed);
+    }
+    w.write_f(u.move_multiplier);
+    w.write_f(u.attack_multiplier);
+    w.write_f(u.collision_radius);
+    w.write_f(u.collision_height);
+    w.write_d(u.hair_shape);
+    w.write_d(u.hair_color);
+    w.write_d(u.face);
+    w.write_d(0);
+    w.write_s(&u.title);
+    w.write_d(u.clan_id);
+    w.write_d(0);
+    w.write_d(0);
+    w.write_d(0);
+    w.write_d(0);
+    w.write_c(0);
+    w.write_c(0);
+    w.write_c(0);
+    w.write_d(0);
+    w.write_d(0);
+    w.write_h(u.cubics.len() as u16);
+    let mut cubics = Vec::with_capacity(u.cubics.len() * 2);
+    for id in &u.cubics {
+        cubics.extend_from_slice(&id.to_le_bytes());
+    }
+    w.write_b(&cubics);
+    w.write_c(0);
+    w.write_d(0);
+    w.write_c(0);
+    w.write_b(&[0u8; USER_INFO_FLAG_BYTES]);
+    w.write_h(0);
+    w.write_h(0);
+    w.write_d(0);
+    w.write_h(0);
+    for _ in 0..4 {
+        w.write_d(0);
+    }
+    w.write_c(0);
+    w.write_c(0);
+    w.write_d(0);
+    for _ in 0..3 {
+        w.write_c(0);
+    }
+    for _ in 0..4 {
+        w.write_d(0);
+    }
+    w.into_bytes()
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct NpcInfoData {
+    pub object_id: i32,
+    pub npc_id: i32,
+    pub attackable: i32,
+    pub x: i32,
+    pub y: i32,
+    pub z: i32,
+    pub heading: i32,
+    pub m_atk_speed: i32,
+    pub p_atk_speed: i32,
+    pub run_speed: i32,
+    pub walk_speed: i32,
+    pub move_multiplier: f64,
+    pub attack_multiplier: f64,
+    pub collision_radius: f64,
+    pub collision_height: f64,
+    pub rhand: i32,
+    pub chest: i32,
+    pub lhand: i32,
+    pub name_above: u8,
+    pub running: u8,
+    pub in_combat: u8,
+    pub alike_dead: u8,
+    pub spawn_animation: u8,
+    pub name: String,
+    pub title: String,
+}
+
+pub fn read_use_item_request(body: &[u8]) -> Result<i32, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != C_USE_ITEM {
+        return Err(GameError::Unexpected(opcode));
+    }
+    Ok(Reader::new(&body[1..]).read_d()?)
+}
+
+pub fn loaded_character_equip_offset(block: &[u8]) -> Option<usize> {
+    let mut at = 0usize;
+    let skip_wide = |at: &mut usize| -> bool {
+        while *at + 2 <= block.len() {
+            let unit = u16::from_le_bytes([block[*at], block[*at + 1]]);
+            *at += 2;
+            if unit == 0 {
+                return true;
+            }
+        }
+        false
+    };
+    if !skip_wide(&mut at) {
+        return None;
+    }
+    at += 4;
+    if !skip_wide(&mut at) {
+        return None;
+    }
+    at += 4 * 11;
+    at += 8 * 2;
+    at += 4 * 7;
+    Some(at)
+}
+
+pub fn equip_update(change: i32, object_id: i32, body_part: i32) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_EQUIP_UPDATE);
+    w.write_d(change);
+    w.write_d(object_id);
+    w.write_d(body_part);
+    w.into_bytes()
+}
+
+pub const INVENTORY_UPDATE_MODIFY: u16 = 2;
+pub const INVENTORY_UPDATE_REMOVE: u16 = 3;
+
+pub fn inventory_update(changes: &[(u16, ItemEntry)]) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_INVENTORY_UPDATE);
+    w.write_h(changes.len() as u16);
+    for (change, item) in changes {
+        w.write_h(*change);
+        let mut one = Vec::new();
+        write_item_entry(&mut one, item);
+        w.write_b(&one);
+    }
+    w.into_bytes()
+}
+
+pub struct Action {
+    pub object_id: i32,
+    pub x: i32,
+    pub y: i32,
+    pub z: i32,
+    pub shift: u8,
+}
+
+pub fn read_action(body: &[u8]) -> Result<Action, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != C_ACTION {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(Action {
+        object_id: r.read_d()?,
+        x: r.read_d()?,
+        y: r.read_d()?,
+        z: r.read_d()?,
+        shift: r.read_c()?,
+    })
+}
+
+pub fn target_selected(object_id: i32, target_id: i32, x: i32, y: i32, z: i32) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_TARGET_SELECTED);
+    w.write_d(object_id);
+    w.write_d(target_id);
+    w.write_d(x);
+    w.write_d(y);
+    w.write_d(z);
+    w.into_bytes()
+}
+
+pub fn action_failed() -> Vec<u8> {
+    vec![S_ACTION_FAILED]
+}
+
+pub struct MoveRequest {
+    pub to_x: i32,
+    pub to_y: i32,
+    pub to_z: i32,
+    pub from_x: i32,
+    pub from_y: i32,
+    pub from_z: i32,
+}
+
+pub fn read_move_request(body: &[u8]) -> Result<MoveRequest, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != C_MOVE_BACKWARD_TO_LOCATION {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(MoveRequest {
+        to_x: r.read_d()?,
+        to_y: r.read_d()?,
+        to_z: r.read_d()?,
+        from_x: r.read_d()?,
+        from_y: r.read_d()?,
+        from_z: r.read_d()?,
+    })
+}
+
+pub fn move_to_location(object_id: i32, to: [i32; 3], from: [i32; 3]) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_MOVE_TO_LOCATION);
+    w.write_d(object_id);
+    for v in to {
+        w.write_d(v);
+    }
+    for v in from {
+        w.write_d(v);
+    }
+    w.into_bytes()
+}
+
+pub fn my_target_selected(object_id: i32, color: u16) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_MY_TARGET_SELECTED);
+    w.write_d(object_id);
+    w.write_h(color);
+    w.into_bytes()
+}
+
+pub fn stop_move(object_id: i32, x: i32, y: i32, z: i32, heading: i32) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_STOP_MOVE);
+    w.write_d(object_id);
+    w.write_d(x);
+    w.write_d(y);
+    w.write_d(z);
+    w.write_d(heading);
+    w.into_bytes()
+}
+
+pub struct Position {
+    pub x: i32,
+    pub y: i32,
+    pub z: i32,
+    pub heading: i32,
+    pub data: i32,
+}
+
+pub fn read_validate_position(body: &[u8]) -> Result<Position, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != C_VALIDATE_POSITION {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(Position {
+        x: r.read_d()?,
+        y: r.read_d()?,
+        z: r.read_d()?,
+        heading: r.read_d()?,
+        data: r.read_d()?,
+    })
+}
+
+pub fn validate_location(object_id: i32, x: i32, y: i32, z: i32, heading: i32) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_VALIDATE_LOCATION);
+    w.write_d(object_id);
+    w.write_d(x);
+    w.write_d(y);
+    w.write_d(z);
+    w.write_d(heading);
+    w.into_bytes()
+}
+
+pub fn npc_info(n: &NpcInfoData) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_NPC_INFO);
+    w.write_d(n.object_id);
+    w.write_d(n.npc_id + NPC_TYPE_OFFSET);
+    w.write_d(n.attackable);
+    w.write_d(n.x);
+    w.write_d(n.y);
+    w.write_d(n.z);
+    w.write_d(n.heading);
+    w.write_d(0);
+    w.write_d(n.m_atk_speed);
+    w.write_d(n.p_atk_speed);
+    w.write_d(n.run_speed);
+    w.write_d(n.walk_speed);
+    for _ in 0..6 {
+        w.write_d(0);
+    }
+    w.write_f(n.move_multiplier);
+    w.write_f(n.attack_multiplier);
+    w.write_f(n.collision_radius);
+    w.write_f(n.collision_height);
+    w.write_d(n.rhand);
+    w.write_d(n.chest);
+    w.write_d(n.lhand);
+    w.write_c(n.name_above);
+    w.write_c(n.running);
+    w.write_c(n.in_combat);
+    w.write_c(n.alike_dead);
+    w.write_c(n.spawn_animation);
+    w.write_s(&n.name);
+    w.write_s(&n.title);
+    for _ in 0..8 {
+        w.write_d(0);
+    }
+    w.write_c(0);
+    w.write_c(0);
+    w.write_f(n.collision_radius);
+    w.write_f(n.collision_height);
+    w.write_d(0);
+    w.into_bytes()
+}
+
+pub struct ShortcutEntry {
+    pub kind: i32,
+    pub slot: i32,
+    pub id: i32,
+    pub level: i32,
+    pub character_type: i32,
+}
+
+pub fn short_cut_init(entries: &[ShortcutEntry]) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_SHORT_CUT_INIT);
+    w.write_d(entries.len() as i32);
+    for e in entries {
+        w.write_d(e.kind);
+        w.write_d(e.slot);
+        w.write_d(e.id);
+        if e.kind == SHORTCUT_SKILL {
+            w.write_d(e.level);
+        }
+        w.write_d(e.character_type);
+    }
+    w.into_bytes()
+}
+
+pub fn status_update(object_id: i32, pairs: &[(i32, i32)]) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_STATUS_UPDATE);
+    w.write_d(object_id);
+    w.write_d(pairs.len() as i32);
+    for (attribute, value) in pairs {
+        w.write_d(*attribute);
+        w.write_d(*value);
+    }
+    w.into_bytes()
+}
+
+pub fn system_message(id: i32, params: i32) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_SYSTEM_MESSAGE);
+    w.write_d(id);
+    w.write_d(params);
+    w.into_bytes()
+}
+
+pub const ITEM_ENTRY_BYTES: usize = 28;
+
+pub struct ItemEntry {
+    pub type1: u16,
+    pub object_id: i32,
+    pub item_type: i32,
+    pub amount: i32,
+    pub bless: u16,
+    pub custom_type1: u16,
+    pub equipped: u16,
+    pub body_part: i32,
+    pub eroded: u16,
+    pub custom_type2: u16,
+}
+
+pub fn write_item_entry(out: &mut Vec<u8>, e: &ItemEntry) {
+    let mut w = Writer::new();
+    w.write_h(e.type1);
+    w.write_d(e.object_id);
+    w.write_d(e.item_type);
+    w.write_d(e.amount);
+    w.write_h(e.bless);
+    w.write_h(e.custom_type1);
+    w.write_h(e.equipped);
+    w.write_d(e.body_part);
+    w.write_h(e.eroded);
+    w.write_h(e.custom_type2);
+    out.extend_from_slice(&w.into_bytes());
+}
+
+pub fn item_list(show_window: u16, items: &[u8], count: u16) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_ITEM_LIST);
+    w.write_h(show_window);
+    w.write_h(count);
+    w.write_b(items);
+    w.into_bytes()
+}
+
+pub const SKILL_ENTRY_BYTES: usize = 12;
+
+pub struct SkillEntry {
+    pub passive: i32,
+    pub level: i32,
+    pub id: i32,
+}
+
+pub fn write_skill_entry(out: &mut Vec<u8>, e: &SkillEntry) {
+    for value in [e.passive, e.level, e.id] {
+        out.extend_from_slice(&value.to_le_bytes());
+    }
+}
+
+pub fn skill_list(count: i32, skills: &[u8]) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_SKILL_LIST);
+    w.write_d(count);
+    w.write_b(skills);
+    w.into_bytes()
+}
+
+pub fn enter_world_echo(tokens: [i32; ENTER_WORLD_TOKENS]) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_ENTER_WORLD_ECHO);
+    for value in tokens {
+        w.write_d(value);
+    }
+    w.into_bytes()
+}
+
+pub fn enter_world_state(object_id: i32, session: i32) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_ENTER_WORLD_STATE);
+    w.write_d(object_id);
+    w.write_d(session);
+    w.write_d(ENTER_WORLD_STATE_CONSTANT);
+    w.into_bytes()
+}
+
+pub fn ex_enter_world(values: [i32; 7]) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_EX_PACKET);
+    w.write_h(EX_ENTER_WORLD);
+    for value in values {
+        w.write_d(value);
+    }
+    w.into_bytes()
+}
+
+pub fn cool_time(count: i32, block: &[u8]) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_COOL_TIME);
+    w.write_d(count);
+    w.write_b(block);
+    w.into_bytes()
+}
+
+pub fn selected_ack(seal_period: bool) -> Vec<u8> {
+    vec![S_SELECTED_ACK, u8::from(seal_period), 1]
+}
+
+pub struct CharacterSelected {
+    pub slot: i32,
+    pub flag: u16,
+    pub x: i32,
+    pub y: i32,
+    pub z: i32,
+}
+
+pub fn read_character_selected(body: &[u8]) -> Result<CharacterSelected, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != C_CHARACTER_SELECTED {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    let slot = r.read_d()?;
+    let flag = r.read_h()?;
+    let mut out = CharacterSelected {
+        slot,
+        flag,
+        x: 0,
+        y: 0,
+        z: 0,
+    };
+    if flag != 0 {
+        out.z = r.read_d()?;
+        out.y = r.read_d()?;
+        out.x = r.read_d()?;
+    }
+    Ok(out)
 }
 
 pub fn char_create_ok() -> Vec<u8> {

@@ -4,6 +4,7 @@ mod handlers;
 mod model;
 mod opcodes;
 mod replies;
+mod selected;
 
 use aden_proto::gs;
 use config::Config;
@@ -115,6 +116,28 @@ async fn handle(ctx: &Arc<Ctx>, opcode: u8, payload: &[u8]) -> Result<Vec<Vec<u8
             let request = handlers::read_create(payload)?;
             Ok(vec![
                 handlers::create_character(&ctx.store, &request, ctx.name_charset_code).await?,
+            ])
+        }
+        opcodes::USE_ITEM_PACKET => {
+            let request = aden_proto::cached::read_use_item(payload)?;
+            Ok(vec![handlers::use_item(&ctx.store, &request).await?])
+        }
+        opcodes::REQUEST_SHORT_CUT_INFO_PACKET => {
+            let request = handlers::read_shortcut_request(payload)?;
+            Ok(vec![handlers::shortcut_info(&ctx.store, &request).await?])
+        }
+        opcodes::REQUEST_LOAD_SKILL => {
+            let request = handlers::read_load_skill(payload)?;
+            Ok(vec![handlers::load_skill(&ctx.store, &request).await?])
+        }
+        opcodes::LOAD_ITEMS_PACKET => {
+            let request = handlers::read_load_items(payload)?;
+            Ok(vec![handlers::load_items(&ctx.store, &request).await?])
+        }
+        opcodes::LOAD_SELECTED_CHARACTER => {
+            let request = handlers::read_load_selected(payload)?;
+            Ok(vec![
+                handlers::load_selected_character(&ctx.store, &request).await?,
             ])
         }
         opcodes::CREATE_INIT_ITEMS => {

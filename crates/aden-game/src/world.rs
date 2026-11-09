@@ -53,6 +53,11 @@ pub type Mailbox = UnboundedSender<Outbound>;
 #[derive(Debug, Clone, Default)]
 pub struct Lobby {
     pub char_ids: Vec<i32>,
+    pub selected: Option<Vec<u8>>,
+    pub selected_char_id: i32,
+    pub items: Vec<aden_proto::cached::ItemRecord>,
+    pub skills: Vec<aden_proto::cached::SkillRecord>,
+    pub shortcuts: Vec<aden_proto::cached::ShortcutRecord>,
 }
 
 #[derive(Debug, Clone)]
@@ -65,6 +70,7 @@ pub struct Session {
 #[derive(Default)]
 pub struct World {
     next_socket_id: AtomicU32,
+    next_object: AtomicI32,
     one_time_key: AtomicI32,
     pending: Mutex<FxHashMap<i32, Pending>>,
     by_account: Mutex<FxHashMap<i32, Session>>,
@@ -76,6 +82,10 @@ pub struct World {
 impl World {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    pub fn next_object_id(&self) -> i32 {
+        self.next_object.fetch_add(1, Ordering::Relaxed)
     }
 
     pub fn next_socket_id(&self) -> i32 {
@@ -160,7 +170,9 @@ impl World {
         self.lobby
             .lock()
             .expect("lobby")
-            .insert(socket_id, Lobby { char_ids });
+            .entry(socket_id)
+            .or_default()
+            .char_ids = char_ids;
     }
 
     pub fn char_id_at(&self, socket_id: i32, slot: i32) -> Option<i32> {
@@ -172,6 +184,96 @@ impl World {
             .expect("lobby")
             .get(&socket_id)
             .and_then(|l| l.char_ids.get(slot as usize).copied())
+    }
+
+    pub fn remember_selected(&self, socket_id: i32, char_id: i32, block: Vec<u8>) {
+        let mut lobby = self.lobby.lock().expect("lobby");
+        let entry = lobby.entry(socket_id).or_default();
+        entry.selected = Some(block);
+        entry.selected_char_id = char_id;
+    }
+
+    pub fn selected_block(&self, socket_id: i32) -> Option<Vec<u8>> {
+        self.lobby
+            .lock()
+            .expect("lobby")
+            .get(&socket_id)
+            .and_then(|l| l.selected.clone())
+    }
+
+    pub fn remember_items(&self, socket_id: i32, items: Vec<aden_proto::cached::ItemRecord>) {
+        self.lobby
+            .lock()
+            .expect("lobby")
+            .entry(socket_id)
+            .or_default()
+            .items = items;
+    }
+
+    pub fn remember_skills(&self, socket_id: i32, skills: Vec<aden_proto::cached::SkillRecord>) {
+        self.lobby
+            .lock()
+            .expect("lobby")
+            .entry(socket_id)
+            .or_default()
+            .skills = skills;
+    }
+
+    pub fn remember_shortcuts(
+        &self,
+        socket_id: i32,
+        shortcuts: Vec<aden_proto::cached::ShortcutRecord>,
+    ) {
+        self.lobby
+            .lock()
+            .expect("lobby")
+            .entry(socket_id)
+            .or_default()
+            .shortcuts = shortcuts;
+    }
+
+    pub fn shortcuts_of(&self, socket_id: i32) -> Vec<aden_proto::cached::ShortcutRecord> {
+        self.lobby
+            .lock()
+            .expect("lobby")
+            .get(&socket_id)
+            .map(|l| l.shortcuts.clone())
+            .unwrap_or_default()
+    }
+
+    pub fn skills_of(&self, socket_id: i32) -> Vec<aden_proto::cached::SkillRecord> {
+        self.lobby
+            .lock()
+            .expect("lobby")
+            .get(&socket_id)
+            .map(|l| l.skills.clone())
+            .unwrap_or_default()
+    }
+
+    pub fn items_of(&self, socket_id: i32) -> Vec<aden_proto::cached::ItemRecord> {
+        self.lobby
+            .lock()
+            .expect("lobby")
+            .get(&socket_id)
+            .map(|l| l.items.clone())
+            .unwrap_or_default()
+    }
+
+    pub fn selected_char_id(&self, socket_id: i32) -> Option<i32> {
+        self.lobby
+            .lock()
+            .expect("lobby")
+            .get(&socket_id)
+            .map(|l| l.selected_char_id)
+            .filter(|id| *id > 0)
+    }
+
+    pub fn selected_of(&self, socket_id: i32) -> Option<Vec<u8>> {
+        self.lobby
+            .lock()
+            .expect("lobby")
+            .get(&socket_id)
+            .and_then(|l| l.selected.clone())
     }
 
     pub fn char_count(&self, socket_id: i32) -> usize {

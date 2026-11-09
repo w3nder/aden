@@ -34,14 +34,29 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let creation = creation::Creation::load(&script_dir)?;
     for class in &creation.classes {
         log::info!(
-            "class {}: hp {:.2}, mp {:.2}, {} start point(s), {} initial item(s)",
+            "class {}: hp {:.2}, mp {:.2}, {} start point(s), {} initial item(s), \
+             base p.atk {} atk.spd {} p.def {} m.atk {} m.def {} crit {}",
             class.class_id,
             class.hp,
             class.mp,
             class.start_points.len(),
-            class.item_types.len()
+            class.item_types.len(),
+            class.combat[0].physical_attack,
+            class.combat[0].attack_speed,
+            class.combat[0].defend,
+            class.combat[0].magic_attack,
+            class.combat[0].magic_defend,
+            class.combat[0].critical
         );
     }
+    log::info!(
+        "{} npc template(s), {} static spawn(s), {} territory(ies), {} roaming group(s) from {}",
+        creation.npcs.by_name.len(),
+        creation.spawns.spawns.len(),
+        creation.spawns.territories.len(),
+        creation.spawns.roaming.len(),
+        script_dir.display()
+    );
     log::info!(
         "{} character template(s) from {}",
         creation.templates.len(),

@@ -1,0 +1,203 @@
+opcode	handler	nome	formato	campos
+0x00	0x8782d0	VersionPacket	'd'@0x878382 + 'b'@0x878651	2
+0x01	0x85e1d0	MoveToLocationPacket	'ddddddd'@0x85e2d0	7
+0x02	0x85e780	SayPacket	'S'@0x85e837	1
+0x03	0x888510	EnterWorldPacket	'd'@0x888652 + 'dddd'@0x8886a9	5
+0x04	0x860bb0	ActionPacket	'ddddc'@0x860cae	5
+0x08	0x885f20	LoginPacket	'Sddddd'@0x886027	6
+0x09	0x85ffe0	LogoutPacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x0a	0x85fd50	AttackPacket	'ddddc'@0x85fe25	5
+0x0b	0x85edc0	CharacterCreatePacket	'Sdddddddddddd'@0x85f01a	13
+0x0c	0x85f720	CharacterDeletePacket	'd'@0x85f848	1
+0x0d	0x85e9b0	CharacterSelectPacket	'd'@0x85eaa3 + 'dh'@0x85eb76 + 'ddd'@0x85eba5	6
+0x0e	0x85f900	NewCharacterPacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x0f	0x8601d0	ItemListPacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x10	0x879c20	EquipItemPacket	'dd'@0x879cde	2
+0x11	0x860310	TradeStartPacket	'd'@0x8603bd	1
+0x12	0x86ce20	invalidamount	'ddddd'@0x86cf0c	5
+0x13	0x86d5c0	GetItemPacket	'dd'@0x86d672	2
+0x14	0x86c8e0	UseItemPacket	'dd'@0x86c9a5	2
+0x15	0x87c930	TradeRequestPacket	'd'@0x87ca20	1
+0x16	0x860780	TradeAddItemsPacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x17	0x860940	TradeDonePacket	'd'@0x860b04	1
+0x1b	0x860e30	SocialActionPacket	'd'@0x860ee5	1
+0x1c	0x861130	ChangeMoveTypePacket	'd'@0x8611f6	1
+0x1d	0x86d8e0	ChangeStopTypePacket	'd'@0x86d98e	1
+0x1e	0x879f60	SellPacket	'd'@0x87a4e2 + 'd'@0x87a596 + 'ddd'@0x87a643	5
+0x1f	0x87d230	BuyPacket	'd'@0x87d805 + 'd'@0x87d8bd + 'dd'@0x87d9ba + 'dd'@0x87daff	6
+0x20	0x894370	Client20	'S'@0x8943bf	1
+0x21	0x8948a0	come	'S'@0x894911	1
+0x22	0x86db00	WriteHtmlPacket	'S'@0x86dd2d + 'SSSSS'@0x86e148	6
+0x23	0x861340	CreatePledgePacket	'S'@0x861416	1
+0x24	0x888e10	JoinPledgePacket	'd'@0x888f47	1
+0x25	0x889730	AnswerJoinPledgePacket	'd'@0x889806	1
+0x26	0x86e950	WithdrawPledgePacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x27	0x87ea30	OustPledgeMemberPacket	'S'@0x87eb17	1
+0x28	0x86ec50	DismissPledgePacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x29	0x889c50	JoinPartyPacket	'Sd'@0x889dba	2
+0x2a	0x88a860	AnswerJoinPartyPacket	'd'@0x88a948	1
+0x2b	0x86ed30	WithdrawPartyPacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x2c	0x86eef0	DismissPartyPacket	'S'@0x86efc9	1
+0x2d	0x86f1b0	DismissPartyPacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x2e	0x862860	MagicSkillListPacket	'ddd'@0x862942	3
+0x2f	0x87aee0	StartRotatingPacket	'ddc'@0x87afa9	3
+0x30	0x861690	AppearingPacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x31	0x861f50	WarehouseDepositPacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x32	0x8622c0	WarehouseWithdrawPacket	'd'@0x862460 + 'dd'@0x8625b1	3
+0x33	0x861860	ShortCutRegisterPacket	'dddd'@0x861927	4
+0x34	0x861a20	ShortCutUsePacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x35	0x861b50	ShortCutDeletePacket	'd'@0x861c01	1
+0x36	0x861cc0	CannotMoveAnymorePacket	'dddd'@0x861dbc	4
+0x37	0x86f390	SekCostume	'h'@0x86f460	1
+0x38	0x886870	SayPacket2	'Sd'@0x8869ee	2
+0x3a	0x862ce0	SetPartyMemberListOpenPacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x3b	0x862da0	SetPartyMemberListClosePacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x3c	0x86f570	SekCostume	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x3d	0x862e60	ShowPledgeMemberListClosePacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x3e	0x862c20	MagicListPacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x3f	0x862ad0	SkillListPacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x40	0x862f20	ShowPledgeInfo	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x41	0x862fe0	MoveWithDeltaPacket	'ddd'@0x86309e	3
+0x42	0x8631c0	GetOnVehiclePacket	'dddd'@0x86328a	4
+0x43	0x863450	GetOffVehiclePacket	'dddd'@0x86351b	4
+0x44	0x8605a0	TradeStartPacket	'd'@0x860650	1
+0x45	0x863a50	IconAction	'ddc'@0x863b0d	3
+0x46	0x88b7b0	FriendAddRequest	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x47	0x863c10	ReplyStartPledgeWarPacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x48	0x8788a0	FriendRemove	'ddddd'@0x878988	5
+0x49	0x86f700	SekCostume	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x4a	0x87b2a0	StartRotatingPacket	'dd'@0x87b356	2
+0x4b	0x87b4e0	FinishRotatingPacket	'd'@0x87b591	1
+0x4c	0x863cd0	ReplyStartPledgeWarPacket	'dddddd'@0x863dbe	6
+0x4d	0x884a30	StartPledgeWarPacket	'S'@0x884b9a	1
+0x4e	0x863fb0	ReplyStartPledgeWarPacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x4f	0x885270	StopPledgeWarPacket	'S'@0x8853d6	1
+0x50	0x864070	ReplyStopPledgeWarPacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x51	0x864130	SurrenderPledgeWarPacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x52	0x8641f0	ReplySurrenderPledgeWarPacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x53	0x86fab0	SetPledgeCrestPacket	'd'@0x86fb68	1
+0x54	0x8642b0	TestPledgeCrestPacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x55	0x87ef30	GiveNicknamePacket	'SS'@0x87f050	2
+0x56	0x8643a0	TransferPledgePowerPacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x57	0x864490	ShowBBSBoard	'd'@0x864546	1
+0x58	0x864660	ChooseInventoryItem	'd'@0x86471d	1
+0x59	0x86fc00	DestroyItem	'dd'@0x86fcc5	2
+0x5a	0x87f620	TargetUserFromMenu	'S'@0x87f711	1
+0x5b	0x864b40	MoveToLocationInVehiclePacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x5c	0x864cb0	MoveToLocationInVehiclePacket	'ddddddd'@0x864d9c	7
+0x5d	0x864fc0	RestoreCharacter	'ddddd'@0x8650b6	5
+0x5e	0x88c750	FriendAddRequest	'S'@0x88c806	1
+0x5f	0x88caf0	FriendAddReply	'd'@0x88cba8	1
+0x60	0x892460	FriendList	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x61	0x878e30	FriendRemove	'S'@0x878ee3	1
+0x62	0x8651a0	RestoreCharacter	'd'@0x86525a	1
+0x63	0x865330	QuestList	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x64	0x865460	DestroyQuest	'd'@0x865525	1
+0x65	0x865720	DestroyQuest	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x66	0x87fcd0	PledgeBasicInfo	'd'@0x87fd9e	1
+0x67	0x87fea0	PledgeExtendedInfo	'S'@0x87ff87	1
+0x68	0x880360	PledgeCrest	'd'@0x880433	1
+0x69	0x8657e0	SurrenderPersonally	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x6a	0x87b710	RidePacket	'dd'@0x87b7e7	2
+0x6b	0x8658d0	AcquireSkillInfo	'ddd'@0x8659ba	3
+0x6c	0x865da0	RequestAcquireSkill	'ddd'@0x865e6e	3
+0x6d	0x866750	RestartPointPacket	'd'@0x866806	1
+0x6e	0x880580	GMCommand	'Sdd'@0x8807d3	3
+0x6f	0x876560	ReplyListPartyWaitingPacket	'ddd'@0x87668b	3
+0x70	0x876900	ReplyManagePartyRoom	'dddddS'@0x876a54	6
+0x71	0x876c50	ReplyJoinPartyRoom	'dd'@0x876d64	2
+0x72	0x8701f0	ItemCrystallizePacket	'dd'@0x8702cf	2
+0x73	0x8707e0	PrivateStoreManage	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x74	0x870b30	PrivateStoreListSet	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x75	0x870ef0	PrivateStoreManageCancel	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x76	0x8710f0	PrivateStoreQuit	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x77	0x8712c0	PrivateStoreSetMsg	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x78	0x866980	PrivateStoreListReq	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x79	0x880bf0	PrivateStoreBuyListSend	'd'@0x880d86	1
+0x7a	0x866ad0	ReviveReplyPacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x7b	0x871510	TutorialLinkHTML	'S'@0x871656	1
+0x7c	0x892580	TutorialPassCmdToServer	'S'@0x89263d	1
+0x7d	0x866b90	TutorialQuestionMarkPressed	'd'@0x866c3e	1
+0x7e	0x866d20	TutorialClientEvent	'd'@0x866dce	1
+0x7f	0x866ec0	PetitionPacket	'Sd'@0x866fa3	2
+0x80	0x8670c0	PetitionCancelPacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x81	0x87bbe0	GMListPacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x82	0x88cc40	JoinAlliancePacket	'd'@0x88cd7a	1
+0x83	0x88d710	AnswerJoinAlliancePacket	'd'@0x88d7eb	1
+0x84	0x871a70	WithdrawAlliancePacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x85	0x8856d0	OustAllianceMemberPacket	'S'@0x8857b0	1
+0x86	0x88e000	DismissAlliancePacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x87	0x871de0	SetAllianceCrestPacket	'd'@0x871f20	1
+0x88	0x8811d0	AllianceCrestPacket	'd'@0x8812a3	1
+0x89	0x867200	ChangePetNamePacket	'S'@0x8672f7	1
+0x8a	0x8720a0	PetUseItemPacket	'd'@0x872170	1
+0x8b	0x872380	GiveItemToPetPacket	'dd'@0x872458	2
+0x8c	0x8727f0	GetItemFromPetPacket	'ddd'@0x8728ce	3
+0x8d	0x867460	DropItemFromPetPacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x8e	0x88e3a0	AllianceInfoPacket	'SddSdd'@0x88e944	6
+0x8f	0x872a70	PetGetItem	'd'@0x872b1f	1
+0x90	0x872dd0	PrivateStoreBuyManage	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x91	0x873130	PrivateStoreBuyListSet	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x92	0x8734e0	PrivateStoreBuyManageCancel	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x93	0x8736b0	PrivateStoreBuyQuit	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x94	0x873880	PrivateStoreBuySetMSG	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x95	0x873b50	PrivateStoreBuyListReq	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x96	0x8813f0	PrivateStoreBuyBuyListSend	'd'@0x881586	1
+0x97	0x867520	TimeCheckPacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x98	0x867600	StartAllianceWarPacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x99	0x8676f0	ReplyStartAllianceWarPacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x9a	0x8677e0	StopAllianceWarPacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x9b	0x8678d0	ReplyStopAllianceWarPacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x9c	0x8679c0	SurrenderAllianceWarPacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x9d	0x867ab0	RemainCoolTimePacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0x9e	0x867bf0	RequestPackageSendableItemList	'd'@0x867cc8	1
+0x9f	0x878f80	RequestPackageSend	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0xa0	0x8819d0	RequestBlockPacket	'd'@0x881ab2	1
+0xa1	0x867f40	RequestCastleSiegeInfoPacket	'd'@0x867ff0	1
+0xa2	0x868080	RequestCastleSiegeAttackerListPacket	'd'@0x868158	1
+0xa3	0x868280	RequestCastleSiegeDefenderListPacket	'd'@0x868358	1
+0xa4	0x873d50	RequestJoinCastleSiegePacket	'ddd'@0x873e36	3
+0xa5	0x874330	RequestConfirmCastleSiegeWaitingListPacket	'ddd'@0x874412	3
+0xa6	0x8745f0	RequestSetCastleSiegeTimePacket	'dd'@0x8746c8	2
+0xa7	0x868480	RequestMultiSellChoose	'ddd'@0x868574	3
+0xa8	0x8686e0	RequestNetPing	'ddd'@0x8687b2	3
+0xa9	0x8748e0	RequestRemainTime	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0xaa	0x88ef50	RequestUserCommand	'd'@0x88f063	1
+0xab	0x881fa0	SnoopQuit	'd'@0x88204d	1
+0xac	0x8688e0	RequestRecipeBookOpen	'd'@0x868a61	1
+0xad	0x868b20	RequestRecipeBookItemDelete	'd'@0x868c8a	1
+0xae	0x868d80	RequestRecipeBookItemInfo	'd'@0x868eea	1
+0xaf	0x868fd0	RequestRecipeBookItemMake	'd'@0x8690c7	1
+0xb0	0x874b90	RequestRecipeShopManageList	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0xb1	0x874f40	RequestRecipeShopSetMsg	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0xb2	0x875230	RequestRecipeShopSetList	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0xb3	0x8755f0	RequestRecipeShopQuit	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0xb4	0x875810	RequestRecipeShopCancel	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0xb5	0x8821b0	RequestRecipeShopItemInfo	'dd'@0x882338	2
+0xb6	0x882680	RequestRecipeShopItemMake	'd'@0x882807	1
+0xb7	0x882b20	RequestRecipeShopSellList	'd'@0x882ca1	1
+0xb8	0x869250	ObserverEndPacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0xb9	0x882f60	RequestVoteSociality	'd'@0x88305c	1
+0xba	0x869420	RequestHennaItemList	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0xbb	0x8696a0	RequestHennaItemInfo	'd'@0x869807	1
+0xbc	0x8698f0	RequestHennaEquip	'd'@0x869a57	1
+0xbd	0x869560	RequestHennaUnequipList	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0xbe	0x869b40	RequestHennaUnequipInfo	'd'@0x869ca7	1
+0xbf	0x869d90	RequestHennaUnequip	'd'@0x869ef7	1
+0xc0	0x875a60	RequestManagePledgePower	'dd'@0x875b55	2
+0xc1	0x869fe0	RequestMakeMacro	'dSSScc'@0x86a21a + 'ccdcS'@0x86a2f1	11
+0xc2	0x86a490	RequestDeleteMacro	'd'@0x86a568	1
+0xc3	0x85dce0	sdFunctionRequestSellProcure	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0xc4	0x86a600	RequestBuySeed	'dd'@0x86a773	2
+0xc5	0x86b030	ConfirmDialog	'dd'@0x86b0e6	2
+0xc6	0x87c020	BuyPreviewPacket	'ddd'@0x87c168 + 'd'@0x87c67f	4
+0xc7	0x86b1e0	RequestSSQStatus	'c'@0x86b2ce	1
+0xc8	0x86b4a0	RequestPetitionVote	'd'@0x86b5e9 + 'd'@0x86b624 + 'S'@0x86b6a1	3
+0xc9	0x86b7f0	RequestPledgeWarInfo	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0xca	0x8761c0	ReplyGameGuardInfo	'dddd'@0x8762be	4
+0xcb	0x883240	ReplyL2FriendList	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0xcc	0x883750	L2FriendSayPacket	'SS'@0x8838ef	2
+0xcd	0x86b8e0	OpenMinimap	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0xce	0x86ba40	MSNChatLogPacket	'SSd'@0x86bbb4	3
+0xcf	0x879260	ReloadPacket	sem Disassemble (pacote sem corpo ou leitura indireta)	0
+0xd0	0x86be60	UserExPacket	'h'@0x86bf18	1

@@ -190,6 +190,7 @@ pub struct Character {
     pub delete_elapsed_seconds: i32,
     pub ban_status: i32,
     pub ban_end: i32,
+    pub subjob_id: i32,
     pub last_used: bool,
     pub enchant_effect: u8,
 }

@@ -405,6 +405,44 @@ pub const CONSUME_TYPE_KEEP: i32 = 1;
 /// Grava no banco o item que o servidor pegou do chao e devolve o id novo. Quando o
 /// insert falha o id volta zero, e e assim que o servidor sabe que tem que devolver o
 /// item ao chao em vez de fazer ele desaparecer.
+pub async fn change_item_data(
+    store: &Store,
+    char_id: i32,
+    changes: &[aden_proto::cached::ItemChange],
+) -> Result<(), crate::db::DbError> {
+    for change in changes {
+        if change.flag != aden_proto::cached::ITEM_CHANGE_SET
+            && change.flag != aden_proto::cached::ITEM_CHANGE_DELETE
+        {
+            log::warn!(
+                "character {char_id}: false flag [{}] on item [{}]",
+                change.flag,
+                change.item_id
+            );
+            break;
+        }
+        let changed = store.change_item_data(change).await?;
+        if changed == 0 {
+            log::warn!(
+                "character {char_id}: cannot find item [{}] [{}][{}][{}]",
+                change.item_id,
+                change.flag,
+                change.item_type,
+                change.amount
+            );
+            continue;
+        }
+        log::info!(
+            "character {char_id}: item {} flag {} now type {} x{}",
+            change.item_id,
+            change.flag,
+            change.item_type,
+            change.amount
+        );
+    }
+    Ok(())
+}
+
 pub async fn create_item(
     store: &Store,
     request: &aden_proto::cached::NewItem,

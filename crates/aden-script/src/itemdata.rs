@@ -109,6 +109,14 @@ fn code_of(table: &[&str], name: &str) -> i32 {
         .unwrap_or(0)
 }
 
+pub const CONSUME_TYPE_INVALID: i32 = 0;
+pub const CONSUME_TYPE_NORMAL: i32 = 1;
+pub const CONSUME_TYPE_ASSET: i32 = 2;
+pub const CONSUME_TYPE_CHARGE: i32 = 3;
+pub const CONSUME_TYPE_STACKABLE: i32 = 4;
+
+pub const ADENA_ITEM_TYPE: i32 = 57;
+
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Item {
     pub item_type: i32,
@@ -142,6 +150,12 @@ pub struct Item {
 pub struct ItemData {
     pub by_name: HashMap<String, Item>,
     pub by_type: HashMap<i32, Item>,
+}
+
+impl Item {
+    pub fn stacks(&self) -> bool {
+        self.consume_type == CONSUME_TYPE_ASSET || self.consume_type == CONSUME_TYPE_STACKABLE
+    }
 }
 
 fn unbracket(value: &str) -> &str {
@@ -192,9 +206,11 @@ impl ItemData {
                 match key.trim() {
                     "consume_type" => {
                         item.consume_type = match value {
-                            "consume_type_stackable" => 1,
-                            "consume_type_asset" => 2,
-                            _ => 0,
+                            "consume_type_normal" => CONSUME_TYPE_NORMAL,
+                            "consume_type_asset" => CONSUME_TYPE_ASSET,
+                            "consume_type_charge" => CONSUME_TYPE_CHARGE,
+                            "consume_type_stackable" => CONSUME_TYPE_STACKABLE,
+                            _ => CONSUME_TYPE_INVALID,
                         }
                     }
                     "crystal_type" => item.crystal_type = code_of(&CRYSTAL_TYPES, value),

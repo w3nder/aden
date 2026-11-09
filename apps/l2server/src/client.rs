@@ -51,6 +51,7 @@ pub async fn serve(
     )
     .await;
 
+    channel.save_character(socket_id, "saida do mundo");
     let _ = mailbox.send(Outbound::Close);
     let _ = pump.await;
     channel.world.close_socket(socket_id, account_id);

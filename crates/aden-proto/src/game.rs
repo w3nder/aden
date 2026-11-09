@@ -446,6 +446,7 @@ pub fn equip_update(change: i32, object_id: i32, body_part: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
+pub const INVENTORY_UPDATE_ADD: u16 = 1;
 pub const INVENTORY_UPDATE_MODIFY: u16 = 2;
 pub const INVENTORY_UPDATE_REMOVE: u16 = 3;
 

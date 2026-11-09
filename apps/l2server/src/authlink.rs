@@ -575,6 +575,7 @@ impl Channel {
                         log::info!(
                             "socket {socket_id}: subiu do nivel {before} para {after}"
                         );
+                        self.save_character(socket_id, "mudanca de nivel");
                     }
                 }
                 log::info!(
@@ -655,6 +656,75 @@ impl Channel {
         }
     }
 
+    /// Gatilhos oficiais de CDB::SendSaveCharacterInfo (chamadores diretos de
+    /// L2Server.exe 0x53a250): CCreature::ValidateLevel, User::Die, User::Restart,
+    /// User::LeaveWorld, User::TimerExpired, CCreature::ResurrectedBy,
+    /// User::IncreaseKarma, User::IncreaseDuelCount, User::SendAcquiredSkillToDB,
+    /// CSkillEffect_i_sp::Instant e os de olimpiada/subclasse. Ganhar experiencia sem
+    /// trocar de nivel nao salva no servidor oficial: o nivel, a morte, o restart, o
+    /// logout e o timer periodico salvam.
+    ///
+    /// cp e max_cp vao zerados porque eu ainda nao modelo CP; e o valor corrente de
+    /// verdade do que este servidor simula, nao um palpite. equip vai como veio do
+    /// banco, porque trocar equipamento ainda nao altera estado do lado servidor.
+    pub fn save_character(&self, socket_id: i32, reason: &str) {
+        let Some(c) = self
+            .world
+            .selected_block(socket_id)
+            .and_then(|b| cached::read_loaded_character(&b).ok())
+        else {
+            return;
+        };
+        let position = self
+            .position_of(socket_id)
+            .unwrap_or([c.x, c.y, c.z]);
+        let exp = i64::from(c.exp)
+            .saturating_add(self.world.experience_of(socket_id))
+            .clamp(0, i64::from(i32::MAX)) as i32;
+        let sp = i64::from(c.sp)
+            .saturating_add(self.world.skill_points_of(socket_id))
+            .clamp(0, i64::from(i32::MAX)) as i32;
+        let level = self.world.level_of(socket_id).unwrap_or(c.level);
+        log::info!(
+            "socket {socket_id}: salvando {:?} ({reason}) nivel {level} exp {exp} sp {sp} em ({}, {}, {})",
+            c.char_name,
+            position[0],
+            position[1],
+            position[2]
+        );
+        self.cached.send(cached::request_save_character(&cached::SaveCharacter {
+            char_id: c.char_id,
+            unused: 0,
+            builder: c.builder,
+            class_id: c.class_id,
+            world: c.world,
+            x: position[0],
+            y: position[1],
+            z: position[2],
+            hp: c.hp,
+            mp: c.mp,
+            max_hp: c.max_hp,
+            max_mp: c.max_mp,
+            cp: 0.0,
+            max_cp: 0.0,
+            sp,
+            exp,
+            level,
+            align: c.align,
+            pk: c.pk,
+            duel: c.duel,
+            pkpardon: c.pkpardon,
+            equip: c.equip,
+            face: c.face,
+            hair_shape: c.hair_shape,
+            hair_color: c.hair_color,
+            is_in_vehicle: c.is_in_vehicle,
+            subjob_id: 0,
+            subjob_classes: [cached::NO_SUBJOB_CLASS; 4],
+            ssq_dawn_round: 0,
+        }));
+    }
+
     pub fn pick_up(&self, socket_id: i32, object_id: i32) {
         let Some(mailbox) = self.world.mailbox_of(socket_id) else {
             return;
@@ -680,6 +750,47 @@ impl Channel {
             item.y,
             (f64::from(at[0] - item.x).powi(2) + f64::from(at[1] - item.y).powi(2)).sqrt()
         );
+        let stacks = self
+            .creation
+            .items
+            .of_type(item.item_type)
+            .is_some_and(|data| data.stacks());
+        if stacks {
+            if let Some(record) = self.world.stack_onto(socket_id, item.item_type, item.amount) {
+                log::info!(
+                    "socket {socket_id}: tipo {} empilhou no object {} e agora tem {}",
+                    record.item_type,
+                    record.item_id,
+                    record.amount
+                );
+                self.send_inventory_change(socket_id, game::INVENTORY_UPDATE_MODIFY, &record);
+                self.cached.send(cached::request_change_item_data(
+                    char_id,
+                    &[cached::ItemChange {
+                        flag: cached::ITEM_CHANGE_SET,
+                        item_id: record.item_id,
+                        item_type: record.item_type,
+                        amount: record.amount,
+                        enchant: record.enchant,
+                        damaged: record.eroded,
+                        bless: record.bless,
+                        ident: record.ident,
+                        wished: record.wished,
+                    }],
+                ));
+                return;
+            }
+        }
+        self.world.expect_item(object_id, socket_id, cached::ItemRecord {
+            item_id: 0,
+            item_type: item.item_type,
+            amount: item.amount,
+            enchant: 0,
+            eroded: 0,
+            bless: 0,
+            ident: 0,
+            wished: 0,
+        });
         self.cached.send(cached::request_create_item(&cached::NewItem {
             item_object_id: object_id,
             char_id,
@@ -693,6 +804,33 @@ impl Channel {
             warehouse: cached::WAREHOUSE_INVENTORY,
             creature_object_id: socket_id,
         }));
+    }
+
+    fn send_inventory_change(
+        &self,
+        socket_id: i32,
+        change: u16,
+        record: &cached::ItemRecord,
+    ) {
+        let Some(mailbox) = self.world.mailbox_of(socket_id) else {
+            return;
+        };
+        let body_part = self.creation.body_part_of(record.item_type).unwrap_or(0);
+        let _ = mailbox.send(Outbound::Packet(game::inventory_update(&[(
+            change,
+            game::ItemEntry {
+                type1: 0,
+                object_id: record.item_id,
+                item_type: record.item_type,
+                amount: record.amount,
+                bless: record.bless as u16,
+                custom_type1: 0,
+                equipped: 0,
+                body_part,
+                eroded: record.eroded as u16,
+                custom_type2: 0,
+            },
+        )])));
     }
 
     /// Resposta do CacheD ao item pego do chao. Id zero quer dizer que o insert falhou:
@@ -711,9 +849,18 @@ impl Channel {
             created.item_object_id,
             created.item_db_id
         );
-        if let Some(char_id) = self.world.selected_char_id(socket_id) {
-            self.world.wants_window(socket_id, false, false);
-            self.request_load_items(char_id, socket_id);
+        match self.world.take_expected_item(created.item_object_id) {
+            Some((socket_id, mut record)) => {
+                record.item_id = created.item_db_id;
+                self.world.push_item(socket_id, record);
+                self.send_inventory_change(socket_id, game::INVENTORY_UPDATE_ADD, &record);
+            }
+            None => {
+                if let Some(char_id) = self.world.selected_char_id(socket_id) {
+                    self.world.wants_window(socket_id, false, false);
+                    self.request_load_items(char_id, socket_id);
+                }
+            }
         }
     }
 

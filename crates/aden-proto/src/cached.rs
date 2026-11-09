@@ -18,6 +18,14 @@ pub const DB_USE_ITEM: u8 = 0x14;
 pub const DB_CREATE_ITEM: u8 = 0x03;
 pub const DB_CREATED_ITEM: u8 = 0x08;
 pub const WAREHOUSE_INVENTORY: i32 = 0;
+// RequestChangeItemData: 0x31 do binario do C4 (handler 0x472540). O corpo depois do
+// char_id e lido por CWareHouse::ChangeItemData (L2CacheD 0x00467990): um 'd' com a
+// contagem e, por item, 'dddddddddd' = flag, item_id, item_type, amount, enchant,
+// damaged, bless, ident, wished, reservado. Flag 2 grava os campos novos, flag 3 apaga
+// o item; qualquer outro valor aborta o laco no servidor oficial.
+pub const DB_CHANGE_ITEM_DATA: u8 = 0x31;
+pub const ITEM_CHANGE_SET: i32 = 2;
+pub const ITEM_CHANGE_DELETE: i32 = 3;
 pub const DB_SHORTCUT_REQUEST: u8 = 0x0f;
 pub const DB_SHORTCUT_INFO: u8 = 0x0e;
 pub const DB_SKILL_LIST: u8 = 0x1c;
@@ -510,6 +518,12 @@ pub fn read_loaded_character(block: &[u8]) -> Result<LoadedCharacter, GsError> {
     Ok(out)
 }
 
+/// O schema usa -1 como "sem subclasse" em subjob0..3_class, e a resposta oficial do
+/// CacheD carrega as subclasses mais adiante num trecho que eu ainda nao decodifiquei
+/// ('S' + 9d + bloco + 8d + 2f + d depois de max_mp). Enquanto isso, o valor neutro e
+/// -1 e nao zero: gravar zero apagaria o sentinela de quem tivesse subclasse.
+pub const NO_SUBJOB_CLASS: i32 = -1;
+
 pub struct NewCharacter<'a> {
     pub char_name: &'a str,
     pub account_name: &'a str,
@@ -735,5 +749,188 @@ mod tests {
         for cut in 1..payload.len() {
             assert!(read_character_list(&payload[..cut]).is_err(), "cut {cut}");
         }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ItemChange {
+    pub flag: i32,
+    pub item_id: i32,
+    pub item_type: i32,
+    pub amount: i32,
+    pub enchant: i32,
+    pub damaged: i32,
+    pub bless: i32,
+    pub ident: i32,
+    pub wished: i32,
+}
+
+pub fn request_change_item_data(char_id: i32, changes: &[ItemChange]) -> Vec<u8> {
+    let mut fields = vec![
+        Field::C(DB_CHANGE_ITEM_DATA),
+        Field::D(char_id),
+        Field::D(changes.len() as i32),
+    ];
+    for change in changes {
+        fields.extend_from_slice(&[
+            Field::D(change.flag),
+            Field::D(change.item_id),
+            Field::D(change.item_type),
+            Field::D(change.amount),
+            Field::D(change.enchant),
+            Field::D(change.damaged),
+            Field::D(change.bless),
+            Field::D(change.ident),
+            Field::D(change.wished),
+            Field::D(0),
+        ]);
+    }
+    assemble(&fields)
+}
+
+// SaveCharacterPacket: 0x08. O escritor oficial e CDB::SendSaveCharacterInfo em
+// L2Server.exe 0x53a250..0x53aa44 (limites exatos vindos de .pdata), formato
+// 'cddddddddffffffddddddddddddddddddddddddddddddddd' em 0x9c9768: opcode + 47 campos.
+// Os nomes vem do procedure lin_SaveCharacter, e a ordem vem dos slots de pilha da
+// chamada variadica. Offsets confirmados na struct [User+0x588]: class 0xc0,
+// face/hair_shape/hair_color 0x110/0x114/0x118, exp 0x11c, sp 0x120, hp/mp/cp
+// 0x188/0x190/0x198, duel/pk/pkpardon/align 0x1c8/0x1cc/0x1d0/0x1d4, level 0x444,
+// max_hp/max_mp/max_cp 0x4c0/0x4c8/0x4d0, builder 0x618.
+//
+// Campo 2 e constante zero no escritor (o C1 ja o chamava de "always send 0"), e o
+// campo 42 vem de [+0x98]: sao unused e subjob_id. O pledge NAO viaja aqui: no C1 o
+// CacheD pegava GetPledgeID() do proprio estado, e o C4 tem pacotes dedicados
+// RequestUpdateUserPledge 0x0b e RequestSetUserPledgeInfo 0x48. O campo 47 vem de
+// [+0x660] e e ssq_dawn_round, o unico nome que resta no procedure.
+// O indice 15 de equip e st_hair, o slot que o C4 somou aos 15 do C1.
+pub const DB_SAVE_CHARACTER: u8 = 0x08;
+
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct SaveCharacter {
+    pub char_id: i32,
+    pub unused: i32,
+    pub builder: i32,
+    pub class_id: i32,
+    pub world: i32,
+    pub x: i32,
+    pub y: i32,
+    pub z: i32,
+    pub hp: f64,
+    pub mp: f64,
+    pub max_hp: f64,
+    pub max_mp: f64,
+    pub cp: f64,
+    pub max_cp: f64,
+    pub sp: i32,
+    pub exp: i32,
+    pub level: i32,
+    pub align: i32,
+    pub pk: i32,
+    pub duel: i32,
+    pub pkpardon: i32,
+    pub equip: [i32; 16],
+    pub face: i32,
+    pub hair_shape: i32,
+    pub hair_color: i32,
+    pub is_in_vehicle: i32,
+    pub subjob_id: i32,
+    pub subjob_classes: [i32; 4],
+    pub ssq_dawn_round: i32,
+}
+
+pub fn request_save_character(c: &SaveCharacter) -> Vec<u8> {
+    let mut fields = vec![
+        Field::C(DB_SAVE_CHARACTER),
+        Field::D(c.char_id),
+        Field::D(c.unused),
+        Field::D(c.builder),
+        Field::D(c.class_id),
+        Field::D(c.world),
+        Field::D(c.x),
+        Field::D(c.y),
+        Field::D(c.z),
+        Field::F(c.hp),
+        Field::F(c.mp),
+        Field::F(c.max_hp),
+        Field::F(c.max_mp),
+        Field::F(c.cp),
+        Field::F(c.max_cp),
+        Field::D(c.sp),
+        Field::D(c.exp),
+        Field::D(c.level),
+        Field::D(c.align),
+        Field::D(c.pk),
+        Field::D(c.duel),
+        Field::D(c.pkpardon),
+    ];
+    for slot in c.equip {
+        fields.push(Field::D(slot));
+    }
+    fields.extend_from_slice(&[
+        Field::D(c.face),
+        Field::D(c.hair_shape),
+        Field::D(c.hair_color),
+        Field::D(c.is_in_vehicle),
+        Field::D(c.subjob_id),
+    ]);
+    for class_id in c.subjob_classes {
+        fields.push(Field::D(class_id));
+    }
+    fields.push(Field::D(c.ssq_dawn_round));
+    assemble(&fields)
+}
+
+pub fn read_change_item_data(payload: &[u8]) -> Result<(i32, Vec<ItemChange>), GsError> {
+    let mut f = Fields::after_opcode(payload);
+    let char_id = f.d()?;
+    let count = f.d()?.clamp(0, 4096);
+    let mut out = Vec::with_capacity(count as usize);
+    for _ in 0..count {
+        let change = ItemChange {
+            flag: f.d()?,
+            item_id: f.d()?,
+            item_type: f.d()?,
+            amount: f.d()?,
+            enchant: f.d()?,
+            damaged: f.d()?,
+            bless: f.d()?,
+            ident: f.d()?,
+            wished: f.d()?,
+        };
+        let _reserved = f.d()?;
+        out.push(change);
+    }
+    Ok((char_id, out))
+}
+
+#[cfg(test)]
+mod save_character_tests {
+    use super::*;
+
+    #[test]
+    fn layout_matches_the_binary_format() {
+        let built = request_save_character(&SaveCharacter::default());
+        // 'cddddddddffffffddddddddddddddddddddddddddddddddd': 1 opcode, 41 inteiros, 6 doubles.
+        assert_eq!(built.len(), 1 + 41 * 4 + 6 * 8);
+        assert_eq!(built[0], DB_SAVE_CHARACTER);
+    }
+
+    #[test]
+    fn change_item_data_round_trips() {
+        let one = ItemChange {
+            flag: ITEM_CHANGE_SET,
+            item_id: 7,
+            item_type: 57,
+            amount: 9000,
+            enchant: 1,
+            damaged: 2,
+            bless: 3,
+            ident: 4,
+            wished: 5,
+        };
+        let built = request_change_item_data(194, &[one]);
+        let (char_id, changes) = read_change_item_data(&built).expect("parse");
+        assert_eq!(char_id, 194);
+        assert_eq!(changes, vec![one]);
     }
 }

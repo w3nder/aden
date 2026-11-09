@@ -480,7 +480,40 @@ impl Store {
         Ok(touched > 0)
     }
 
-    #[allow(clippy::too_many_arguments)]
+    pub async fn change_item_data(
+        &self,
+        change: &aden_proto::cached::ItemChange,
+    ) -> Result<u64, DbError> {
+        if change.flag == aden_proto::cached::ITEM_CHANGE_DELETE {
+            return Ok(self
+                .client
+                .execute(
+                    "DELETE FROM lin2world.user_item WHERE item_id = $1",
+                    &[&change.item_id],
+                )
+                .await?);
+        }
+        Ok(self
+            .client
+            .execute(
+                "UPDATE lin2world.user_item SET
+                     item_type = $2, amount = $3, enchant = $4, eroded = $5,
+                     bless = $6, ident = $7, wished = $8
+                   WHERE item_id = $1",
+                &[
+                    &change.item_id,
+                    &change.item_type,
+                    &change.amount,
+                    &change.enchant,
+                    &change.damaged,
+                    &(change.bless as i16),
+                    &change.ident,
+                    &(change.wished as i16),
+                ],
+            )
+            .await?)
+    }
+
     pub async fn create_item(
         &self,
         char_id: i32,

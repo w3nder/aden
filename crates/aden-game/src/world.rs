@@ -111,6 +111,7 @@ pub struct World {
     account_of_socket: Mutex<FxHashMap<i32, i32>>,
     npcs: Mutex<FxHashMap<i32, Npc>>,
     ground: Mutex<FxHashMap<i32, aden_proto::game::GroundItem>>,
+    pending_items: Mutex<FxHashMap<i32, (i32, aden_proto::cached::ItemRecord)>>,
     npc_at: Mutex<FxHashMap<(String, i32, i32, i32), i32>>,
 }
 
@@ -294,6 +295,51 @@ impl World {
             .unwrap_or_default()
     }
 
+    pub fn expect_item(
+        &self,
+        item_object_id: i32,
+        socket_id: i32,
+        record: aden_proto::cached::ItemRecord,
+    ) {
+        self.pending_items
+            .lock()
+            .expect("pending_items")
+            .insert(item_object_id, (socket_id, record));
+    }
+
+    pub fn take_expected_item(
+        &self,
+        item_object_id: i32,
+    ) -> Option<(i32, aden_proto::cached::ItemRecord)> {
+        self.pending_items
+            .lock()
+            .expect("pending_items")
+            .remove(&item_object_id)
+    }
+
+    pub fn stack_onto(
+        &self,
+        socket_id: i32,
+        item_type: i32,
+        amount: i32,
+    ) -> Option<aden_proto::cached::ItemRecord> {
+        let mut lobby = self.lobby.lock().expect("lobby");
+        let line = lobby.get_mut(&socket_id)?;
+        let record = line.items.iter_mut().find(|r| r.item_type == item_type)?;
+        record.amount = record.amount.saturating_add(amount);
+        Some(*record)
+    }
+
+    pub fn push_item(&self, socket_id: i32, record: aden_proto::cached::ItemRecord) {
+        self.lobby
+            .lock()
+            .expect("lobby")
+            .entry(socket_id)
+            .or_default()
+            .items
+            .push(record);
+    }
+
     pub fn selected_char_id(&self, socket_id: i32) -> Option<i32> {
         self.lobby
             .lock()
@@ -435,6 +481,15 @@ impl World {
     pub fn level_of(&self, socket_id: i32) -> Option<i32> {
         let lobby = self.lobby.lock().unwrap();
         lobby.get(&socket_id).map(|l| l.level).filter(|l| *l > 0)
+    }
+
+    pub fn skill_points_of(&self, socket_id: i32) -> i64 {
+        self.lobby
+            .lock()
+            .unwrap()
+            .get(&socket_id)
+            .map(|l| l.skill_points)
+            .unwrap_or(0)
     }
 
     pub fn experience_of(&self, socket_id: i32) -> i64 {

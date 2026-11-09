@@ -118,24 +118,96 @@ MSSQL que o servidor **realmente chama**:
   `lin2world.lin_ModifySendTempMail` para separar a lista de destinatários.
   Conferido: `mssql.xp_sscanf('ana ; bia ; cris', '%s ; %s ; %s ; %s ; %s')` → `{ana,bia,cris,NULL,NULL}`.
 
-## Onde a semântica muda — leia antes de confiar
+## A semântica, fechada — e provada em execução
 
-**Criar sem erro não é equivalência semântica.** Estes pontos mudam comportamento e precisam de
-teste contra o `Cached.exe`/`L2Server.exe` antes de valer como porte:
+Criar sem erro não é equivalência. Cada ponto abaixo era uma diferença de comportamento e foi
+resolvido, com teste rodando contra o PostgreSQL 16.
 
-1. **`@@ERROR`** virou uma variável que fica sempre 0. O original testava erro depois de cada DML
-   e desviava. Aqui o desvio nunca acontece: no Postgres o erro vira exceção. O certo é
-   `BEGIN … EXCEPTION WHEN OTHERS THEN …`, por procedure. **308 ocorrências.**
-2. **`BEGIN TRAN` / `COMMIT TRAN`** foram removidos: uma função PL/pgSQL já roda na transação do
-   chamador, então o efeito atômico se mantém. Mas **`ROLLBACK TRAN` virou `RAISE EXCEPTION`**, o
-   que aborta a transação inteira em vez de desfazer e seguir devolvendo um código de erro. **52
-   ocorrências.** Onde o original fazia `ROLLBACK; RETURN 1`, o chamador agora recebe exceção.
-3. **DDL dinâmico dentro de literal** (criação das tabelas `clanbbs_<id>` de fórum) continua com
-   sintaxe MSSQL no texto da string — o tradutor não entra dentro de literais. Precisa de
-   tradução à parte.
-4. **`sp_OA*`** (OLE Automation do MSSQL, 47 ocorrências) não tem equivalente no Postgres.
-5. O **`COLLATE Korean_Wansung_CI_AS`** removido no DDL vale aqui também: comparação de nome no
-   original ignora caixa. Ver [`schema.md`](schema.md).
+### `@@ERROR` (308 ocorrências)
+
+O original testa erro depois de cada DML e desvia. No PostgreSQL um erro vira exceção e o teste
+nunca rodaria. Em toda procedure que **testa** `@@ERROR`, cada DML e cada `EXECUTE` passa a rodar
+dentro de um bloco próprio:
+
+```sql
+BEGIN
+  INSERT INTO user_subjob (...) VALUES (...);
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+  v_error := 0;
+EXCEPTION WHEN OTHERS THEN
+  v_error := 1;
+END;
+```
+
+O bloco é uma subtransação: o erro é capturado exatamente onde o T-SQL preencheria `@@ERROR`, o
+desvio original roda sem alteração, e a transação do chamador não aborta — que é o comportamento
+do MSSQL para erro não fatal. Medido: `@@ERROR` só é comparado com `0` em todo o corpo
+(272 `<> 0`, 33 `= 0`, 1 `<> -1`), então `0`/`1` é fiel.
+
+### `@@ROWCOUNT` (389 ocorrências)
+
+`GET DIAGNOSTICS v_rowcount = ROW_COUNT` depois de cada `INSERT`/`UPDATE`/`DELETE` **e de cada
+`EXECUTE`** — inclusive em comando que ocupa várias linhas. Faltava o `EXECUTE`, e isso quebrava
+o `IF @@ERROR <> 0 OR @@ROWCOUNT <> 1` que o `lin_AddSubJob` usa depois do `UPDATE` dinâmico.
+
+### `ROLLBACK TRAN` (52 ocorrências)
+
+Uma função PL/pgSQL não controla transação. Primeiro medi o que o original faz depois do rollback:
+**nenhuma das 52 ocorrências executa DML depois do `ROLLBACK`** — o que vem depois só calcula o
+código de retorno. Então a tradução fiel é:
+
+- `BEGIN TRAN` / `COMMIT TRAN` → removidos (a função já roda na transação do chamador);
+- `ROLLBACK TRAN` → `v_rollback__ := true`, e a execução **continua**;
+- todo ponto de `RETURN x` → se `v_rollback__`, levanta `aden_rollback` com `ERRCODE = 'ADEN1'` e
+  `DETAIL = x`.
+
+O chamador (`aden-cache`) desfaz a transação e lê o código de `DETAIL`. Do ponto de vista do
+cliente é idêntico ao original: as escritas somem e o código de retorno chega.
+
+### DDL dinâmico dentro de literal (506 ocorrências)
+
+O servidor monta `CREATE TABLE`/`ALTER TABLE`/`CREATE INDEX` como string e manda com `EXEC(@sql)`
+— é assim que nasce a tabela de fórum de cada clã. O texto **dentro** do literal também é T-SQL,
+e vem partido em dezenas de literais concatenados com `+`. O tradutor decide por comando: se o
+texto junto dos literais tem DDL, todos entram na tradução (tipos, `IDENTITY`, `ON PRIMARY`,
+`WITH FILLFACTOR`, `CLUSTERED`, `[ident]`), inclusive identificador cujo colchete fica partido
+entre dois literais (`… [' || v_tabela || '] …`).
+
+### `COLLATE Korean_Wansung_CI_AS` (259 colunas)
+
+No MSSQL essa collation faz a comparação **ignorar a caixa** — é disso que depende não existirem
+um "Hero" e um "hero". O equivalente é uma collation ICU não determinística de nível 2, em
+`mssql.ci_as`, aplicada às mesmas 259 colunas.
+
+O PostgreSQL não aceita `LIKE` com collation não determinística, e há 70 usos de `LIKE`. Por isso
+o tradutor reescreve `x LIKE y` como `lower(x) COLLATE "C" LIKE lower(y)`, que dá o mesmo
+resultado sem caixa com collation determinística.
+
+### Resolução por natureza
+
+`sp_OA*` (OLE Automation), `DBCC` e `BACKUP DATABASE` não têm equivalente: as 14 procedures que
+dependem deles estão fora de escopo, com a evidência de que nenhum binário as nomeia (acima).
+`DBCC`/`BACKUP` que apareçam em outra procedure viram `RAISE EXCEPTION` dizendo isso.
+
+## Teste de ponta a ponta
+
+`lin2world.lin_AddSubJob` exercita, num só caminho, a máquina de estado do `GOTO`, `@@ERROR`,
+`@@ROWCOUNT`, `EXEC` dinâmico e o contrato de rollback:
+
+| Chamada | Esperado (T-SQL) | Obtido (PostgreSQL) |
+|---|---|---|
+| personagem existe, subjob novo | `@ret` = 1, subjob gravado, `subjob1_class` atualizado pelo `EXEC` | `1`, 1 linha, `subjob1_class = 10` |
+| mesma chamada de novo | `@ret` = 0 → `ROLLBACK TRAN` | `ADEN1 aden_rollback DETAIL 0`, nada duplicado |
+| personagem não existe | `UPDATE` afeta 0 linhas → `@@ROWCOUNT <> 1` → `ROLLBACK` | `ADEN1`, nenhuma linha órfã |
+
+`lin2clancomm.lin_MakeBoard` exercita o DDL dinâmico: a chamada cria de verdade a tabela
+`clanbbs_1` no PostgreSQL, com `root_bid integer`, `thread_order smallint`, `bid integer`
+`GENERATED BY DEFAULT AS IDENTITY`.
+
+E a resolução de nome: as funções levam `SET search_path TO "<schema>", mssql, public, pg_temp`,
+porque o corpo referencia tabela sem qualificar e no MSSQL isso resolvia pelo banco corrente.
+**Sem isso nada funcionava em execução, mesmo com as 754 criando sem erro** — foi o teste de
+execução que achou.
 
 ## Como rodar
 

@@ -38,18 +38,25 @@ evita colisão com palavra reservada do Postgres — o schema tem colunas chamad
 | `bit` | `boolean` | — |
 | `uniqueidentifier` | `uuid` | — |
 
-`nvarchar` → `varchar` porque o Postgres é UTF-8 nativo: não há tipo "nacional" separado. O
-`COLLATE Korean_Wansung_CI_AS` do original é removido — era o que dava o encoding coreano e a
-comparação sem caixa no MSSQL. **Isto muda comportamento** e precisa de teste quando a
-comparação de nome importar (nome de personagem, de clã): o original compara sem distinguir
-maiúscula de minúscula. Está anotado como o primeiro item de comportamento a conferir contra o
-`L2Server.exe`.
+`nvarchar` → `varchar` porque o Postgres é UTF-8 nativo: não há tipo "nacional" separado.
+
+O `COLLATE Korean_Wansung_CI_AS` das **259 colunas** de texto é preservado como
+**`COLLATE mssql.ci_as`**, uma collation ICU não determinística de nível 2 definida em
+`crates/aden-db/sql/mssql/0_compat.sql`. No MSSQL essa collation faz a comparação ignorar a caixa,
+e é disso que depende não existirem um "Hero" e um "hero". Conferido:
+`SELECT count(*) FROM user_data WHERE char_name = 'hERO'` acha a linha gravada como `Hero`.
+
+O PostgreSQL não aceita `LIKE` com collation não determinística, e as procedures usam `LIKE` em
+70 lugares; por isso o tradutor de procedures reescreve `x LIKE y` como
+`lower(x) COLLATE "C" LIKE lower(y)` — mesmo resultado sem caixa, com collation determinística.
+Ver [`procedures.md`](procedures.md).
 
 ## Sintaxe
 
 | MSSQL | PostgreSQL |
 |---|---|
 | `[nome]` | `"nome"` |
+| `COLLATE Korean_Wansung_CI_AS` | `COLLATE mssql.ci_as` (ICU, nível 2, não determinística) |
 | `GO` | separador de comando |
 | `ON [PRIMARY]`, `TEXTIMAGE_ON [PRIMARY]` | removido |
 | `WITH FILLFACTOR = n`, `WITH NOCHECK` | removido |
@@ -74,10 +81,11 @@ No MSSQL o nome do índice é único por tabela; no Postgres é único por schem
 nome entre tabelas (ex.: `idx_pay_id`). Quando há colisão, o tradutor acrescenta o nome da tabela
 (`idx_pay_id_pay_master`). Sem colisão, o nome oficial é preservado.
 
-## O que ficou fora
+## O que ficou fora do DDL
 
-- **744 stored procedures.** É onde está a lógica de acesso a dados que o `Cached.exe` chama.
-  Ficam em `crates/aden-db/sql/<schema>/pendente/procedure.sql`.
+As 768 stored procedures estão portadas à parte: ver [`procedures.md`](procedures.md).
+
+
 - **1 trigger** no `lin2db`.
 - **Um script de `EXEC` com parâmetros nomeados** no `lin2comm` (chamada de procedure, não dado
   de semente) — vai junto com as procedures.

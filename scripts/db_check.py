@@ -5,6 +5,7 @@ Compara schema, tabela, ordem e nome de cada coluna, e o tipo esperado pelo mape
 Uso: ADEN_PG_CONTAINER=... ADEN_PG_USER=... PGPASSWORD=... python3 scripts/db_check.py
 """
 import os
+import re
 import subprocess
 import sys
 from collections import defaultdict
@@ -51,6 +52,11 @@ def psql(sql):
     return [l.split("\t") for l in r.stdout.strip().split("\n") if l]
 
 
+# Tabelas que as procedures criam em tempo de execucao (DDL dinamico), nao objetos de
+# schema: forum de cla e os comentarios, uma tabela por quadro.
+RUNTIME = re.compile(r"^(clanbbs|clancmt)_\d+$")
+
+
 def main():
     want = defaultdict(list)
     for line in INV.read_text().splitlines()[1:]:
@@ -64,6 +70,8 @@ def main():
         "ORDER BY table_schema, table_name, ordinal_position"
     )
     for schema, table, pos, col, typ in rows:
+        if RUNTIME.match(table):
+            continue
         got[(schema, table)].append((int(pos) - 1, col, typ))
 
     faltando = sorted(set(want) - set(got))

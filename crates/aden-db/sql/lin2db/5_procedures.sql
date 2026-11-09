@@ -2,7 +2,9 @@
 -- gerado por scripts/proc_port.py; nao edite a mao
 
 CREATE OR REPLACE FUNCTION "lin2db"."ap_GPwd"(v_account varchar(14), INOUT v_pwd bytea)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -12,7 +14,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."ap_GStat"(v_account varchar(14), INOUT v_uid integer, INOUT v_paystat integer, INOUT v_loginflag integer, INOUT v_warnflag integer, INOUT v_blockflag integer, INOUT v_blockflag2 integer, INOUT v_subflag integer, INOUT v_lastworld smallint, INOUT v_block_end_date timestamp)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -23,7 +27,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."ap_GUserTime"(v_uid integer, INOUT v_usertime integer)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -34,7 +40,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."ap_SLog"(v_uid integer, v_lastlogin timestamp, v_lastlogout timestamp, v_lastgame integer, v_lastworld smallint, v_lastip varchar(15))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -42,27 +50,35 @@ BEGIN
 UPDATE user_account 
 SET last_login = v_lastlogin, last_logout=v_lastlogout, last_world=v_lastworld, last_game=v_lastgame, last_ip=v_lastip
 WHERE uid=v_uid;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."ap_SUserTime"(v_usetime integer, v_uid integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
 BEGIN
 UPDATE user_time SET total_time = total_time - v_usetime, present_time = present_time - v_usetime
 WHERE uid = v_uid;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."dp_BlockAdd"(v_in_account VARCHAR(14), v_in_block_reason integer, v_in_block_flag_switch smallint, v_in_duration integer, v_in_track_date CHAR(8), v_in_track_serial SMALLINT)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
+  v_ret__ integer;
   v_goto__ integer := 0;
   v_retcode integer;
   v_retmsg VARCHAR(1024);
@@ -202,31 +218,53 @@ WHILE 1 = 1 LOOP
       v_goto__ := 2;
       CONTINUE goto_dispatch;
     END IF;
-    INSERT INTO block_history 
+    BEGIN
+      INSERT INTO block_history 
 	(account, block_date, status, block_reason, duration, block_kind, flag, track_date, track_serial)
 VALUES
 	(v_in_account, now(), 1, v_in_block_reason, v_in_duration, v_block_kind, v_in_block_flag_switch, v_in_track_date, v_in_track_serial);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     v_idx_block_history := lastval();
     IF v_error <> 0 THEN
       v_goto__ := 1;
       CONTINUE goto_dispatch;
     END IF;
     IF v_in_duration > 0 THEN
-      INSERT INTO user_block_daily
+      BEGIN
+        INSERT INTO user_block_daily
 		(account, serial, block_date, duration, reason, flag)
 	VALUES
 		(v_in_account, v_idx_block_history, now(), v_in_duration, v_in_block_reason, v_in_block_flag_switch);
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
     END IF;
     IF v_error <> 0 THEN
       v_goto__ := 1;
       CONTINUE goto_dispatch;
     END IF;
     IF v_in_block_flag_switch = 1 THEN
-      UPDATE user_account SET block_flag = v_new_block_flag WHERE account = v_in_account;
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        UPDATE user_account SET block_flag = v_new_block_flag WHERE account = v_in_account;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
     ELSIF v_in_block_flag_switch = 2 THEN
-      UPDATE user_account SET block_flag2 = v_new_block_flag WHERE account = v_in_account;
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        UPDATE user_account SET block_flag2 = v_new_block_flag WHERE account = v_in_account;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
     END IF;
     IF v_error <> 0 THEN
       v_goto__ := 1;
@@ -242,8 +280,7 @@ VALUES
     END;
   END IF;
   IF v_goto__ = 1 THEN
-    RAISE EXCEPTION ';
-    rollback';
+    v_rollback__ := true;
     BEGIN
       v_goto__ := 2;
       CONTINUE goto_dispatch;
@@ -261,15 +298,21 @@ VALUES
   END IF;
   EXIT goto_dispatch;
 END LOOP;
+  IF v_rollback__ THEN
+    RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = '0';
+  END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."dp_BlockRemove"(v_idx_block_history integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
   v_goto__ integer := 0;
   v_retcode integer;
   v_retmsg VARCHAR(1024);
@@ -327,11 +370,21 @@ WHILE 1 = 1 LOOP
 			account = v_account AND status = 1 AND block_reason = v_block_reason
 			AND flag = v_block_flag_switch AND idx <> v_idx_block_history) = 0 THEN
         IF v_block_flag_switch = 1 THEN
-          UPDATE user_account SET block_flag = v_new_block_flag WHERE account = v_account;
-          GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+          BEGIN
+            UPDATE user_account SET block_flag = v_new_block_flag WHERE account = v_account;
+            GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+            v_error := 0;
+          EXCEPTION WHEN OTHERS THEN
+            v_error := 1;
+          END;
         ELSIF v_block_flag_switch = 2 THEN
-          UPDATE user_account SET block_flag2 = v_new_block_flag WHERE account = v_account;
-          GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+          BEGIN
+            UPDATE user_account SET block_flag2 = v_new_block_flag WHERE account = v_account;
+            GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+            v_error := 0;
+          EXCEPTION WHEN OTHERS THEN
+            v_error := 1;
+          END;
         END IF;
         IF v_error <> 0 THEN
           v_goto__ := 1;
@@ -339,9 +392,15 @@ WHILE 1 = 1 LOOP
         END IF;
       END IF;
     END IF;
-    UPDATE block_history SET
+    BEGIN
+      UPDATE block_history SET
 	release_date = now(), status = 0
 WHERE idx = v_idx_block_history;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 1;
       CONTINUE goto_dispatch;
@@ -349,6 +408,9 @@ WHERE idx = v_idx_block_history;
     v_retcode := 1;
     v_retmsg := '?? ???? ?????.';
     RETURN QUERY SELECT v_retcode AS retcode, v_retmsg AS retmsg;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
     RETURN;
     BEGIN
       v_goto__ := 1;
@@ -356,8 +418,7 @@ WHERE idx = v_idx_block_history;
     END;
   END IF;
   IF v_goto__ = 1 THEN
-    RAISE EXCEPTION ';
-    rollback';
+    v_rollback__ := true;
     BEGIN
       v_goto__ := 2;
       CONTINUE goto_dispatch;
@@ -379,7 +440,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."dp_CheckPayAbility"(v_account varchar(14), INOUT v_ret_val integer)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -521,7 +584,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."dp_CheckTelnumAbility"(v_method integer, v_telnum varchar(30), INOUT v_ret_val integer)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -570,7 +635,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."dp_GetAccountInfo"(v_account VARCHAR(14))
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -607,7 +674,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."dp_GetUserPay"(v_account VARCHAR(14))
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -622,10 +691,13 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."dp_outsideraccount"(v_account varchar(14), v_passwd varchar(255), v_answer varchar(255), v_kind integer, INOUT v_retcode smallint)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
   v_goto__ integer := 0;
   v_sqlstr varchar(1024);
   v_quiz varchar(255);
@@ -641,29 +713,58 @@ WHILE 1 = 1 LOOP
     PERFORM account FROM "lin2db"."user_info"  WHERE account = v_account;
     IF v_rowcount <> 0 THEN
       v_retcode := 2;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
       RETURN;
     END IF;
     v_sqlstr := 'INSERT INTO [lin2db].[dbo].[user_auth] (account, password, quiz1, quiz2, answer1, answer2) values (''' ||  v_account || ''',  ' || v_passwd || ',  ''' ||  v_quiz || ''', ''' ||  v_quiz || ''',' || v_answer || ', ' || v_answer || ')';
-    UPDATE "lin2db"."ssn"  SET status_flag = status_flag | v_cflag WHERE ssn = v_ssn;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
-    EXECUTE v_sqlstr;
+    BEGIN
+      UPDATE "lin2db"."ssn"  SET status_flag = status_flag | v_cflag WHERE ssn = v_ssn;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
+    BEGIN
+      EXECUTE v_sqlstr;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 1;
       CONTINUE goto_dispatch;
     END IF;
-    INSERT INTO "lin2db"."user_info" (account, ssn, kind) VALUES
+    BEGIN
+      INSERT INTO "lin2db"."user_info" (account, ssn, kind) VALUES
 	(v_account, v_ssn, v_kind);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 1;
       CONTINUE goto_dispatch;
     END IF;
-    INSERT INTO "lin2db"."user_account" (account, pay_stat) VALUES
+    BEGIN
+      INSERT INTO "lin2db"."user_account" (account, pay_stat) VALUES
 	(v_account, 1002);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 1;
       CONTINUE goto_dispatch;
     END IF;
     v_retcode := 1;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
     RETURN;
     BEGIN
       v_goto__ := 1;
@@ -671,9 +772,11 @@ WHILE 1 = 1 LOOP
     END;
   END IF;
   IF v_goto__ = 1 THEN
-    RAISE EXCEPTION ';
-    rollback';
+    v_rollback__ := true;
     v_retcode := -1;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
     RETURN;
     BEGIN
       EXIT goto_dispatch;
@@ -685,10 +788,13 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."dp_SetUserDuration"(v_account varchar(14), v_method integer, v_item_id integer, INOUT v_ret_val integer)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
   v_goto__ integer := 0;
   v_buffer varchar(25);
   v_pay_id varchar(16);
@@ -706,7 +812,10 @@ WHILE 1 = 1 LOOP
     SELECT pay_id INTO v_buffer from user_pay_reserve  where account=v_account;
     IF v_rowcount <> 0 THEN
       v_ret_val := 4;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT duration, amount INTO v_duration, v_amount from pay_method_code where method=v_method and  (method/100)%10=1;
     IF v_rowcount = 0 THEN
@@ -716,15 +825,24 @@ WHILE 1 = 1 LOOP
     PERFORM "lin2db"."dp_getnewpayid"(v_pay_id);
     IF length(v_pay_id) <> 16 THEN
       v_ret_val := -3;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT uid, coalesce(pay_stat, 0), coalesce(block_flag, 0), coalesce(block_flag2,0), (warn_flag&2) INTO v_uid, v_pay_stat, v_block_flag, v_block_flag2, v_warn_flag from user_account  where account=v_account;
     IF v_rowcount = 0 THEN
       v_ret_val := -5;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSIF v_warn_flag <> 0 THEN
       v_ret_val := 6;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSE
       IF v_pay_stat = 0 and v_block_flag=0 and v_block_flag=0 THEN
         v_goto__ := 1;
@@ -742,56 +860,89 @@ WHILE 1 = 1 LOOP
     END;
   END IF;
   IF v_goto__ = 1 THEN
-    insert into user_pay (pay_id, account, start_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay (pay_id, account, start_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master (pay_id, account, play_start, play_end, real_end_date, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, now(),  (now() + ((v_duration-1) || ' day')::interval),  (now() + ((v_duration-1) || ' day')::interval), v_method, v_item_id, v_amount, now(), 1);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into pay_master (pay_id, account, play_start, play_end, real_end_date, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, now(),  (now() + ((v_duration-1) || ' day')::interval),  (now() + ((v_duration-1) || ' day')::interval), v_method, v_item_id, v_amount, now(), 1);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    update user_account set pay_stat=v_method where account=v_account;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      update user_account set pay_stat=v_method where account=v_account;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := 1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 2;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 2 THEN
-    insert into user_pay_reserve (pay_id, account, pay_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay_reserve (pay_id, account, pay_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master (pay_id, account, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, v_method, v_item_id, v_amount, now(), 2);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into pay_master (pay_id, account, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, v_method, v_item_id, v_amount, now(), 2);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := 1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 3 THEN
-    RAISE EXCEPTION ';
-    rollback';
+    v_rollback__ := true;
     v_ret_val := -1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       EXIT goto_dispatch;
     END;
@@ -802,10 +953,13 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."dp_SetUserDurationByArsCypass"(v_pay_id char(16), v_account varchar(14), v_method integer, v_item_id integer, v_amount integer, v_tel_num varchar(20), v_ctid varchar(40), v_key_id varchar(4), v_status smallint, INOUT v_ret_val integer)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
   v_goto__ integer := 0;
   v_buffer varchar(50);
   v_check_amount integer;
@@ -822,32 +976,50 @@ WHILE 1 = 1 LOOP
     SELECT pay_id INTO v_buffer from pay_master  where pay_id = v_pay_id;
     IF v_rowcount  > 0 THEN
       v_ret_val := 2;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT ctid INTO v_buffer from ars_cypass_success  where ctid = v_ctid;
     IF v_rowcount > 0 THEN
       v_ret_val := 3;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT account INTO v_buffer from user_pay_reserve  where account = v_account;
     IF v_rowcount > 0 THEN
       v_ret_val := 4;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT amount, (method/100)%10, duration INTO v_check_amount, v_check_method, v_duration from pay_method_code  where method=v_method;
     IF v_check_amount <> v_amount THEN
       v_ret_val := 5;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSIF v_check_method <> 1 THEN
       v_ret_val := -4;
     END IF;
     SELECT coalesce(block_flag,0), coalesce(block_flag2,0), warn_flag&2, pay_stat INTO v_block_flag, v_block_flag2, v_warn_flag, v_pay_stat from user_account  where account=v_account;
     IF v_rowcount = 0 THEN
       v_ret_val := -5;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSIF v_warn_flag <> 0 THEN
       v_ret_val := 6;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSE
       IF v_pay_stat=0 and v_block_flag=0 and v_block_flag2=0 THEN
         v_goto__ := 1;
@@ -863,66 +1035,109 @@ WHILE 1 = 1 LOOP
     END;
   END IF;
   IF v_goto__ = 1 THEN
-    insert into user_pay(pay_id,account,start_date,method,duration) values(v_pay_id, v_account, now(), v_method, v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay(pay_id,account,start_date,method,duration) values(v_pay_id, v_account, now(), v_method, v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master(pay_id,account,play_start,play_end,real_end_date,method,item_id,real_amount,pay_date,loc) 
+    BEGIN
+      insert into pay_master(pay_id,account,play_start,play_end,real_end_date,method,item_id,real_amount,pay_date,loc) 
 			values(v_pay_id,v_account,now(),(now() + ((v_duration-1) || ' day')::interval),(now() + ((v_duration-1) || ' day')::interval),v_method,v_item_id,v_amount,now(),1);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    update user_account set pay_stat=v_method where account=v_account;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      update user_account set pay_stat=v_method where account=v_account;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into ars_cypass_success(pay_id, account, method, item_id, amount, op_date, pay_kind, status, tel_num, ctid, key_id)
+    BEGIN
+      insert into ars_cypass_success(pay_id, account, method, item_id, amount, op_date, pay_kind, status, tel_num, ctid, key_id)
 			values(v_pay_id, v_account, v_method, v_item_id, v_amount,  now(),  1, v_status, v_tel_num,v_ctid, v_key_id);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := 1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 2;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 2 THEN
-    insert into user_pay_reserve(pay_id,account,pay_date,method,duration) values(v_pay_id,v_account,now(),v_method,v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay_reserve(pay_id,account,pay_date,method,duration) values(v_pay_id,v_account,now(),v_method,v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master(pay_id,account,method,item_id,real_amount,pay_date,loc) values(v_pay_id,v_account,v_method,v_item_id,v_amount,now(),2);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into pay_master(pay_id,account,method,item_id,real_amount,pay_date,loc) values(v_pay_id,v_account,v_method,v_item_id,v_amount,now(),2);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into ars_cypass_success(pay_id, account, method, item_id, amount, op_date, pay_kind, status, tel_num, ctid, key_id)
+    BEGIN
+      insert into ars_cypass_success(pay_id, account, method, item_id, amount, op_date, pay_kind, status, tel_num, ctid, key_id)
 		values(v_pay_id, v_account, v_method, v_item_id, v_amount,  now(),  1, v_status, v_tel_num,v_ctid, v_key_id);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := 1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 3 THEN
-    RAISE EXCEPTION ';
-    rollback';
+    v_rollback__ := true;
     v_ret_val := -1;
     BEGIN
       EXIT goto_dispatch;
@@ -934,10 +1149,13 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."dp_SetUserDurationByArsInfo"(v_pay_id char(16), v_account varchar(14), v_method smallint, v_item_id smallint, v_amount integer, v_tel_num varchar(20), v_key_id varchar(6), v_status smallint, INOUT v_ret_val integer)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
   v_goto__ integer := 0;
   v_buffer varchar(50);
   v_check_amount integer;
@@ -954,32 +1172,50 @@ WHILE 1 = 1 LOOP
     SELECT pay_id INTO v_buffer from pay_master  where pay_id = v_pay_id;
     IF v_rowcount  > 0 THEN
       v_ret_val := 2;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT pay_id INTO v_buffer from ars_info_success  where pay_id = v_pay_id;
     IF v_rowcount > 0 THEN
       v_ret_val := 3;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT account INTO v_buffer from user_pay_reserve  where account = v_account;
     IF v_rowcount > 0 THEN
       v_ret_val := 4;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT amount, (method/100)%10, duration INTO v_check_amount, v_check_method, v_duration from pay_method_code  where method=v_method;
     IF v_check_amount <> v_amount THEN
       v_ret_val := 5;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSIF v_check_method <> 1 THEN
       v_ret_val := -4;
     END IF;
     SELECT coalesce(block_flag,0), coalesce(block_flag2,0), warn_flag&2, pay_stat INTO v_block_flag, v_block_flag2, v_warn_flag, v_pay_stat from user_account  where account=v_account;
     IF v_rowcount = 0 THEN
       v_ret_val := -5;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSIF v_warn_flag <> 0 THEN
       v_ret_val := 6;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSE
       IF v_pay_stat=0 and v_block_flag=0 and v_block_flag2=0 THEN
         v_goto__ := 1;
@@ -995,66 +1231,109 @@ WHILE 1 = 1 LOOP
     END;
   END IF;
   IF v_goto__ = 1 THEN
-    insert into user_pay(pay_id,account,start_date,method,duration) values(v_pay_id, v_account, now(), v_method, v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay(pay_id,account,start_date,method,duration) values(v_pay_id, v_account, now(), v_method, v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master(pay_id,account,play_start,play_end,real_end_date,method,item_id,real_amount,pay_date,loc) 
+    BEGIN
+      insert into pay_master(pay_id,account,play_start,play_end,real_end_date,method,item_id,real_amount,pay_date,loc) 
 			values(v_pay_id,v_account,now(),(now() + ((v_duration-1) || ' day')::interval),(now() + ((v_duration-1) || ' day')::interval),v_method,v_item_id,v_amount,now(),1);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    update user_account set pay_stat=v_method where account=v_account;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      update user_account set pay_stat=v_method where account=v_account;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into ars_info_success(pay_id, account, method, item_id, amount, op_date, pay_kind, status, tel_num, key_id)
+    BEGIN
+      insert into ars_info_success(pay_id, account, method, item_id, amount, op_date, pay_kind, status, tel_num, key_id)
 			values(v_pay_id, v_account, v_method,  v_item_id, v_amount, now(), 1, v_status, v_tel_num, v_key_id);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := 1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 2;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 2 THEN
-    insert into user_pay_reserve(pay_id,account,pay_date,method,duration) values(v_pay_id,v_account,now(),v_method,v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay_reserve(pay_id,account,pay_date,method,duration) values(v_pay_id,v_account,now(),v_method,v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master(pay_id,account,method,item_id,real_amount,pay_date,loc) values(v_pay_id,v_account,v_method,v_item_id,v_amount,now(),2);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into pay_master(pay_id,account,method,item_id,real_amount,pay_date,loc) values(v_pay_id,v_account,v_method,v_item_id,v_amount,now(),2);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into ars_info_success(pay_id, account, method, item_id, amount, op_date, pay_kind, status, tel_num, key_id)
+    BEGIN
+      insert into ars_info_success(pay_id, account, method, item_id, amount, op_date, pay_kind, status, tel_num, key_id)
 			values(v_pay_id, v_account, v_method,  v_item_id, v_amount, now(), 1, v_status, v_tel_num, v_key_id);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := 1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 3 THEN
-    RAISE EXCEPTION ';
-    rollback';
+    v_rollback__ := true;
     v_ret_val := -1;
     BEGIN
       EXIT goto_dispatch;
@@ -1066,10 +1345,13 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."dp_SetUserDurationByCard"(v_account varchar(14), v_pay_id char(16), v_tid varchar(40), v_tel_num varchar(20), v_email varchar(50), v_amount integer, v_method integer, v_item_id integer, v_auth_code varchar(8), v_auth_time varchar(14), v_card_code varchar(3), v_card_name varchar(20), v_result_code varchar(4), INOUT v_ret_val integer)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
   v_goto__ integer := 0;
   v_buffer varchar(50);
   v_check_amount integer;
@@ -1086,33 +1368,54 @@ WHILE 1 = 1 LOOP
     SELECT pay_id INTO v_buffer from pay_master  where pay_id=v_pay_id;
     IF v_rowcount > 0 THEN
       v_ret_val := 2;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT tid INTO v_buffer from card_success  where tid=v_tid;
     IF v_rowcount > 0 THEN
       v_ret_val := 3;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT account INTO v_buffer from user_pay_reserve  where account=v_account;
     IF v_rowcount > 0 THEN
       v_ret_val := 4;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT amount, (method/100)%10, duration INTO v_check_amount, v_check_method, v_duration from pay_method_code  where method=v_method;
     IF v_check_amount <> v_amount THEN
       v_ret_val := 5;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSIF v_check_method <> 1 THEN
       v_ret_val := -4;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT coalesce(block_flag,0), coalesce(block_flag2,0), warn_flag&2, pay_stat INTO v_block_flag, v_block_flag2, v_warn_flag, v_pay_stat from user_account  where account=v_account;
     IF v_rowcount = 0 THEN
       v_ret_val := -5;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSIF v_warn_flag <> 0 THEN
       v_ret_val := 6;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSE
       IF v_pay_stat=0 and v_block_flag=0 and v_block_flag2=0 THEN
         v_goto__ := 1;
@@ -1128,66 +1431,108 @@ WHILE 1 = 1 LOOP
     END;
   END IF;
   IF v_goto__ = 1 THEN
-    insert into user_pay (pay_id, account, start_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay (pay_id, account, start_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master (pay_id, account, play_start, play_end, real_end_date, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, now(),  (now() + ((v_duration-1) || ' day')::interval),  (now() + ((v_duration-1) || ' day')::interval), v_method, v_item_id, v_amount, now(), 1);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into pay_master (pay_id, account, play_start, play_end, real_end_date, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, now(),  (now() + ((v_duration-1) || ' day')::interval),  (now() + ((v_duration-1) || ' day')::interval), v_method, v_item_id, v_amount, now(), 1);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    update user_account set pay_stat=v_method where account=v_account;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      update user_account set pay_stat=v_method where account=v_account;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into card_success (pay_id, tid, account, email, tel_num, amount, item_id, auth_code, auth_time, card_code, card_name, result_code, result_msg, additional_info,op_date, status_flag, pay_kind) 
+    BEGIN
+      insert into card_success (pay_id, tid, account, email, tel_num, amount, item_id, auth_code, auth_time, card_code, card_name, result_code, result_msg, additional_info,op_date, status_flag, pay_kind) 
 	values (v_pay_id, v_tid, v_account, v_email, v_tel_num, v_amount, v_item_id, v_auth_code, v_auth_time, v_card_code, v_card_name, v_result_code, '??', to_char(now(), 'YYYYMMDD'), now(), 'D1', v_check_method);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := 1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 2;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 2 THEN
-    insert into user_pay_reserve (pay_id, account, pay_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay_reserve (pay_id, account, pay_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master (pay_id, account, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, v_method, v_item_id, v_amount, now(), 2);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into pay_master (pay_id, account, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, v_method, v_item_id, v_amount, now(), 2);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into card_success (pay_id, tid, account, email, tel_num, amount, item_id, auth_code, auth_time, card_code, card_name, result_code, result_msg, additional_info,op_date, status_flag, pay_kind) 
+    BEGIN
+      insert into card_success (pay_id, tid, account, email, tel_num, amount, item_id, auth_code, auth_time, card_code, card_name, result_code, result_msg, additional_info,op_date, status_flag, pay_kind) 
 	values (v_pay_id, v_tid, v_account, v_email, v_tel_num, v_amount, v_item_id, v_auth_code, v_auth_time, v_card_code, v_card_name, v_result_code, '??', to_char(now(), 'YYYYMMDD'), now(), 'D1', v_check_method);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := 1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 3 THEN
-    RAISE EXCEPTION ';
-    rollback';
+    v_rollback__ := true;
     v_ret_val := -1;
     BEGIN
       EXIT goto_dispatch;
@@ -1199,10 +1544,13 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."dp_SetUserDurationByDeposit"(v_pay_id char(16), v_account varchar(14), v_amount integer, INOUT v_ret_val integer)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
   v_goto__ integer := 0;
   v_buffer varchar(50);
   v_item_id integer;
@@ -1220,35 +1568,56 @@ WHILE 1 = 1 LOOP
     SELECT pay_id INTO v_buffer from pay_master  where pay_id = v_pay_id;
     IF v_rowcount > 0 THEN
       v_ret_val := 2;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT account INTO v_buffer from user_pay_reserve  where account = v_account;
     IF v_rowcount > 0 THEN
       v_ret_val := 4;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT account INTO v_buffer from ban_pay  where account=v_account and flag=1 and status=1;
     IF v_rowcount > 0 THEN
       v_ret_val := 6;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT method, item_id, tel_num INTO v_method, v_item_id, v_tel_num from bank_deposit  where pay_id = v_pay_id and status=0;
     IF v_rowcount = 0 THEN
       v_ret_val := 3;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT duration INTO v_duration from pay_method_code  where method=v_method;
     IF v_rowcount = 0 THEN
       v_ret_val := -4;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT coalesce(block_flag,0), coalesce(block_flag2,0), warn_flag&2, pay_stat INTO v_block_flag, v_block_flag2, v_warn_flag, v_pay_stat from user_account  where account=v_account;
     IF v_rowcount = 0 THEN
       v_ret_val := -5;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSIF v_warn_flag <> 0 THEN
       v_ret_val := 6;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSE
       IF v_pay_stat=0 and v_block_flag=0 and v_block_flag2=0 THEN
         v_goto__ := 1;
@@ -1264,80 +1633,133 @@ WHILE 1 = 1 LOOP
     END;
   END IF;
   IF v_goto__ = 1 THEN
-    insert into user_pay (pay_id, account, start_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay (pay_id, account, start_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master (pay_id, account, play_start, play_end, real_end_date, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, now(),  (now() + ((v_duration-1) || ' day')::interval),  (now() + ((v_duration-1) || ' day')::interval), v_method, v_item_id, v_amount, now(), 1);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into pay_master (pay_id, account, play_start, play_end, real_end_date, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, now(),  (now() + ((v_duration-1) || ' day')::interval),  (now() + ((v_duration-1) || ' day')::interval), v_method, v_item_id, v_amount, now(), 1);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    update user_account set pay_stat=v_method where account=v_account;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      update user_account set pay_stat=v_method where account=v_account;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    update bank_deposit set op_date=now(), status=1 where pay_id=v_pay_id;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      update bank_deposit set op_date=now(), status=1 where pay_id=v_pay_id;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    update bank_book set flag=1, state=4, tel_num=v_tel_num where pay_id=v_pay_id;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      update bank_book set flag=1, state=4, tel_num=v_tel_num where pay_id=v_pay_id;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := 1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 2;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 2 THEN
-    insert into user_pay_reserve (pay_id, account, pay_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay_reserve (pay_id, account, pay_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master (pay_id, account, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, v_method, v_item_id, v_amount, now(), 2);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into pay_master (pay_id, account, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, v_method, v_item_id, v_amount, now(), 2);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    update bank_deposit set op_date=now(), status=1 where pay_id=v_pay_id;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      update bank_deposit set op_date=now(), status=1 where pay_id=v_pay_id;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    update bank_book set flag=1, state=4, tel_num=v_tel_num where pay_id=v_pay_id;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      update bank_book set flag=1, state=4, tel_num=v_tel_num where pay_id=v_pay_id;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := 1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 3 THEN
-    RAISE EXCEPTION ';
-    rollback';
+    v_rollback__ := true;
     v_ret_val := -1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       EXIT goto_dispatch;
     END;
@@ -1348,10 +1770,13 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."dp_SetUserDurationByHp"(v_pay_id char(16), v_account varchar(14), v_method integer, v_item_id integer, v_tel_num varchar(20), v_tid varchar(20), v_status smallint, INOUT v_ret_val integer)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
   v_goto__ integer := 0;
   v_buffer varchar(50);
   v_check_amount integer;
@@ -1368,30 +1793,48 @@ WHILE 1 = 1 LOOP
     SELECT pay_id INTO v_buffer from pay_master  where pay_id=v_pay_id;
     IF v_rowcount > 0 THEN
       v_ret_val := 2;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT tid INTO v_buffer from hp_success  where tid=v_tid;
     IF v_rowcount > 0 THEN
       v_ret_val := 3;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT account INTO v_buffer from user_pay_reserve  where account=v_account;
     IF v_rowcount > 0 THEN
       v_ret_val := 4;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT amount, (method/100)%10, duration INTO v_check_amount, v_check_method, v_duration from pay_method_code  where method=v_method;
     IF v_check_method <> 1 THEN
       v_ret_val := -4;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT coalesce(block_flag,0), coalesce(block_flag2,0), warn_flag&2, pay_stat INTO v_block_flag, v_block_flag2, v_warn_flag, v_pay_stat from user_account  where account=v_account;
     IF v_rowcount = 0 THEN
       v_ret_val := -5;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSIF v_warn_flag <> 0 THEN
       v_ret_val := 6;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSE
       IF v_pay_stat=0 and v_block_flag=0 and v_block_flag2=0 THEN
         v_goto__ := 1;
@@ -1407,66 +1850,108 @@ WHILE 1 = 1 LOOP
     END;
   END IF;
   IF v_goto__ = 1 THEN
-    insert into user_pay (pay_id, account, start_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay (pay_id, account, start_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master (pay_id, account, play_start, play_end, real_end_date, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, now(),  (now() + ((v_duration-1) || ' day')::interval),  (now() + ((v_duration-1) || ' day')::interval), v_method, v_item_id, v_check_amount, now(), 1);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into pay_master (pay_id, account, play_start, play_end, real_end_date, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, now(),  (now() + ((v_duration-1) || ' day')::interval),  (now() + ((v_duration-1) || ' day')::interval), v_method, v_item_id, v_check_amount, now(), 1);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    update user_account set pay_stat=v_method where account=v_account;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      update user_account set pay_stat=v_method where account=v_account;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into hp_success (pay_id, account, method, item_id, amount, op_date, tel_num, pay_kind, status, tid)
+    BEGIN
+      insert into hp_success (pay_id, account, method, item_id, amount, op_date, tel_num, pay_kind, status, tid)
 	values (v_pay_id, v_account, v_method, v_item_id, v_check_amount,  now(), v_tel_num, 1, v_status, v_tid);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := 1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 2;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 2 THEN
-    insert into user_pay_reserve (pay_id, account, pay_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay_reserve (pay_id, account, pay_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master (pay_id, account, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, v_method, v_item_id, v_check_amount, now(), 2);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into pay_master (pay_id, account, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, v_method, v_item_id, v_check_amount, now(), 2);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into hp_success (pay_id, account, method, item_id, amount, op_date, tel_num, pay_kind, status, tid)
+    BEGIN
+      insert into hp_success (pay_id, account, method, item_id, amount, op_date, tel_num, pay_kind, status, tid)
 	values (v_pay_id, v_account, v_method, v_item_id, v_check_amount,  now(), v_tel_num, 1, v_status, v_tid);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := 1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 3 THEN
-    RAISE EXCEPTION ';
-    rollback';
+    v_rollback__ := true;
     v_ret_val := -1;
     BEGIN
       EXIT goto_dispatch;
@@ -1478,10 +1963,13 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."dp_SetUserDurationByHpBack"(v_account varchar(14), v_method integer, v_item_id integer, v_tel_num varchar(20), v_tid varchar(20), v_status smallint, INOUT v_ret_val integer)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
   v_goto__ integer := 0;
   v_buffer varchar(50);
   v_check_amount integer;
@@ -1499,35 +1987,56 @@ WHILE 1 = 1 LOOP
     PERFORM "lin2db"."dp_getnewpayid"(v_pay_id);
     IF length(v_pay_id) <> 16 THEN
       v_ret_val := -3;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT pay_id INTO v_buffer from pay_master  where pay_id=v_pay_id;
     IF v_rowcount > 0 THEN
       v_ret_val := 2;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT tid INTO v_buffer from hp_success  where tid=v_tid;
     IF v_rowcount > 0 THEN
       v_ret_val := 3;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT account INTO v_buffer from user_pay_reserve  where account=v_account;
     IF v_rowcount > 0 THEN
       v_ret_val := 4;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT amount, (method/100)%10, duration INTO v_check_amount, v_check_method, v_duration from pay_method_code  where method=v_method;
     IF v_check_method <> 1 THEN
       v_ret_val := -4;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT coalesce(block_flag,0), coalesce(block_flag2,0), warn_flag&2, pay_stat INTO v_block_flag, v_block_flag2, v_warn_flag, v_pay_stat from user_account  where account=v_account;
     IF v_rowcount = 0 THEN
       v_ret_val := -5;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSIF v_warn_flag <> 0 THEN
       v_ret_val := 6;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSE
       IF v_pay_stat=0 and v_block_flag=0 and v_block_flag2=0 THEN
         v_goto__ := 1;
@@ -1543,66 +2052,108 @@ WHILE 1 = 1 LOOP
     END;
   END IF;
   IF v_goto__ = 1 THEN
-    insert into user_pay (pay_id, account, start_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay (pay_id, account, start_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master (pay_id, account, play_start, play_end, real_end_date, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, now(),  (now() + ((v_duration-1) || ' day')::interval),  (now() + ((v_duration-1) || ' day')::interval), v_method, v_item_id, v_check_amount, now(), 1);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into pay_master (pay_id, account, play_start, play_end, real_end_date, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, now(),  (now() + ((v_duration-1) || ' day')::interval),  (now() + ((v_duration-1) || ' day')::interval), v_method, v_item_id, v_check_amount, now(), 1);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    update user_account set pay_stat=v_method where account=v_account;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      update user_account set pay_stat=v_method where account=v_account;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into hp_success (pay_id, account, method, item_id, amount, op_date, tel_num, pay_kind, status, tid)
+    BEGIN
+      insert into hp_success (pay_id, account, method, item_id, amount, op_date, tel_num, pay_kind, status, tid)
 	values (v_pay_id, v_account, v_method, v_item_id, v_check_amount,  now(), v_tel_num, 1, v_status, v_tid);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := 1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 2;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 2 THEN
-    insert into user_pay_reserve (pay_id, account, pay_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay_reserve (pay_id, account, pay_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master (pay_id, account, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, v_method, v_item_id, v_check_amount, now(), 2);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into pay_master (pay_id, account, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, v_method, v_item_id, v_check_amount, now(), 2);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into hp_success (pay_id, account, method, item_id, amount, op_date, tel_num, pay_kind, status, tid)
+    BEGIN
+      insert into hp_success (pay_id, account, method, item_id, amount, op_date, tel_num, pay_kind, status, tid)
 	values (v_pay_id, v_account, v_method, v_item_id, v_check_amount,  now(), v_tel_num, 1, v_status, v_tid);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := 1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 3 THEN
-    RAISE EXCEPTION ';
-    rollback';
+    v_rollback__ := true;
     v_ret_val := -1;
     BEGIN
       EXIT goto_dispatch;
@@ -1614,10 +2165,13 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."dp_SetUserDurationByiBanking"(v_pay_id char(16), v_account varchar(14), v_method integer, v_item_id smallint, v_amount char(10), v_bank_name varchar(30), v_user_name varchar(30), v_email varchar(50), v_pay_date char(14), v_status smallint, INOUT v_ret_val integer)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
   v_goto__ integer := 0;
   v_buffer varchar(50);
   v_check_amount integer;
@@ -1635,33 +2189,54 @@ WHILE 1 = 1 LOOP
     SELECT pay_id INTO v_buffer from pay_master  where pay_id=v_pay_id;
     IF v_rowcount > 0 THEN
       v_ret_val := 2;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT pay_id INTO v_buffer from iBanking_success  where pay_id=v_pay_id;
     IF v_rowcount > 0 THEN
       v_ret_val := 3;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT account INTO v_buffer from user_pay_reserve  where account=v_account;
     IF v_rowcount > 0 THEN
       v_ret_val := 4;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT amount, (method/100)%10, duration INTO v_check_amount, v_check_method, v_duration from pay_method_code  where method=v_method;
     IF v_check_amount = v_amount THEN --test ? <>?? ????
       v_ret_val := 5;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSIF v_check_method <> 1 THEN
       v_ret_val := -4;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT coalesce(block_flag,0), coalesce(block_flag2,0), warn_flag&2, pay_stat INTO v_block_flag, v_block_flag2, v_warn_flag, v_pay_stat from user_account  where account=v_account;
     IF v_rowcount = 0 THEN
       v_ret_val := -5;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSIF v_warn_flag <> 0 THEN
       v_ret_val := 6;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSE
       IF v_pay_stat=0 and v_block_flag=0 and v_block_flag2=0 THEN
         v_goto__ := 1;
@@ -1677,66 +2252,108 @@ WHILE 1 = 1 LOOP
     END;
   END IF;
   IF v_goto__ = 1 THEN
-    insert into user_pay (pay_id, account, start_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay (pay_id, account, start_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master (pay_id, account, play_start, play_end, real_end_date, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, now(),  (now() + ((v_duration-1) || ' day')::interval),  (now() + ((v_duration-1) || ' day')::interval), v_method, v_item_id, v_amount, now(), 1);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into pay_master (pay_id, account, play_start, play_end, real_end_date, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, now(),  (now() + ((v_duration-1) || ' day')::interval),  (now() + ((v_duration-1) || ' day')::interval), v_method, v_item_id, v_amount, now(), 1);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    update user_account set pay_stat=v_method where account=v_account;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      update user_account set pay_stat=v_method where account=v_account;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into ibanking_success (pay_id, account, method, item_id, amount, bank_name, user_name, email, pay_date,  op_date, pay_kind, status) 
+    BEGIN
+      insert into ibanking_success (pay_id, account, method, item_id, amount, bank_name, user_name, email, pay_date,  op_date, pay_kind, status) 
 	values (v_pay_id, v_account, v_method, v_item_id, v_amount, v_bank_name, v_user_name, v_email, v_pay_date, now(), 1, v_status);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := 1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 2;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 2 THEN
-    insert into user_pay_reserve (pay_id, account, pay_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay_reserve (pay_id, account, pay_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master (pay_id, account, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, v_method, v_item_id, v_amount, now(), 2);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into pay_master (pay_id, account, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, v_method, v_item_id, v_amount, now(), 2);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into ibanking_success (pay_id, account, method, item_id, amount, bank_name, user_name, email, pay_date,  op_date, pay_kind, status) 
+    BEGIN
+      insert into ibanking_success (pay_id, account, method, item_id, amount, bank_name, user_name, email, pay_date,  op_date, pay_kind, status) 
 	values (v_pay_id, v_account, v_method, v_item_id, v_amount, v_bank_name, v_user_name, v_email, v_pay_date, now(), 1, v_status);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := 1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 3 THEN
-    RAISE EXCEPTION ';
-    rollback';
+    v_rollback__ := true;
     v_ret_val := -1;
     BEGIN
       EXIT goto_dispatch;
@@ -1748,10 +2365,13 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."dp_SetUserDurationOrTimeByCoupon"(v_account varchar(14), v_coupon_no varchar(16), INOUT v_ret_val varchar(16))
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
   v_goto__ integer := 0;
   v_pay_id char(16);
   v_method char(4);
@@ -1774,40 +2394,64 @@ WHILE 1 = 1 LOOP
     PERFORM "lin2db"."dp_getnewpayid"(v_pay_id);
     IF length(v_pay_id) <> 16 THEN
       v_ret_val := -3;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     PERFORM coupon_key from coupon_success where coupon_key = v_coupon_no and reg_start <= now() and reg_end >= now() and account is null;
     IF v_rowcount  < 1 THEN
       v_ret_val := -7;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT method INTO v_method from coupon_success where coupon_key = v_coupon_no;
     IF v_rowcount  < 1 THEN
       v_ret_val := -6;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT pay_id INTO v_buffer from pay_master  where pay_id = v_pay_id;
     IF v_rowcount  > 0 THEN
       v_ret_val := 2;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT account INTO v_buffer from user_pay_reserve  where account = v_account;
     IF v_rowcount > 0 THEN
       v_ret_val := 4;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT amount, (method/100)%10, duration, right(method,3) INTO v_amount, v_check_method, v_duration, v_item_id from pay_method_code  where method=v_method;
     IF v_rowcount < 1 THEN
       v_ret_val := -4;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT uid, coalesce(block_flag,0), coalesce(block_flag2,0), warn_flag&2, pay_stat INTO v_uid, v_block_flag, v_block_flag2, v_warn_flag, v_pay_stat from user_account  where account=v_account;
     IF v_rowcount = 0 THEN
       v_ret_val := -5;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSIF v_warn_flag <> 0 THEN
       v_ret_val := 6;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSE
       IF v_pay_stat=0 and v_block_flag=0 and v_block_flag2=0 THEN
         IF v_check_method = 1 THEN
@@ -1818,7 +2462,10 @@ WHILE 1 = 1 LOOP
           CONTINUE goto_dispatch;
         ELSE
           v_ret_val := -4;
-          return;
+          IF v_rollback__ THEN
+            RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+          END IF;
+          RETURN;
         END IF;
       ELSE
         v_old_pay_stat := (v_pay_stat/100)%10;
@@ -1831,7 +2478,10 @@ WHILE 1 = 1 LOOP
         CONTINUE goto_dispatch;
       ELSE
         v_ret_val := -4;
-        return;
+        IF v_rollback__ THEN
+          RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+        END IF;
+        RETURN;
       END IF;
     END IF;
     BEGIN
@@ -1840,157 +2490,269 @@ WHILE 1 = 1 LOOP
     END;
   END IF;
   IF v_goto__ = 1 THEN
-    insert into user_pay(pay_id,account,start_date,method,duration) values(v_pay_id, v_account, now(), v_method, v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay(pay_id,account,start_date,method,duration) values(v_pay_id, v_account, now(), v_method, v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 5;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master(pay_id,account,play_start,play_end,real_end_date,method,item_id,real_amount,pay_date,loc) 
+    BEGIN
+      insert into pay_master(pay_id,account,play_start,play_end,real_end_date,method,item_id,real_amount,pay_date,loc) 
 			values(v_pay_id,v_account,now(),(now() + ((v_duration-1) || ' day')::interval),(now() + ((v_duration-1) || ' day')::interval),v_method,v_item_id,v_amount,now(),1);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 5;
       CONTINUE goto_dispatch;
     END IF;
-    update user_account set pay_stat=v_method where account=v_account;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      update user_account set pay_stat=v_method where account=v_account;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 5;
       CONTINUE goto_dispatch;
     END IF;
-    update coupon_success set account=v_account, reg_date = now(), pay_id = v_pay_id
+    BEGIN
+      update coupon_success set account=v_account, reg_date = now(), pay_id = v_pay_id
 			where coupon_key = v_coupon_no;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 5;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := v_pay_id;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 2;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 2 THEN
-    insert into user_pay_reserve(pay_id,account,pay_date,method,duration) values(v_pay_id,v_account,now(),v_method,v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay_reserve(pay_id,account,pay_date,method,duration) values(v_pay_id,v_account,now(),v_method,v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 5;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master(pay_id,account,method,item_id,real_amount,pay_date,loc) values(v_pay_id,v_account,v_method,v_item_id,v_amount,now(),2);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into pay_master(pay_id,account,method,item_id,real_amount,pay_date,loc) values(v_pay_id,v_account,v_method,v_item_id,v_amount,now(),2);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 5;
       CONTINUE goto_dispatch;
     END IF;
-    update coupon_success set account=v_account, reg_date = now(), pay_id = v_pay_id
+    BEGIN
+      update coupon_success set account=v_account, reg_date = now(), pay_id = v_pay_id
 			where coupon_key = v_coupon_no;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 5;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := v_pay_id;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 3 THEN
-    DELETE FROM user_time where account =v_account and flag=1;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      DELETE FROM user_time where account =v_account and flag=1;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 5;
       CONTINUE goto_dispatch;
     END IF;
-    insert into user_pay(pay_id,account,start_date,method,duration) values(v_pay_id, v_account, now(), v_method, v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay(pay_id,account,start_date,method,duration) values(v_pay_id, v_account, now(), v_method, v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 5;
       CONTINUE goto_dispatch;
     END IF;
-    insert into user_time (uid, account, present_time, total_time, op_date, flag) values (v_uid, v_account, v_duration, v_duration, now(), 1);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_time (uid, account, present_time, total_time, op_date, flag) values (v_uid, v_account, v_duration, v_duration, now(), 1);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 5;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master(pay_id,account,play_start,play_end,real_end_date,method,item_id,real_amount,pay_date,loc) 
+    BEGIN
+      insert into pay_master(pay_id,account,play_start,play_end,real_end_date,method,item_id,real_amount,pay_date,loc) 
 			values(v_pay_id,v_account,now(),(now() + ((v_duration-1) || ' day')::interval),(now() + ((v_duration-1) || ' day')::interval),v_method,v_item_id,v_amount,now(),1);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 5;
       CONTINUE goto_dispatch;
     END IF;
-    update user_account set pay_stat=v_method where account=v_account;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      update user_account set pay_stat=v_method where account=v_account;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 5;
       CONTINUE goto_dispatch;
     END IF;
-    update coupon_success set account=v_account, reg_date = now(), pay_id = v_pay_id
+    BEGIN
+      update coupon_success set account=v_account, reg_date = now(), pay_id = v_pay_id
 			where coupon_key = v_coupon_no;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 5;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := v_pay_id;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 4;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 4 THEN
-    insert into user_pay_reserve(pay_id,account,pay_date,method,duration) values(v_pay_id,v_account,now(),v_method,v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay_reserve(pay_id,account,pay_date,method,duration) values(v_pay_id,v_account,now(),v_method,v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 5;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master(pay_id,account,method,item_id,real_amount,pay_date,loc) values(v_pay_id,v_account,v_method,v_item_id,v_amount,now(),2);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into pay_master(pay_id,account,method,item_id,real_amount,pay_date,loc) values(v_pay_id,v_account,v_method,v_item_id,v_amount,now(),2);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 5;
       CONTINUE goto_dispatch;
     END IF;
     IF v_old_pay_stat <> 2 THEN
-      DELETE FROM user_time where account=v_account and flag=1;
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        DELETE FROM user_time where account=v_account and flag=1;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
       IF (v_error <> 0) THEN
         v_goto__ := 5;
         CONTINUE goto_dispatch;
       END IF;
-      insert into user_time (uid, account, present_time, total_time, op_date, flag) values (v_uid, v_account, v_duration, v_duration, now(), 1);
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        insert into user_time (uid, account, present_time, total_time, op_date, flag) values (v_uid, v_account, v_duration, v_duration, now(), 1);
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
       IF (v_error <> 0) THEN
         v_goto__ := 5;
         CONTINUE goto_dispatch;
       END IF;
     ELSE
-      update user_time set total_time=total_time+v_duration where account=v_account and flag=1;
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        update user_time set total_time=total_time+v_duration where account=v_account and flag=1;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
       IF (v_error <> 0) THEN
         v_goto__ := 5;
         CONTINUE goto_dispatch;
       END IF;
     END IF;
-    update coupon_success set account=v_account, reg_date = now(), pay_id = v_pay_id
+    BEGIN
+      update coupon_success set account=v_account, reg_date = now(), pay_id = v_pay_id
 			where coupon_key = v_coupon_no;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 5;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := v_pay_id;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 5;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 5 THEN
-    RAISE EXCEPTION ';
-    rollback';
+    v_rollback__ := true;
     v_ret_val := -1;
     BEGIN
       EXIT goto_dispatch;
@@ -2002,10 +2764,13 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."dp_SetUserTime"(v_account varchar(14), v_method integer, v_item_id integer, INOUT v_ret_val integer)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
   v_goto__ integer := 0;
   v_buffer varchar(25);
   v_pay_id varchar(16);
@@ -2024,7 +2789,10 @@ WHILE 1 = 1 LOOP
     SELECT pay_id INTO v_buffer from user_pay_reserve  where account=v_account;
     IF v_rowcount <> 0 THEN
       v_ret_val := 4;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT duration, amount INTO v_duration, v_amount from pay_method_code where method=v_method and  (method/100)%10=2;
     IF v_rowcount = 0 THEN
@@ -2034,15 +2802,24 @@ WHILE 1 = 1 LOOP
     PERFORM "lin2db"."dp_getnewpayid"(v_pay_id);
     IF length(v_pay_id) <> 16 THEN
       v_ret_val := -3;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT uid, coalesce(pay_stat, 0), coalesce(block_flag, 0), coalesce(block_flag2,0), (warn_flag&2) INTO v_uid, v_pay_stat, v_block_flag, v_block_flag2, v_warn_flag from user_account  where account=v_account;
     IF v_rowcount = 0 THEN
       v_ret_val := -5;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSIF v_warn_flag <> 0 THEN
       v_ret_val := 6;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSE
       IF v_pay_stat = 0 and v_block_flag=0 and v_block_flag=0 THEN
         v_goto__ := 1;
@@ -2061,89 +2838,147 @@ WHILE 1 = 1 LOOP
     END;
   END IF;
   IF v_goto__ = 1 THEN
-    DELETE FROM user_time where account=v_account and flag=1;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      DELETE FROM user_time where account=v_account and flag=1;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into user_pay (pay_id, account, start_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay (pay_id, account, start_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into user_time (uid, account, present_time, total_time, op_date, flag) values (v_uid, v_account, v_duration, v_duration, now(), 1);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_time (uid, account, present_time, total_time, op_date, flag) values (v_uid, v_account, v_duration, v_duration, now(), 1);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master (pay_id, account, play_start, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, now(), v_method, v_item_id, v_amount, now(), 1);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into pay_master (pay_id, account, play_start, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, now(), v_method, v_item_id, v_amount, now(), 1);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    update user_account set pay_stat=v_method where account=v_account;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      update user_account set pay_stat=v_method where account=v_account;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := 1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 2;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 2 THEN
-    insert into user_pay_reserve (pay_id, account, pay_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay_reserve (pay_id, account, pay_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master (pay_id, account, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, v_method, v_item_id, v_amount, now(), 2);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into pay_master (pay_id, account, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, v_method, v_item_id, v_amount, now(), 2);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     IF v_old_pay_stat <> 2 THEN
-      DELETE FROM user_time where account=v_account and flag=1;
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        DELETE FROM user_time where account=v_account and flag=1;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
       IF (v_error <> 0) THEN
         v_goto__ := 3;
         CONTINUE goto_dispatch;
       END IF;
-      insert into user_time (uid, account, present_time, total_time, op_date, flag) values (v_uid, v_account, v_duration, v_duration, now(), 1);
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        insert into user_time (uid, account, present_time, total_time, op_date, flag) values (v_uid, v_account, v_duration, v_duration, now(), 1);
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
       IF (v_error <> 0) THEN
         v_goto__ := 3;
         CONTINUE goto_dispatch;
       END IF;
     ELSE
-      update user_time set total_time=total_time+v_duration where account=v_account and flag=1;
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        update user_time set total_time=total_time+v_duration where account=v_account and flag=1;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
       IF (v_error <> 0) THEN
         v_goto__ := 3;
         CONTINUE goto_dispatch;
       END IF;
     END IF;
     v_ret_val := 1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 3 THEN
-    RAISE EXCEPTION ';
-    rollback';
+    v_rollback__ := true;
     v_ret_val := -1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       EXIT goto_dispatch;
     END;
@@ -2154,10 +2989,13 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."dp_SetUserTimeByArsCypass"(v_pay_id char(16), v_account varchar(14), v_method integer, v_item_id smallint, v_amount integer, v_tel_num varchar(20), v_ctid varchar(40), v_key_id varchar(4), v_status smallint, INOUT v_ret_val integer)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
   v_goto__ integer := 0;
   v_buffer varchar(50);
   v_check_amount integer;
@@ -2176,33 +3014,54 @@ WHILE 1 = 1 LOOP
     SELECT pay_id INTO v_buffer from pay_master  where pay_id=v_pay_id;
     IF v_rowcount > 0 THEN
       v_ret_val := 2;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT ctid INTO v_buffer from ars_cypass_success  where ctid=v_ctid;
     IF v_rowcount > 0 THEN
       v_ret_val := 3;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT account INTO v_buffer from user_pay_reserve  where account=v_account;
     IF v_rowcount > 0 THEN
       v_ret_val := 4;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT amount, (method/100)%10, duration INTO v_check_amount, v_check_method, v_duration from pay_method_code  where method=v_method;
     IF v_check_amount <> v_amount THEN
       v_ret_val := 5;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSIF v_check_method <> 2 THEN
       v_ret_val := -4;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT uid, coalesce(block_flag,0), coalesce(block_flag2,0), warn_flag&2, pay_stat INTO v_uid, v_block_flag, v_block_flag2, v_warn_flag, v_pay_stat from user_account  where account=v_account;
     IF v_rowcount = 0 THEN
       v_ret_val := -5;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSIF v_warn_flag <> 0 THEN
       v_ret_val := 6;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSE
       IF v_pay_stat=0 and v_block_flag=0 and v_block_flag2=0 THEN
         v_goto__ := 1;
@@ -2221,99 +3080,166 @@ WHILE 1 = 1 LOOP
     END;
   END IF;
   IF v_goto__ = 1 THEN
-    DELETE FROM user_time where account=v_account and flag=1;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      DELETE FROM user_time where account=v_account and flag=1;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into user_pay (pay_id, account, start_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay (pay_id, account, start_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into user_time (uid, account, present_time, total_time, op_date, flag) values (v_uid, v_account, v_duration, v_duration, now(), 1);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_time (uid, account, present_time, total_time, op_date, flag) values (v_uid, v_account, v_duration, v_duration, now(), 1);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master (pay_id, account, play_start, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, now(), v_method, v_item_id, v_amount, now(), 1);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into pay_master (pay_id, account, play_start, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, now(), v_method, v_item_id, v_amount, now(), 1);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    update user_account set pay_stat=v_method where account=v_account;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      update user_account set pay_stat=v_method where account=v_account;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into ars_cypass_success(pay_id, account, method, item_id, amount, op_date, pay_kind, status, tel_num, ctid, key_id)
+    BEGIN
+      insert into ars_cypass_success(pay_id, account, method, item_id, amount, op_date, pay_kind, status, tel_num, ctid, key_id)
 	values(v_pay_id, v_account, v_method, v_item_id, v_amount,  now(),  1, v_status, v_tel_num,v_ctid, v_key_id);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := 1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 2;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 2 THEN
-    insert into user_pay_reserve (pay_id, account, pay_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay_reserve (pay_id, account, pay_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master (pay_id, account, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, v_method, v_item_id, v_amount, now(), 2);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into pay_master (pay_id, account, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, v_method, v_item_id, v_amount, now(), 2);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     IF v_old_pay_stat <> 2 THEN
-      DELETE FROM user_time where account=v_account and flag=1;
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        DELETE FROM user_time where account=v_account and flag=1;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
       IF (v_error <> 0) THEN
         v_goto__ := 3;
         CONTINUE goto_dispatch;
       END IF;
-      insert into user_time (uid, account, present_time, total_time, op_date, flag) values (v_uid, v_account, v_duration, v_duration, now(), 1);
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        insert into user_time (uid, account, present_time, total_time, op_date, flag) values (v_uid, v_account, v_duration, v_duration, now(), 1);
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
       IF (v_error <> 0) THEN
         v_goto__ := 3;
         CONTINUE goto_dispatch;
       END IF;
     ELSE
-      update user_time set total_time=total_time+v_duration where account=v_account and flag=1;
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        update user_time set total_time=total_time+v_duration where account=v_account and flag=1;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
       IF (v_error <> 0) THEN
         v_goto__ := 3;
         CONTINUE goto_dispatch;
       END IF;
     END IF;
-    insert into ars_cypass_success(pay_id, account, method, item_id, amount, op_date, pay_kind, status, tel_num, ctid, key_id)
+    BEGIN
+      insert into ars_cypass_success(pay_id, account, method, item_id, amount, op_date, pay_kind, status, tel_num, ctid, key_id)
 	values(v_pay_id, v_account, v_method, v_item_id, v_amount,  now(),  1, v_status, v_tel_num,v_ctid, v_key_id);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := 1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 3 THEN
-    RAISE EXCEPTION ';
-    rollback';
+    v_rollback__ := true;
     v_ret_val := -1;
     BEGIN
       EXIT goto_dispatch;
@@ -2325,10 +3251,13 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."dp_SetUserTimeByArsInfo"(v_pay_id char(16), v_account varchar(14), v_method integer, v_item_id smallint, v_amount integer, v_tel_num varchar(20), v_key_id varchar(6), v_status smallint, INOUT v_ret_val integer)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
   v_goto__ integer := 0;
   v_buffer varchar(50);
   v_check_amount integer;
@@ -2347,33 +3276,54 @@ WHILE 1 = 1 LOOP
     SELECT pay_id INTO v_buffer from pay_master  where pay_id=v_pay_id;
     IF v_rowcount > 0 THEN
       v_ret_val := 2;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT pay_id INTO v_buffer from ars_info_success  where pay_id = v_pay_id;
     IF v_rowcount > 0 THEN
       v_ret_val := 3;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT account INTO v_buffer from user_pay_reserve  where account=v_account;
     IF v_rowcount > 0 THEN
       v_ret_val := 4;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT amount, (method/100)%10, duration INTO v_check_amount, v_check_method, v_duration from pay_method_code  where method=v_method;
     IF v_check_amount <> v_amount THEN
       v_ret_val := 5;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSIF v_check_method <> 2 THEN
       v_ret_val := -4;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT uid, coalesce(block_flag,0), coalesce(block_flag2,0), warn_flag&2, pay_stat INTO v_uid, v_block_flag, v_block_flag2, v_warn_flag, v_pay_stat from user_account  where account=v_account;
     IF v_rowcount = 0 THEN
       v_ret_val := -5;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSIF v_warn_flag <> 0 THEN
       v_ret_val := 6;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSE
       IF v_pay_stat=0 and v_block_flag=0 and v_block_flag2=0 THEN
         v_goto__ := 1;
@@ -2392,99 +3342,166 @@ WHILE 1 = 1 LOOP
     END;
   END IF;
   IF v_goto__ = 1 THEN
-    DELETE FROM user_time where account=v_account and flag=1;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      DELETE FROM user_time where account=v_account and flag=1;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into user_pay (pay_id, account, start_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay (pay_id, account, start_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into user_time (uid, account, present_time, total_time, op_date, flag) values (v_uid, v_account, v_duration, v_duration, now(), 1);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_time (uid, account, present_time, total_time, op_date, flag) values (v_uid, v_account, v_duration, v_duration, now(), 1);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master (pay_id, account, play_start, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, now(), v_method, v_item_id, v_amount, now(), 1);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into pay_master (pay_id, account, play_start, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, now(), v_method, v_item_id, v_amount, now(), 1);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    update user_account set pay_stat=v_method where account=v_account;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      update user_account set pay_stat=v_method where account=v_account;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into ars_info_success(pay_id, account, method, item_id, amount, op_date, pay_kind, status, tel_num, key_id)
+    BEGIN
+      insert into ars_info_success(pay_id, account, method, item_id, amount, op_date, pay_kind, status, tel_num, key_id)
 	values(v_pay_id, v_account, v_method, v_item_id, v_amount,  now(),  1, v_status, v_tel_num, v_key_id);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := 1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 2;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 2 THEN
-    insert into user_pay_reserve (pay_id, account, pay_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay_reserve (pay_id, account, pay_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master (pay_id, account, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, v_method, v_item_id, v_amount, now(), 2);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into pay_master (pay_id, account, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, v_method, v_item_id, v_amount, now(), 2);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     IF v_old_pay_stat <> 2 THEN
-      DELETE FROM user_time where account=v_account and flag=1;
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        DELETE FROM user_time where account=v_account and flag=1;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
       IF (v_error <> 0) THEN
         v_goto__ := 3;
         CONTINUE goto_dispatch;
       END IF;
-      insert into user_time (uid, account, present_time, total_time, op_date, flag) values (v_uid, v_account, v_duration, v_duration, now(), 1);
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        insert into user_time (uid, account, present_time, total_time, op_date, flag) values (v_uid, v_account, v_duration, v_duration, now(), 1);
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
       IF (v_error <> 0) THEN
         v_goto__ := 3;
         CONTINUE goto_dispatch;
       END IF;
     ELSE
-      update user_time set total_time=total_time+v_duration where account=v_account and flag=1;
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        update user_time set total_time=total_time+v_duration where account=v_account and flag=1;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
       IF (v_error <> 0) THEN
         v_goto__ := 3;
         CONTINUE goto_dispatch;
       END IF;
     END IF;
-    insert into ars_info_success(pay_id, account, method, item_id, amount, op_date, pay_kind, status, tel_num, key_id)
+    BEGIN
+      insert into ars_info_success(pay_id, account, method, item_id, amount, op_date, pay_kind, status, tel_num, key_id)
 		values(v_pay_id, v_account, v_method, v_item_id, v_amount,  now(),  1, v_status, v_tel_num, v_key_id);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := 1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 3 THEN
-    RAISE EXCEPTION ';
-    rollback';
+    v_rollback__ := true;
     RAISE NOTICE '%', v_error;
     v_ret_val := -1;
     BEGIN
@@ -2497,10 +3514,13 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."dp_SetUserTimeByCard"(v_account varchar(14), v_pay_id char(16), v_tid varchar(40), v_tel_num varchar(20), v_email varchar(50), v_amount integer, v_method integer, v_item_id smallint, v_auth_code varchar(8), v_auth_time varchar(14), v_card_code varchar(3), v_card_name varchar(20), v_result_code varchar(4), INOUT v_ret_val integer)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
   v_goto__ integer := 0;
   v_buffer varchar(50);
   v_check_amount integer;
@@ -2519,33 +3539,54 @@ WHILE 1 = 1 LOOP
     SELECT pay_id INTO v_buffer from pay_master  where pay_id=v_pay_id;
     IF v_rowcount > 0 THEN
       v_ret_val := 2;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT tid INTO v_buffer from card_success  where tid=v_tid;
     IF v_rowcount > 0 THEN
       v_ret_val := 3;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT account INTO v_buffer from user_pay_reserve  where account=v_account;
     IF v_rowcount > 0 THEN
       v_ret_val := 4;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT amount, (method/100)%10, duration INTO v_check_amount, v_check_method, v_duration from pay_method_code  where method=v_method;
     IF v_check_amount <> v_amount THEN
       v_ret_val := 5;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSIF v_check_method <> 2 THEN
       v_ret_val := -4;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT uid, coalesce(block_flag,0), coalesce(block_flag2,0), warn_flag&2, pay_stat INTO v_uid, v_block_flag, v_block_flag2, v_warn_flag, v_pay_stat from user_account  where account=v_account;
     IF v_rowcount = 0 THEN
       v_ret_val := -5;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSIF v_warn_flag <> 0 THEN
       v_ret_val := 6;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSE
       IF v_pay_stat=0 and v_block_flag=0 and v_block_flag2=0 THEN
         v_goto__ := 1;
@@ -2564,99 +3605,166 @@ WHILE 1 = 1 LOOP
     END;
   END IF;
   IF v_goto__ = 1 THEN
-    DELETE FROM user_time where account=v_account and flag=1;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      DELETE FROM user_time where account=v_account and flag=1;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into user_pay (pay_id, account, start_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay (pay_id, account, start_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into user_time (uid, account, present_time, total_time, op_date, flag) values (v_uid, v_account, v_duration, v_duration, now(), 1);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_time (uid, account, present_time, total_time, op_date, flag) values (v_uid, v_account, v_duration, v_duration, now(), 1);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master (pay_id, account, play_start, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, now(), v_method, v_item_id, v_amount, now(), 1);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into pay_master (pay_id, account, play_start, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, now(), v_method, v_item_id, v_amount, now(), 1);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    update user_account set pay_stat=v_method where account=v_account;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      update user_account set pay_stat=v_method where account=v_account;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into card_success (pay_id, tid, account, email, tel_num, amount, item_id, auth_code, auth_time, card_code, card_name, result_code, result_msg, additional_info,op_date, status_flag, pay_kind) 
+    BEGIN
+      insert into card_success (pay_id, tid, account, email, tel_num, amount, item_id, auth_code, auth_time, card_code, card_name, result_code, result_msg, additional_info,op_date, status_flag, pay_kind) 
 	values (v_pay_id, v_tid, v_account, v_email, v_tel_num, v_amount, v_item_id, v_auth_code, v_auth_time, v_card_code, v_card_name, v_result_code, '??', to_char(now(), 'YYYYMMDD'), now(), 'D1', v_check_method);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := 1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 2;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 2 THEN
-    insert into user_pay_reserve (pay_id, account, pay_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay_reserve (pay_id, account, pay_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master (pay_id, account, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, v_method, v_item_id, v_amount, now(), 2);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into pay_master (pay_id, account, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, v_method, v_item_id, v_amount, now(), 2);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     IF v_old_pay_stat <> 2 THEN
-      DELETE FROM user_time where account=v_account and flag=1;
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        DELETE FROM user_time where account=v_account and flag=1;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
       IF (v_error <> 0) THEN
         v_goto__ := 3;
         CONTINUE goto_dispatch;
       END IF;
-      insert into user_time (uid, account, present_time, total_time, op_date, flag) values (v_uid, v_account, v_duration, v_duration, now(), 1);
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        insert into user_time (uid, account, present_time, total_time, op_date, flag) values (v_uid, v_account, v_duration, v_duration, now(), 1);
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
       IF (v_error <> 0) THEN
         v_goto__ := 3;
         CONTINUE goto_dispatch;
       END IF;
     ELSE
-      update user_time set total_time=total_time+v_duration where account=v_account and flag=1;
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        update user_time set total_time=total_time+v_duration where account=v_account and flag=1;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
       IF (v_error <> 0) THEN
         v_goto__ := 3;
         CONTINUE goto_dispatch;
       END IF;
     END IF;
-    insert into card_success (pay_id, tid, account, email, tel_num, amount, item_id, auth_code, auth_time, card_code, card_name, result_code, result_msg, additional_info,op_date, status_flag, pay_kind) 
+    BEGIN
+      insert into card_success (pay_id, tid, account, email, tel_num, amount, item_id, auth_code, auth_time, card_code, card_name, result_code, result_msg, additional_info,op_date, status_flag, pay_kind) 
 	values (v_pay_id, v_tid, v_account, v_email, v_tel_num, v_amount, v_item_id, v_auth_code, v_auth_time, v_card_code, v_card_name, v_result_code, '??', to_char(now(), 'YYYYMMDD'), now(), 'D1', v_check_method);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := 1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 3 THEN
-    RAISE EXCEPTION ';
-    rollback';
+    v_rollback__ := true;
     v_ret_val := -1;
     BEGIN
       EXIT goto_dispatch;
@@ -2668,10 +3776,13 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."dp_SetUserTimeByHp"(v_pay_id char(16), v_account varchar(14), v_method integer, v_item_id integer, v_tel_num varchar(20), v_tid varchar(20), v_status smallint, INOUT v_ret_val integer)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
   v_goto__ integer := 0;
   v_buffer varchar(50);
   v_check_amount integer;
@@ -2690,30 +3801,48 @@ WHILE 1 = 1 LOOP
     SELECT pay_id INTO v_buffer from pay_master  where pay_id=v_pay_id;
     IF v_rowcount > 0 THEN
       v_ret_val := 2;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT tid INTO v_buffer from hp_success  where tid=v_tid;
     IF v_rowcount > 0 THEN
       v_ret_val := 3;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT account INTO v_buffer from user_pay_reserve  where account=v_account;
     IF v_rowcount > 0 THEN
       v_ret_val := 4;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT amount, (method/100)%10, duration INTO v_check_amount, v_check_method, v_duration from pay_method_code  where method=v_method;
     IF v_check_method <> 2 THEN
       v_ret_val := -4;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT uid, coalesce(block_flag,0), coalesce(block_flag2,0), warn_flag&2, pay_stat INTO v_uid, v_block_flag, v_block_flag2, v_warn_flag, v_pay_stat from user_account  where account=v_account;
     IF v_rowcount = 0 THEN
       v_ret_val := -5;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSIF v_warn_flag <> 0 THEN
       v_ret_val := 6;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSE
       IF v_pay_stat=0 and v_block_flag=0 and v_block_flag2=0 THEN
         v_goto__ := 1;
@@ -2732,99 +3861,166 @@ WHILE 1 = 1 LOOP
     END;
   END IF;
   IF v_goto__ = 1 THEN
-    DELETE FROM user_time where account=v_account and flag=1;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      DELETE FROM user_time where account=v_account and flag=1;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into user_pay (pay_id, account, start_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay (pay_id, account, start_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into user_time (uid, account, present_time, total_time, op_date, flag) values (v_uid, v_account, v_duration, v_duration, now(), 1);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_time (uid, account, present_time, total_time, op_date, flag) values (v_uid, v_account, v_duration, v_duration, now(), 1);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master (pay_id, account, play_start, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, now(), v_method, v_item_id, v_check_amount, now(), 1);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into pay_master (pay_id, account, play_start, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, now(), v_method, v_item_id, v_check_amount, now(), 1);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    update user_account set pay_stat=v_method where account=v_account;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      update user_account set pay_stat=v_method where account=v_account;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into hp_success (pay_id, account, method, item_id, amount, op_date, tel_num, pay_kind, status, tid)
+    BEGIN
+      insert into hp_success (pay_id, account, method, item_id, amount, op_date, tel_num, pay_kind, status, tid)
 	values (v_pay_id, v_account, v_method, v_item_id, v_check_amount,  now(), v_tel_num, 1, v_status, v_tid);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := 1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 2;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 2 THEN
-    insert into user_pay_reserve (pay_id, account, pay_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay_reserve (pay_id, account, pay_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master (pay_id, account, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, v_method, v_item_id, v_check_amount, now(), 2);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into pay_master (pay_id, account, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, v_method, v_item_id, v_check_amount, now(), 2);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     IF v_old_pay_stat <> 2 THEN
-      DELETE FROM user_time where account=v_account and flag=1;
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        DELETE FROM user_time where account=v_account and flag=1;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
       IF (v_error <> 0) THEN
         v_goto__ := 3;
         CONTINUE goto_dispatch;
       END IF;
-      insert into user_time (uid, account, present_time, total_time, op_date, flag) values (v_uid, v_account, v_duration, v_duration, now(), 1);
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        insert into user_time (uid, account, present_time, total_time, op_date, flag) values (v_uid, v_account, v_duration, v_duration, now(), 1);
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
       IF (v_error <> 0) THEN
         v_goto__ := 3;
         CONTINUE goto_dispatch;
       END IF;
     ELSE
-      update user_time set total_time=total_time+v_duration where account=v_account and flag=1;
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        update user_time set total_time=total_time+v_duration where account=v_account and flag=1;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
       IF (v_error <> 0) THEN
         v_goto__ := 3;
         CONTINUE goto_dispatch;
       END IF;
     END IF;
-    insert into hp_success (pay_id, account, method, item_id, amount, op_date, tel_num, pay_kind, status, tid)
+    BEGIN
+      insert into hp_success (pay_id, account, method, item_id, amount, op_date, tel_num, pay_kind, status, tid)
 	values (v_pay_id, v_account, v_method, v_item_id, v_check_amount,  now(), v_tel_num, 1, v_status, v_tid);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := 1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 3 THEN
-    RAISE EXCEPTION ';
-    rollback';
+    v_rollback__ := true;
     v_ret_val := -1;
     BEGIN
       EXIT goto_dispatch;
@@ -2836,10 +4032,13 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."dp_SetUserTimeByHpBack"(v_account varchar(14), v_method integer, v_item_id integer, v_tel_num varchar(20), v_tid varchar(20), v_status smallint, INOUT v_ret_val integer)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
   v_goto__ integer := 0;
   v_buffer varchar(50);
   v_check_amount integer;
@@ -2859,35 +4058,56 @@ WHILE 1 = 1 LOOP
     PERFORM "lin2db"."dp_getnewpayid"(v_pay_id);
     IF length(v_pay_id) <> 16 THEN
       v_ret_val := -3;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT pay_id INTO v_buffer from pay_master  where pay_id=v_pay_id;
     IF v_rowcount > 0 THEN
       v_ret_val := 2;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT tid INTO v_buffer from hp_success  where tid=v_tid;
     IF v_rowcount > 0 THEN
       v_ret_val := 3;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT account INTO v_buffer from user_pay_reserve  where account=v_account;
     IF v_rowcount > 0 THEN
       v_ret_val := 4;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT amount, (method/100)%10, duration INTO v_check_amount, v_check_method, v_duration from pay_method_code  where method=v_method;
     IF v_check_method <> 2 THEN
       v_ret_val := -4;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     END IF;
     SELECT uid, coalesce(block_flag,0), coalesce(block_flag2,0), warn_flag&2, pay_stat INTO v_uid, v_block_flag, v_block_flag2, v_warn_flag, v_pay_stat from user_account  where account=v_account;
     IF v_rowcount = 0 THEN
       v_ret_val := -5;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSIF v_warn_flag <> 0 THEN
       v_ret_val := 6;
-      return;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
+      RETURN;
     ELSE
       IF v_pay_stat=0 and v_block_flag=0 and v_block_flag2=0 THEN
         v_goto__ := 1;
@@ -2906,99 +4126,166 @@ WHILE 1 = 1 LOOP
     END;
   END IF;
   IF v_goto__ = 1 THEN
-    DELETE FROM user_time where account=v_account and flag=1;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      DELETE FROM user_time where account=v_account and flag=1;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into user_pay (pay_id, account, start_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay (pay_id, account, start_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into user_time (uid, account, present_time, total_time, op_date, flag) values (v_uid, v_account, v_duration, v_duration, now(), 1);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_time (uid, account, present_time, total_time, op_date, flag) values (v_uid, v_account, v_duration, v_duration, now(), 1);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master (pay_id, account, play_start, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, now(), v_method, v_item_id, v_check_amount, now(), 1);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into pay_master (pay_id, account, play_start, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, now(), v_method, v_item_id, v_check_amount, now(), 1);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    update user_account set pay_stat=v_method where account=v_account;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      update user_account set pay_stat=v_method where account=v_account;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into hp_success (pay_id, account, method, item_id, amount, op_date, tel_num, pay_kind, status, tid)
+    BEGIN
+      insert into hp_success (pay_id, account, method, item_id, amount, op_date, tel_num, pay_kind, status, tid)
 	values (v_pay_id, v_account, v_method, v_item_id, v_check_amount,  now(), v_tel_num, 1, v_status, v_tid);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := 1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 2;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 2 THEN
-    insert into user_pay_reserve (pay_id, account, pay_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into user_pay_reserve (pay_id, account, pay_date, method, duration) values (v_pay_id, v_account, now(), v_method, v_duration);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    insert into pay_master (pay_id, account, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, v_method, v_item_id, v_check_amount, now(), 2);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      insert into pay_master (pay_id, account, method, item_id, real_amount, pay_date, loc) values (v_pay_id, v_account, v_method, v_item_id, v_check_amount, now(), 2);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     IF v_old_pay_stat <> 2 THEN
-      DELETE FROM user_time where account=v_account and flag=1;
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        DELETE FROM user_time where account=v_account and flag=1;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
       IF (v_error <> 0) THEN
         v_goto__ := 3;
         CONTINUE goto_dispatch;
       END IF;
-      insert into user_time (uid, account, present_time, total_time, op_date, flag) values (v_uid, v_account, v_duration, v_duration, now(), 1);
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        insert into user_time (uid, account, present_time, total_time, op_date, flag) values (v_uid, v_account, v_duration, v_duration, now(), 1);
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
       IF (v_error <> 0) THEN
         v_goto__ := 3;
         CONTINUE goto_dispatch;
       END IF;
     ELSE
-      update user_time set total_time=total_time+v_duration where account=v_account and flag=1;
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        update user_time set total_time=total_time+v_duration where account=v_account and flag=1;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
       IF (v_error <> 0) THEN
         v_goto__ := 3;
         CONTINUE goto_dispatch;
       END IF;
     END IF;
-    insert into hp_success (pay_id, account, method, item_id, amount, op_date, tel_num, pay_kind, status, tid)
+    BEGIN
+      insert into hp_success (pay_id, account, method, item_id, amount, op_date, tel_num, pay_kind, status, tid)
 	values (v_pay_id, v_account, v_method, v_item_id, v_check_amount,  now(), v_tel_num, 1, v_status, v_tid);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF (v_error <> 0) THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
     v_ret_val := 1;
-    return;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
+    RETURN;
     BEGIN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END;
   END IF;
   IF v_goto__ = 3 THEN
-    RAISE EXCEPTION ';
-    rollback';
+    v_rollback__ := true;
     v_ret_val := -1;
     BEGIN
       EXIT goto_dispatch;
@@ -3010,10 +4297,13 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."l2p_TempCreateAccount"(v_account varchar(14), v_ssn varchar(13))
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
   v_goto__ integer := 0;
   v_account_num integer;
 BEGIN
@@ -3023,6 +4313,9 @@ WHILE 1 = 1 LOOP
     RETURN QUERY SELECT account FROM user_info WHERE account = v_account;
     IF v_rowcount <> 0 THEN
       RAISE NOTICE '%', 'Already Exist';
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
       RETURN;
     END IF;
     SELECT account_num INTO v_account_num FROM ssn WHERE ssn =v_ssn;
@@ -3032,30 +4325,58 @@ WHILE 1 = 1 LOOP
       v_account_num := v_account_num + 1;
     END IF;
     IF v_account_num = 1 THEN
-      INSERT INTO ssn ( ssn, name, email, newsletter, job, phone, mobile, reg_date, zip, addr_main, addr_etc, account_num, status_flag )
+      BEGIN
+        INSERT INTO ssn ( ssn, name, email, newsletter, job, phone, mobile, reg_date, zip, addr_main, addr_etc, account_num, status_flag )
 		values (v_ssn, '?????', 'newjisu@ncsoft.net',0,0,'02-1234-1234','011-1234-1234',now(),'','','',v_account_num,0);
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
     ELSE
-      UPDATE ssn SET account_num = v_account_num WHERE ssn =  v_ssn;
+      BEGIN
+        UPDATE ssn SET account_num = v_account_num WHERE ssn =  v_ssn;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
+    END IF;
+    IF v_error <> 0 THEN
+      v_goto__ := 1;
+      CONTINUE goto_dispatch;
+    END IF;
+    BEGIN
+      INSERT INTO user_account (account, pay_stat) VALUES (v_account, 0);
       GET DIAGNOSTICS v_rowcount = ROW_COUNT;
-    END IF;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 1;
       CONTINUE goto_dispatch;
     END IF;
-    INSERT INTO user_account (account, pay_stat) VALUES (v_account, 0);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
-    IF v_error <> 0 THEN
-      v_goto__ := 1;
-      CONTINUE goto_dispatch;
-    END IF;
-    INSERT INTO user_auth ( account, password, quiz1, quiz2, answer1, answer2 ) 
+    BEGIN
+      INSERT INTO user_auth ( account, password, quiz1, quiz2, answer1, answer2 ) 
 	values ( v_account, 0xB53AA65D7C98EF3F0A93B5B578E2C4C4, '?? ?? ???? ??? ?????', '?? ?? ???? ??? ?????', 0x93A5EFCC45DA1D96A33A1C1CD14B6D6D, 0x93A5EFCC45DA1D96A33A1C1CD14B6D6D);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 1;
       CONTINUE goto_dispatch;
     END IF;
-    INSERT INTO user_info ( account, create_date, ssn, status_flag, kind )
+    BEGIN
+      INSERT INTO user_info ( account, create_date, ssn, status_flag, kind )
 	values ( v_account, now(),v_ssn, 0, 99  );
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 1;
       CONTINUE goto_dispatch;
@@ -3067,8 +4388,7 @@ WHILE 1 = 1 LOOP
     END;
   END IF;
   IF v_goto__ = 1 THEN
-    RAISE EXCEPTION ';
-    rollback';
+    v_rollback__ := true;
     RETURN QUERY SELECT 0;
     BEGIN
       EXIT goto_dispatch;
@@ -3080,10 +4400,13 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."lin_addnewcreateaccount"(v_master varchar(14), v_name varchar(20), v_ssn char(13), v_account varchar(14), v_passwd varchar(512), v_quiz1 varchar(255), v_answer1 varchar(512), v_quiz2 varchar(255), v_answer2 varchar(512), v_kind integer, v_anum smallint, INOUT v_retcode smallint)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
   v_goto__ integer := 0;
   v_sqlstr varchar(2048);
   v_wstat integer;
@@ -3094,15 +4417,24 @@ WHILE 1 = 1 LOOP
   IF v_goto__ = 0 THEN
     IF EXISTS(SELECT *  FROM "lin2db"."user_info"  WHERE account = v_account) THEN
       v_retcode := 2;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
       RETURN;
     END IF;
     SELECT status_flag & 1, account_num INTO v_wstat, v_num FROM "lin2db"."ssn"  WHERE  ssn = v_ssn and "name" = v_name and master = v_master LIMIT 1;
     IF v_rowcount = 0 THEN
       v_retcode := -2;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
       RETURN;
     END IF;
     IF v_num >= v_anum THEN
       v_retcode := -3;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
       RETURN;
     END IF;
     IF v_wstat = 0 THEN
@@ -3111,30 +4443,56 @@ WHILE 1 = 1 LOOP
       v_wstat := 0;
     END IF;
     v_sqlstr := 'INSERT INTO [lin2db].[dbo].[user_auth] (account, password, quiz1, quiz2, answer1, answer2) values (''' ||  v_account || ''',  ' || v_passwd || ',  ''' ||  v_quiz1 || ''', ''' ||  v_quiz2 || ''',' || v_answer1 || ', ' || v_answer2 || ')';
-    UPDATE "lin2db"."ssn"  SET account_num = account_num + 1 WHERE ssn = v_ssn;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      UPDATE "lin2db"."ssn"  SET account_num = account_num + 1 WHERE ssn = v_ssn;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 1;
       CONTINUE goto_dispatch;
     END IF;
-    EXECUTE v_sqlstr;
+    BEGIN
+      EXECUTE v_sqlstr;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 1;
       CONTINUE goto_dispatch;
     END IF;
-    INSERT INTO "lin2db"."user_info" (account, ssn, kind) VALUES
+    BEGIN
+      INSERT INTO "lin2db"."user_info" (account, ssn, kind) VALUES
 	(v_account, v_ssn, v_kind);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 1;
       CONTINUE goto_dispatch;
     END IF;
-    INSERT INTO "lin2db"."user_account" (account, pay_stat, warn_flag) VALUES
+    BEGIN
+      INSERT INTO "lin2db"."user_account" (account, pay_stat, warn_flag) VALUES
 	(v_account, 1002,v_wstat);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 1;
       CONTINUE goto_dispatch;
     END IF;
     v_retcode := 1;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
     RETURN;
     BEGIN
       v_goto__ := 1;
@@ -3142,9 +4500,11 @@ WHILE 1 = 1 LOOP
     END;
   END IF;
   IF v_goto__ = 1 THEN
-    RAISE EXCEPTION ';
-    rollback';
+    v_rollback__ := true;
     v_retcode := -1;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
     RETURN;
     BEGIN
       EXIT goto_dispatch;
@@ -3156,10 +4516,13 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."lin_changemasteraccount"(v_account varchar(14), v_master varchar(14), INOUT v_retcode smallint)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
   v_goto__ integer := 0;
   v_diffdate integer;
   v_ssn char(13);
@@ -3182,13 +4545,21 @@ WHILE 1 = 1 LOOP
       v_goto__ := 3;
       CONTINUE goto_dispatch;
     END IF;
-    UPDATE "lin2db"."ssn" SET master = v_master , final_master_date = now() WHERE ssn = v_ssn;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      UPDATE "lin2db"."ssn" SET master = v_master , final_master_date = now() WHERE ssn = v_ssn;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 4;
       CONTINUE goto_dispatch;
     END IF;
     v_retcode := 1;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
     RETURN;
     BEGIN
       v_goto__ := 1;
@@ -3197,6 +4568,9 @@ WHILE 1 = 1 LOOP
   END IF;
   IF v_goto__ = 1 THEN
     v_retcode := -1;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
     RETURN;
     BEGIN
       v_goto__ := 2;
@@ -3205,6 +4579,9 @@ WHILE 1 = 1 LOOP
   END IF;
   IF v_goto__ = 2 THEN
     v_retcode := -2;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
     RETURN;
     BEGIN
       v_goto__ := 3;
@@ -3213,6 +4590,9 @@ WHILE 1 = 1 LOOP
   END IF;
   IF v_goto__ = 3 THEN
     v_retcode := -3;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
     RETURN;
     BEGIN
       v_goto__ := 4;
@@ -3220,9 +4600,11 @@ WHILE 1 = 1 LOOP
     END;
   END IF;
   IF v_goto__ = 4 THEN
-    RAISE EXCEPTION ';
-    rollback';
+    v_rollback__ := true;
     v_retcode := -4;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
     RETURN;
     BEGIN
       EXIT goto_dispatch;
@@ -3234,10 +4616,13 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."lin_changepassword"(v_account varchar(14), v_passwd varchar(255), v_answer1 varchar(255), v_answer2 varchar(255), INOUT v_retcode smallint)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
   v_goto__ integer := 0;
   v_sqlstr varchar(1024);
 BEGIN
@@ -3245,7 +4630,13 @@ BEGIN
 WHILE 1 = 1 LOOP
   IF v_goto__ = 0 THEN
     v_sqlstr := 'UPDATE [lin2db].[dbo].[user_auth] SET password =' || v_passwd || ' WHERE account = ''' || v_account || ''' and answer1 = ' || v_answer1 || ' and answer2 = ' || v_answer2;
-    EXECUTE v_sqlstr;
+    BEGIN
+      EXECUTE v_sqlstr;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_rowcount = 0 THEN
       v_goto__ := 2;
       CONTINUE goto_dispatch;
@@ -3254,13 +4645,21 @@ WHILE 1 = 1 LOOP
       v_goto__ := 1;
       CONTINUE goto_dispatch;
     END IF;
-    UPDATE "lin2db"."user_account" SET login_flag = login_flag & 2147483646 WHERE account = v_account;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      UPDATE "lin2db"."user_account" SET login_flag = login_flag & 2147483646 WHERE account = v_account;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 1;
       CONTINUE goto_dispatch;
     END IF;
     v_retcode := 1;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
     RETURN;
     BEGIN
       v_goto__ := 1;
@@ -3268,9 +4667,11 @@ WHILE 1 = 1 LOOP
     END;
   END IF;
   IF v_goto__ = 1 THEN
-    RAISE EXCEPTION ';
-    rollback';
+    v_rollback__ := true;
     v_retcode := -1;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
     RETURN;
     BEGIN
       v_goto__ := 2;
@@ -3278,9 +4679,11 @@ WHILE 1 = 1 LOOP
     END;
   END IF;
   IF v_goto__ = 2 THEN
-    RAISE EXCEPTION ';
-    rollback';
+    v_rollback__ := true;
     v_retcode := -2;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
     RETURN;
     BEGIN
       EXIT goto_dispatch;
@@ -3292,10 +4695,13 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."lin_changepassword2"(v_account varchar(14), v_answer1 varchar(255), v_answer2 varchar(255), v_ssn char(13), v_oldpasswd varchar(255), v_newpasswd varchar(255), INOUT v_retcode smallint)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
   v_goto__ integer := 0;
   v_sqlstr varchar(1024);
 BEGIN
@@ -3303,7 +4709,13 @@ BEGIN
 WHILE 1 = 1 LOOP
   IF v_goto__ = 0 THEN
     v_sqlstr := 'SELECT top 1 * FROM  [lin2db].[dbo].[user_auth]  WHERE account = ''' || v_account || ''' and answer1 = ' || v_answer1 || ' and answer2 = ' || v_answer2;
-    EXECUTE v_sqlstr;
+    BEGIN
+      EXECUTE v_sqlstr;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_rowcount = 0 THEN
       v_goto__ := 5;
       CONTINUE goto_dispatch;
@@ -3313,7 +4725,13 @@ WHILE 1 = 1 LOOP
       CONTINUE goto_dispatch;
     END IF;
     v_sqlstr := 'SELECT top 1 * FROM  [lin2db].[dbo].[user_auth]  (nolock) WHERE account = ''' || v_account || ''' and password = ' || v_oldpasswd;
-    EXECUTE v_sqlstr;
+    BEGIN
+      EXECUTE v_sqlstr;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_rowcount = 0 THEN
       v_goto__ := 4;
       CONTINUE goto_dispatch;
@@ -3327,7 +4745,13 @@ WHILE 1 = 1 LOOP
       CONTINUE goto_dispatch;
     END IF;
     v_sqlstr := 'UPDATE [lin2db].[dbo].[user_auth] SET password =' || v_newpasswd || ' WHERE account = ''' || v_account || '''';
-    EXECUTE v_sqlstr;
+    BEGIN
+      EXECUTE v_sqlstr;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_rowcount = 0 THEN
       v_goto__ := 2;
       CONTINUE goto_dispatch;
@@ -3336,13 +4760,21 @@ WHILE 1 = 1 LOOP
       v_goto__ := 1;
       CONTINUE goto_dispatch;
     END IF;
-    UPDATE "lin2db"."user_account" SET login_flag = login_flag & 2147483646 WHERE account = v_account;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      UPDATE "lin2db"."user_account" SET login_flag = login_flag & 2147483646 WHERE account = v_account;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 1;
       CONTINUE goto_dispatch;
     END IF;
     v_retcode := 1;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
     RETURN;
     BEGIN
       v_goto__ := 1;
@@ -3350,9 +4782,11 @@ WHILE 1 = 1 LOOP
     END;
   END IF;
   IF v_goto__ = 1 THEN
-    RAISE EXCEPTION ';
-    rollback';
+    v_rollback__ := true;
     v_retcode := -1;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
     RETURN;
     BEGIN
       v_goto__ := 2;
@@ -3360,9 +4794,11 @@ WHILE 1 = 1 LOOP
     END;
   END IF;
   IF v_goto__ = 2 THEN
-    RAISE EXCEPTION ';
-    rollback';
+    v_rollback__ := true;
     v_retcode := -2;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
     RETURN;
     BEGIN
       v_goto__ := 3;
@@ -3371,6 +4807,9 @@ WHILE 1 = 1 LOOP
   END IF;
   IF v_goto__ = 3 THEN
     v_retcode := -3;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
     RETURN;
     BEGIN
       v_goto__ := 4;
@@ -3379,6 +4818,9 @@ WHILE 1 = 1 LOOP
   END IF;
   IF v_goto__ = 4 THEN
     v_retcode := -4;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
     RETURN;
     BEGIN
       v_goto__ := 5;
@@ -3387,6 +4829,9 @@ WHILE 1 = 1 LOOP
   END IF;
   IF v_goto__ = 5 THEN
     v_retcode := -5;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
     RETURN;
     BEGIN
       v_goto__ := 6;
@@ -3395,6 +4840,9 @@ WHILE 1 = 1 LOOP
   END IF;
   IF v_goto__ = 6 THEN
     v_retcode := -6;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
     RETURN;
     BEGIN
       EXIT goto_dispatch;
@@ -3406,10 +4854,13 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."lin_changequiz"(v_account varchar(14), v_quiz1 varchar(255), v_answer1 varchar(255), v_quiz2 varchar(255), v_answer2 varchar(255), v_oldpasswd varchar(255), v_newpasswd varchar(255), INOUT v_retcode smallint)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
   v_goto__ integer := 0;
   v_sqlstr varchar(2048);
 BEGIN
@@ -3417,7 +4868,13 @@ BEGIN
 WHILE 1 = 1 LOOP
   IF v_goto__ = 0 THEN
     v_sqlstr := 'SELECT top 1 * FROM  [lin2db].[dbo].[user_auth]  (nolock) WHERE account = ''' || v_account || ''' and password = ' || v_oldpasswd;
-    EXECUTE v_sqlstr;
+    BEGIN
+      EXECUTE v_sqlstr;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_rowcount = 0 THEN
       v_goto__ := 3;
       CONTINUE goto_dispatch;
@@ -3427,13 +4884,24 @@ WHILE 1 = 1 LOOP
       CONTINUE goto_dispatch;
     END IF;
     v_sqlstr := 'UPDATE [lin2db].[dbo].[user_auth] SET  quiz1 = ''' || v_quiz1 || ''' , quiz2 = ''' || v_quiz2 || ''' , answer1 = ' || v_answer1 || ' , answer2 = ' || v_answer2 || ' , password = ' || v_newpasswd || '  WHERE account = ''' || v_account || '''';
-    UPDATE "lin2db"."user_account" SET login_flag = login_flag & 2147483645 WHERE account = v_account;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      UPDATE "lin2db"."user_account" SET login_flag = login_flag & 2147483645 WHERE account = v_account;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 1;
       CONTINUE goto_dispatch;
     END IF;
-    EXECUTE v_sqlstr;
+    BEGIN
+      EXECUTE v_sqlstr;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_rowcount = 0 THEN
       v_goto__ := 2;
       CONTINUE goto_dispatch;
@@ -3443,6 +4911,9 @@ WHILE 1 = 1 LOOP
       CONTINUE goto_dispatch;
     END IF;
     v_retcode := 1;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
     RETURN;
     BEGIN
       v_goto__ := 1;
@@ -3450,9 +4921,11 @@ WHILE 1 = 1 LOOP
     END;
   END IF;
   IF v_goto__ = 1 THEN
-    RAISE EXCEPTION ';
-    rollback';
+    v_rollback__ := true;
     v_retcode := -1;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
     RETURN;
     BEGIN
       v_goto__ := 2;
@@ -3460,9 +4933,11 @@ WHILE 1 = 1 LOOP
     END;
   END IF;
   IF v_goto__ = 2 THEN
-    RAISE EXCEPTION ';
-    rollback';
+    v_rollback__ := true;
     v_retcode := -2;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
     RETURN;
     BEGIN
       v_goto__ := 3;
@@ -3471,6 +4946,9 @@ WHILE 1 = 1 LOOP
   END IF;
   IF v_goto__ = 3 THEN
     v_retcode := -3;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
     RETURN;
     BEGIN
       v_goto__ := 4;
@@ -3479,6 +4957,9 @@ WHILE 1 = 1 LOOP
   END IF;
   IF v_goto__ = 4 THEN
     v_retcode := -4;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
     RETURN;
     BEGIN
       EXIT goto_dispatch;
@@ -3490,10 +4971,13 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."lin_changeuserinfo"(v_account varchar(14), v_email varchar(50), v_news smallint, v_phone varchar(20), v_mobile varchar(20), v_zip char(6), v_addr1 varchar(255), v_addr2 varchar(255), INOUT v_retcode smallint)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
   v_goto__ integer := 0;
 BEGIN
 <<goto_dispatch>>
@@ -3504,19 +4988,34 @@ WHILE 1 = 1 LOOP
       CONTINUE goto_dispatch;
     END IF;
     IF v_news = 1 THEN
-      UPDATE "lin2db"."ssn" 
+      BEGIN
+        UPDATE "lin2db"."ssn" 
 			SET email = v_email, newsletter = v_news, phone = v_phone, mobile = v_mobile, zip = v_zip, addr_main = v_addr1, addr_etc = v_addr2, final_news_date = now() 
 			WHERE ssn = (SELECT ssn FROM "lin2db"."user_info" WHERE account = v_account);
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
     ELSE
-      UPDATE "lin2db"."ssn" 
+      BEGIN
+        UPDATE "lin2db"."ssn" 
 			SET email = v_email, newsletter = v_news, phone = v_phone, mobile = v_mobile, zip = v_zip, addr_main = v_addr1, addr_etc = v_addr2 
 			WHERE ssn = (SELECT ssn FROM "lin2db"."user_info" WHERE account = v_account);
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
     END IF;
     IF v_error <> 0 THEN
       v_goto__ := 1;
       CONTINUE goto_dispatch;
     END IF;
     v_retcode := 1;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
     RETURN;
     BEGIN
       v_goto__ := 1;
@@ -3524,9 +5023,11 @@ WHILE 1 = 1 LOOP
     END;
   END IF;
   IF v_goto__ = 1 THEN
-    RAISE EXCEPTION ';
-    rollback';
+    v_rollback__ := true;
     v_retcode := -1;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
     RETURN;
     BEGIN
       v_goto__ := 2;
@@ -3535,6 +5036,9 @@ WHILE 1 = 1 LOOP
   END IF;
   IF v_goto__ = 2 THEN
     v_retcode := -2;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
     RETURN;
     BEGIN
       EXIT goto_dispatch;
@@ -3546,7 +5050,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."lin_checkanswer"(v_account varchar(14), v_answer1 varchar(255), v_answer2 varchar(255), INOUT v_retcode smallint)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3557,7 +5063,13 @@ BEGIN
 WHILE 1 = 1 LOOP
   IF v_goto__ = 0 THEN
     v_sqlstr := 'SELECT top 1 * FROM  [lin2db].[dbo].[user_auth]  (nolock) WHERE account = ''' || v_account || ''' and answer1 = ' || v_answer1 || ' and answer2 = ' || v_answer2;
-    EXECUTE v_sqlstr;
+    BEGIN
+      EXECUTE v_sqlstr;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_rowcount = 0 THEN
       v_goto__ := 2;
       CONTINUE goto_dispatch;
@@ -3594,7 +5106,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."lin_checkmasteraccount"(v_account varchar(14), INOUT v_retcode smallint)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3627,7 +5141,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."lin_checkssn"(v_ssn char(13), INOUT v_ret integer)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3675,7 +5191,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."lin_CreateAccount"(v_account char(13), v_pwd varchar(50), v_quiz1 varchar(255), v_quiz2 varchar(255), v_answer1 varchar(255), v_answer2 varchar(255), v_real_name varchar(20), v_address varchar(50), v_phone varchar(50), v_email varchar(50))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3683,16 +5201,20 @@ DECLARE
 BEGIN
 INSERT INTO user_account (account)
 	VALUES (v_account);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 v_account_id := lastval();
 INSERT INTO user_auth (account, password, answer1, answer2, quiz1, quiz2)
 	VALUES (v_account, cast(v_pwd as bytea),cast(v_answer1 as bytea), cast(v_answer2 as bytea), v_quiz1, v_quiz2);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 PERFORM v_account_id as Account_id;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."lin_CreateDummyAccount"(v_beginindex integer, v_endindex integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3719,6 +5241,7 @@ WHILE v_nowindex <= v_endindex LOOP
   INSERT INTO user_auth(account, password, quiz1, quiz2, answer1, answer2)
 	VALUES (v_nowaccount, 0x700061007300730077006F0072006400, 'dummy?', 'dummy!',
 	0x700061007300730077006F0072006400, 0x700061007300730077006F0072006400);
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   v_nowindex := v_nowindex + 1;
 END LOOP;
   RETURN 0;
@@ -3726,7 +5249,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."lin_DeleteAccount"(v_account char(13))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3740,7 +5265,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."lin_getquiz"(v_account varchar(14), v_ssn char(13))
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3752,7 +5279,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."lin_getquiz2"(v_account varchar(14))
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3763,7 +5292,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."lin_getuserinfo"(v_account varchar(14))
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3776,7 +5307,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."lin_LoginAccount"(v_account char(13))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3788,7 +5321,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."lin_LogoutAccount"(v_account char(13))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3800,10 +5335,13 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."lin_newcreateaccount"(v_name varchar(20), v_ssn char(13), v_account varchar(14), v_passwd varchar(255), v_quiz1 varchar(255), v_answer1 varchar(255), v_quiz2 varchar(255), v_answer2 varchar(255), v_email varchar(50), v_news smallint, v_job integer, v_phone varchar(13), v_mobile varchar(13), v_zip char(6), v_addr1 varchar(255), v_addr2 varchar(255), v_kind integer, v_status integer, INOUT v_retcode smallint)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
   v_goto__ integer := 0;
   v_sqlstr varchar(1024);
   v_wstat integer;
@@ -3820,38 +5358,71 @@ WHILE 1 = 1 LOOP
     PERFORM account FROM "lin2db"."user_info"  WHERE account = v_account;
     IF v_rowcount <> 0 THEN
       v_retcode := 3;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
       RETURN;
     END IF;
     PERFORM ssn FROM "lin2db"."ssn"  WHERE ssn = v_ssn;
     IF v_rowcount <> 0 THEN
       v_retcode := 4;
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
       RETURN;
     END IF;
     v_sqlstr := 'INSERT INTO [lin2db].[dbo].[user_auth] (account, password, quiz1, quiz2, answer1, answer2) values (''' ||  v_account || ''',  ' || v_passwd || ',  ''' ||  v_quiz1 || ''', ''' ||  v_quiz2 || ''',' || v_answer1 || ', ' || v_answer2 || ')';
-    INSERT INTO "lin2db"."ssn" (name,ssn,email,newsletter,job,phone,mobile,zip,addr_main,addr_etc,account_num,status_flag,master) VALUES
+    BEGIN
+      INSERT INTO "lin2db"."ssn" (name,ssn,email,newsletter,job,phone,mobile,zip,addr_main,addr_etc,account_num,status_flag,master) VALUES
 	(v_name, v_ssn, v_email, v_news, v_job, v_phone, v_mobile, v_zip, v_addr1, v_addr2,1,v_status,v_account);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 1;
       CONTINUE goto_dispatch;
     END IF;
-    EXECUTE v_sqlstr;
+    BEGIN
+      EXECUTE v_sqlstr;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 1;
       CONTINUE goto_dispatch;
     END IF;
-    INSERT INTO "lin2db"."user_info" (account, ssn, kind) VALUES
+    BEGIN
+      INSERT INTO "lin2db"."user_info" (account, ssn, kind) VALUES
 	(v_account, v_ssn, v_kind);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 1;
       CONTINUE goto_dispatch;
     END IF;
-    INSERT INTO "lin2db"."user_account" (account, pay_stat, warn_flag) VALUES
+    BEGIN
+      INSERT INTO "lin2db"."user_account" (account, pay_stat, warn_flag) VALUES
 	(v_account, 1002,v_wstat);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_goto__ := 1;
       CONTINUE goto_dispatch;
     END IF;
     v_retcode := 1;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
     RETURN;
     BEGIN
       v_goto__ := 1;
@@ -3859,9 +5430,11 @@ WHILE 1 = 1 LOOP
     END;
   END IF;
   IF v_goto__ = 1 THEN
-    RAISE EXCEPTION ';
-    rollback';
+    v_rollback__ := true;
     v_retcode := -1;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+    END IF;
     RETURN;
     BEGIN
       EXIT goto_dispatch;
@@ -3873,10 +5446,13 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."lp_CreateAccount_temp"(v_account varchar(14))
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
   v_goto__ integer := 0;
   v_account_num integer;
 BEGIN
@@ -3886,6 +5462,9 @@ WHILE 1 = 1 LOOP
     RETURN QUERY SELECT account FROM user_info WHERE account = v_account;
     IF v_rowcount <> 0 THEN
       RAISE NOTICE '%', 'Already Exist';
+      IF v_rollback__ THEN
+        RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1';
+      END IF;
       RETURN;
     END IF;
     SELECT account_num INTO v_account_num FROM ssn WHERE ssn = '0000000000000';
@@ -3897,6 +5476,7 @@ WHILE 1 = 1 LOOP
     IF v_account_num = 1 THEN
       INSERT INTO ssn ( ssn, name, email, newsletter, job, phone, mobile, reg_date, zip, addr_main, addr_etc, account_num, status_flag )
 		values ('0000000000000', 'test', 'test@ncsoft.net',0,0,'','',now(),'','','',v_account_num,0);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
     ELSE
       UPDATE ssn SET account_num = v_account_num WHERE ssn =  '8306151674238';
       GET DIAGNOSTICS v_rowcount = ROW_COUNT;
@@ -3905,8 +5485,10 @@ WHILE 1 = 1 LOOP
     GET DIAGNOSTICS v_rowcount = ROW_COUNT;
     INSERT INTO user_auth ( account, password, quiz1, quiz2, answer1, answer2 ) 
 	values ( v_account, 0xB5BAE690B15763B2871E3838F56F4949, v_account, v_account, 0xB5BAE690B15763B2871E3838F56F4949CDF39ED9C91E1BFBCE577171BC264949 , 0xB5BAE690B15763B2871E3838F56F4949CDF39ED9C91E1BFBCE577171BC264949 );
+    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
     INSERT INTO user_info ( account, create_date, ssn, status_flag, kind )
 	values ( v_account, now(), '0000000000000', 0, 99  );
+    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
     RAISE NOTICE '%', 'success';
     RETURN QUERY SELECT 1;
     BEGIN
@@ -3915,8 +5497,7 @@ WHILE 1 = 1 LOOP
     END;
   END IF;
   IF v_goto__ = 1 THEN
-    RAISE EXCEPTION ';
-    rollback';
+    v_rollback__ := true;
     RAISE NOTICE '%', 'db rollback';
     RETURN QUERY SELECT 0;
     BEGIN
@@ -3929,7 +5510,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."lp_del_account"(v_account varchar(14))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3947,7 +5530,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."lp_del_account2"(v_account varchar(14))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3963,7 +5548,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."lp_l2staticUsetime"(v_strdate varchar(10), v_per varchar(2), v_mtype varchar(10))
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4014,11 +5601,14 @@ ELSE
 END IF;
 RAISE NOTICE '%', v_strsql;
 EXECUTE v_strsql;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."lp_l2statisticAgeGender"(v_strdate varchar(10), v_per varchar(2), v_acc_ssn varchar(3))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4092,12 +5682,15 @@ IF v_per = 'mm' THEN --??
 END IF;
 RAISE NOTICE '%', v_strsql;
 EXECUTE v_strsql;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."lp_L2statisticConn"(v_strdate char(10), v_per varchar(2), v_mtype varchar(10), v_object varchar(5))
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4163,11 +5756,14 @@ ELSE
 END IF;
 RAISE NOTICE '%', v_strsql;
 EXECUTE v_strsql;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2db"."lp_L2statisticConn_HH"(v_strdate char(10), v_per varchar(2), v_mtype varchar(10), v_object varchar(5))
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2db", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4220,5 +5816,6 @@ ELSE
 END IF;
 RAISE NOTICE '%', v_strsql;
 EXECUTE v_strsql;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END;
 $PROC$;

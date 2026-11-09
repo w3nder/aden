@@ -2,7 +2,9 @@
 -- gerado por scripts/proc_port.py; nao edite a mao
 
 CREATE OR REPLACE FUNCTION "lin2user"."dt_adduserobject_vcs"(v_vchproperty varchar(64))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2user", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -14,6 +16,7 @@ IF v_ireturn IS NULL THEN
   GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   update dtproperties set objectid=lastval()
                     where id=lastval() and property=v_vchproperty;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   v_ireturn := lastval();
 END IF;
 commit;
@@ -23,7 +26,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2user"."dt_setpropertybyid"(v_id integer, v_property varchar(64), v_value varchar(255), v_lvalue bytea)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2user", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -34,16 +39,20 @@ IF exists (select * from dtproperties
 			where objectid=v_id and property=v_property) THEN
   update dtproperties set value=v_value, uvalue=v_uvalue, lvalue=v_lvalue, version=version+1
 			where objectid=v_id and property=v_property;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 ELSE
   INSERT INTO dtproperties (property, objectid, value, uvalue, lvalue)
 			values (v_property, v_id, v_value, v_uvalue, v_lvalue);
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2user"."dt_generateansiname"(INOUT v_name varchar(255))
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2user", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -97,7 +106,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2user"."dt_displayoaerror"(v_iobject integer, v_iresult integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2user", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -115,7 +126,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2user"."dt_displayoaerror_u"(v_iobject integer, v_iresult integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2user", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -133,7 +146,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2user"."dt_adduserobject"()
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2user", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -142,6 +157,7 @@ INSERT INTO dtproperties (property) VALUES ('DtgSchemaOBJECT');
 GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 update dtproperties set objectid=lastval() 
 			where id=lastval() and property='DtgSchemaOBJECT';
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 commit;
 return lastval();
   RETURN 0;
@@ -149,7 +165,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2user"."dt_getpropertiesbyid_vcs"(v_id integer, v_property varchar(64), INOUT v_value varchar(255) DEFAULT NULL)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2user", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -162,7 +180,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2user"."dt_getpropertiesbyid_vcs_u"(v_id integer, v_property varchar(64), INOUT v_value varchar(255) DEFAULT NULL)
-LANGUAGE plpgsql AS $PROC$
+LANGUAGE plpgsql
+SET search_path TO "lin2user", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -175,7 +195,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2user"."dt_droppropertiesbyid"(v_id integer, v_property varchar(64))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2user", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -186,13 +208,16 @@ IF (v_property is null) or (v_property = '') THEN
 ELSE
   delete from dtproperties 
 			where objectid=v_id and property=v_property;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2user"."dt_dropuserobjectbyid"(v_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2user", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -204,7 +229,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2user"."dt_getobjwithprop"(v_property varchar(30), v_value varchar(255))
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2user", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -224,7 +251,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2user"."dt_getobjwithprop_u"(v_property varchar(30), v_uvalue varchar(255))
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2user", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -244,7 +273,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2user"."dt_getpropertiesbyid"(v_id integer, v_property varchar(64))
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2user", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -262,7 +293,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2user"."dt_getpropertiesbyid_u"(v_id integer, v_property varchar(64))
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2user", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -280,7 +313,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2user"."dt_removefromsourcecontrol"()
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2user", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -297,7 +332,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2user"."dt_validateloginparams"(v_vchloginname varchar(255), v_vchpassword varchar(255))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2user", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -354,7 +391,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2user"."dt_validateloginparams_u"(v_vchloginname varchar(255), v_vchpassword varchar(255))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2user", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -411,7 +450,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2user"."dt_vcsenabled"()
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2user", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -430,7 +471,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2user"."dt_verstamp006"()
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2user", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -440,7 +483,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2user"."dt_whocheckedout"(v_chobjecttype char(4), v_vchobjectname varchar(255), v_vchloginname varchar(255), v_vchpassword varchar(255))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2user", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -477,7 +522,7 @@ WHILE 1 = 1 LOOP
         v_goto__ := 2;
         CONTINUE goto_dispatch;
       END IF;
-      PERFORM v_vchreturnvalue;
+      RETURN v_vchreturnvalue;
     END IF;
     BEGIN
       v_goto__ := 1;
@@ -508,7 +553,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2user"."dt_whocheckedout_u"(v_chobjecttype char(4), v_vchobjectname varchar(255), v_vchloginname varchar(255), v_vchpassword varchar(255))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2user", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -545,7 +592,7 @@ WHILE 1 = 1 LOOP
         v_goto__ := 2;
         CONTINUE goto_dispatch;
       END IF;
-      PERFORM v_vchreturnvalue;
+      RETURN v_vchreturnvalue;
     END IF;
     BEGIN
       v_goto__ := 1;
@@ -576,7 +623,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2user"."lin_MakeCharacterCheck"(v_world_id integer, v_charactername varchar(50))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2user", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -667,7 +716,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2user"."lin_MakeCharacterCheckDelete"(v_world_id integer, v_charactername varchar(50))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2user", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;

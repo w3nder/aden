@@ -97,8 +97,13 @@ contra a mesma DLL.
    `BACKUP DATABASE`, catálogo do MSSQL), cada uma com motivo e a evidência de que nenhum binário
    oficial a nomeia (`scripts/proc_xref.py` → `xref.tsv`). Método, mapeamento e exclusões em
    [`docs/evidence/procedures.md`](evidence/procedures.md).
-   **Resta de semântica:** `@@ERROR` → bloco `EXCEPTION` (308 ocorrências), `ROLLBACK TRAN` (52),
-   DDL dinâmico dentro de literal, e o `COLLATE` sem distinção de caixa.
+   **Semântica fechada e provada em execução:** `@@ERROR` virou bloco `EXCEPTION` por DML/`EXECUTE`
+   (308), `@@ROWCOUNT` cobre `EXECUTE` e comando multilinha (389), `ROLLBACK TRAN` virou contrato
+   `ADEN1` + código no `DETAIL` (52, depois de medir que nenhuma faz DML após o rollback), o DDL
+   dinâmico dentro de literal é traduzido (506) e cria tabela de verdade, e o
+   `COLLATE Korean_Wansung_CI_AS` das 259 colunas virou `mssql.ci_as` (ICU nível 2), com `LIKE`
+   reescrito para `lower(x) COLLATE "C"`. Cada função leva `SET search_path` — sem isso nada
+   funcionava em execução apesar de todas criarem.
    **Comportamento a conferir:** o `COLLATE Korean_Wansung_CI_AS` foi removido; o original compara
    nome sem distinguir caixa.
 3. `aden-geo`: ler o `GeoData` (formato conferido contra o `L2Server.exe`).

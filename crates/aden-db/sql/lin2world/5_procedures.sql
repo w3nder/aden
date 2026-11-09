@@ -2,7 +2,9 @@
 -- gerado por scripts/proc_port.py; nao edite a mao
 
 CREATE OR REPLACE FUNCTION "lin2world"."dp_adena_rank"(v_limit integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -29,6 +31,7 @@ WHILE 1 = 1 LOOP
     INSERT INTO dt_adena_rank_temp (char_id, amount)
 SELECT char_id, sum(cast(amount as numeric)) as amount from user_item  where item_type = 57 group by char_id
 order by 2 desc LIMIT 1000;
+    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
     BEGIN
       v_goto__ := 1;
       CONTINUE goto_dispatch;
@@ -48,7 +51,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."dp_GetItemListByAccount"(v_user_id varchar(12))
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -62,7 +67,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."dp_GetItemListByPledge"(v_user_id varchar(30))
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -76,7 +83,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."dp_GetItemListByUserID"(v_user_id varchar(12))
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -90,7 +99,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."give_lotto_price"(v_log_server varchar(16), v_world_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -104,6 +115,7 @@ SELECT max(round_number) - 2 INTO v_round_number from lotto_game;
 update lotto_game
 set carried_adena = 100000000 - (total_count * 2000) * 0.5
 where round_number = v_round_number;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 SELECT case winner1_count when 0 then 0 else (100000000 - (winner4_count * 2)) * 0.6 / winner1_count end, case winner2_count when 0 then 0 else (100000000 - (winner4_count * 2)) * 0.2 / winner2_count end, case winner3_count when 0 then 0 else (100000000 - (winner4_count * 2)) * 0.2 / winner3_count end INTO v_win1_price, v_win2_price, v_win3_price from lotto_game
 where round_number = v_round_number;
 CREATE TEMP TABLE tmp_lotto_price_given (
@@ -115,6 +127,7 @@ CREATE TEMP TABLE tmp_lotto_price_given (
 );
 v_sql := 'insert into tmp_lotto_price_given' || ' select *' || ' from  openrowset(''SQLOLEDB'', ''' || v_log_server || ''';''sa'';''l2off'', ''exec lin2log.dbo.get_lotto_given ' || cast(v_world_id as varchar) || ', ' || cast(v_round_number as varchar) || ''')';
 EXECUTE v_sql;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 update tmp_lotto_price_given set char_id = T.char_id from user_data T where tmp_lotto_price_given.char_name = T.char_name;
 GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 RAISE NOTICE '%', 'Candidates: ' || cast(v_rowcount as varchar);
@@ -131,33 +144,41 @@ where item_type = 57
 	and warehouse = 0
 	and user_item.char_id = T.char_id
 	and T.new_price > T.price;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 RAISE NOTICE '%', 'Updated: ' || cast(v_rowcount as varchar);
 insert into user_item (char_id, item_type, amount, enchant, eroded, bless, ident, wished, warehouse)
 select T.char_id, 57, new_price - price, 0, 0, 0, 0, 0, 0
 from tmp_lotto_price_given T
 where T.char_id not in (select char_id from user_item where item_type = 57 and warehouse = 0)
 	and T.new_price > T.price;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 RAISE NOTICE '%', 'Inserted: ' || cast(v_rowcount as varchar);
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_AddAllOlympiadBonusPoint"(v_season integer, v_step integer, v_bonus_point integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
 BEGIN
 UPDATE user_nobless
 SET olympiad_point = olympiad_point + v_bonus_point;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 UPDATE olympiad
 SET step = v_step
 WHERE season = v_season;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_AddBlockList"(v_char_id integer, v_target_char_name varchar(50))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -177,7 +198,7 @@ IF v_target_char_id > 0 THEN
   IF NOT v_rowcount = 1 THEN
     RAISE EXCEPTION '%', 'Cannot find add blocklist: char id = [%d], target naem[%s]';
   ELSE
-    PERFORM v_target_char_id;
+    RETURN v_target_char_id;
   END IF;
 ELSE
   RAISE EXCEPTION '%', 'Cannot find add blocklist: char id = [%d], target naem[%s]';
@@ -187,7 +208,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_AddBookMark"(v_char_id integer, v_bookmark_name varchar(50), v_world integer, v_x integer, v_y integer, v_z integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -198,13 +221,16 @@ IF exists(select name from bookmark where char_id = v_char_id and name = v_bookm
 ELSE
   insert into bookmark(char_id, name, world, x, y, z) 
 	values( v_char_id, v_bookmark_name, v_world, v_x,v_y,v_z);
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_AddLottoItem"(v_round integer, v_item_id integer, v_number_flag integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -212,16 +238,19 @@ DECLARE
 BEGIN
 INSERT INTO lotto_items
 values (v_round, v_item_id, v_number_flag);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 SELECT count(*) INTO v_tot_count from lotto_items  where round_number = v_round;
 update lotto_game set total_count = v_tot_count where round_number = v_round;
 GET DIAGNOSTICS v_rowcount = ROW_COUNT;
-PERFORM v_tot_count;
+RETURN v_tot_count;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_AddOlympiadPoint"(v_char_id integer, v_diff integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -230,18 +259,22 @@ BEGIN
 UPDATE user_nobless
 SET olympiad_point = olympiad_point + v_diff
 WHERE char_id = v_char_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 SELECT olympiad_point INTO v_olympiad_point FROM user_nobless WHERE char_id = v_char_id;
 IF v_olympiad_point < 0 THEN
   UPDATE user_nobless
 	SET olympiad_point = 0
 	WHERE char_id = v_char_id;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_AddProhibit"(v_char_name varchar(50), v_noption integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -258,7 +291,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_InsertUserHistory"(v_char_name varchar(50), v_char_id integer, v_log_action smallint, v_account_name varchar(50), v_create_date timestamp)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -271,12 +306,15 @@ ELSE
 END IF;
 insert into user_history( char_name, char_id, log_action, account_name, create_date) values
 ( v_char_name, v_char_id, v_log_action, v_account_name, v_create_date2);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_AddPunishmentHistory"(v_char_name varchar(24), v_char_id integer, v_log_type smallint, v_account_name varchar(24))
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -292,10 +330,14 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_AddSubJob"(v_char_id integer, v_new_class smallint, v_hp double precision, v_mp double precision, v_sp integer, v_exp integer, v_level smallint, v_subjob_id smallint, v_henna_1 integer, v_henna_2 integer, v_henna_3 integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
+  v_ret__ integer;
   v_goto__ integer := 0;
   v_ret integer;
   v_sql VARCHAR(1000);
@@ -311,13 +353,25 @@ WHILE 1 = 1 LOOP
         CONTINUE goto_dispatch;
       END;
     ELSE
-      INSERT INTO user_subjob
+      BEGIN
+        INSERT INTO user_subjob
 	(char_id, hp, mp, sp, exp, level, henna_1, henna_2, henna_3, subjob_id, create_date)
 	VALUES
 	(v_char_id, v_hp, v_mp, v_sp, v_exp, v_level, v_henna_1, v_henna_2, v_henna_3, v_subjob_id, now());
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
       v_sql := 'UPDATE user_data ' || ' SET subjob' || cast(v_subjob_id as varchar) || '_class = ' || cast(v_new_class as varchar)
 		|| ' WHERE char_id = ' || cast(v_char_id as varchar);
-      EXECUTE v_sql;
+      BEGIN
+        EXECUTE v_sql;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
     END IF;
     IF v_error <> 0 OR v_rowcount <> 1 THEN -- update, insert check
       v_ret := 0;
@@ -334,22 +388,30 @@ WHILE 1 = 1 LOOP
   IF v_goto__ = 1 THEN
     IF v_ret<> 0 THEN
     ELSE
-      RAISE EXCEPTION ';
-      rollback';
+      v_rollback__ := true;
     END IF;
-    PERFORM v_ret;
+    v_ret__ := v_ret;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = coalesce(v_ret__::text, '');
+    END IF;
+    RETURN v_ret__;
     BEGIN
       EXIT goto_dispatch;
     END;
   END IF;
   EXIT goto_dispatch;
 END LOOP;
+  IF v_rollback__ THEN
+    RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = '0';
+  END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_AddSubJobHenna"(v_char_id integer, v_subjob_id integer, v_henna integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -376,7 +438,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_AddUserLog"(v_char_id integer, v_log_id integer, v_log_from integer, v_log_to integer, v_use_time integer, v_subjob_id integer DEFAULT -1)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -391,7 +455,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_AdenaChange"(v_char_id integer, v_price integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -412,19 +478,24 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_AllianceWarChallengeRejected"(v_challenger integer, v_challenger_name varchar(50), v_challengee integer, v_challengee_name varchar(50), v_begin_time integer, v_status integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
 BEGIN
 INSERT INTO alliance_war (challenger, challenger_name,  challengee, challengee_name, begin_time, status) 
 VALUES (v_challenger, v_challenger_name,  v_challengee, v_challengee_name, v_begin_time, v_status);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_AmountChange"(v_char_id integer, v_item_id integer, v_change integer, v_bzeordelete integer DEFAULT 0)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -451,7 +522,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ApproveBattle"(v_castle_id integer, v_type integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -471,7 +544,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ArchiveMail"(v_char_id integer, v_mail_id integer, v_mailbox_type integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -481,19 +556,23 @@ IF v_mailbox_type = 0 THEN
 	SET mailbox_type = 2
 	WHERE mail_id = v_mail_id AND
 		receiver_id = v_char_id;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END IF;
 IF v_mailbox_type = 1 THEN
   UPDATE user_mail_sender
 	SET mailbox_type = 2
 	WHERE mail_id = v_mail_id AND
 		sender_id = v_char_id;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_BetaAddItem"(v_char_id integer, v_item_type integer, v_amount integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -521,36 +600,46 @@ ELSE
   END IF;
 END IF;
 IF v_temprowcount Is NOT NULL THEN
-  PERFORM v_temprowcount;
+  RETURN v_temprowcount;
 END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_BreakFriendship"(v_char_id integer, v_friend_char_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
   v_ret integer;
 BEGIN
-DELETE FROM user_friend
+BEGIN
+  DELETE FROM user_friend
 WHERE
 (char_id = v_char_id AND friend_char_id = v_friend_char_id)
 OR
 (char_id = v_friend_char_id AND friend_char_id = v_char_id);
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+  v_error := 0;
+EXCEPTION WHEN OTHERS THEN
+  v_error := 1;
+END;
 IF v_error = 0 AND v_rowcount = 2 THEN
   v_ret := 1;
 ELSE
   v_ret := 0;
 END IF;
-PERFORM v_ret;
+RETURN v_ret;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CancelAgitAuction"(v_agit_id integer, v_last_cancel integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -560,37 +649,45 @@ v_auction_id := 0;
 SELECT coalesce(auction_id , 0) INTO v_auction_id from agit  where id = v_agit_id;
 update agit set auction_id = 0 , last_cancel = v_last_cancel where id = v_agit_id;
 GET DIAGNOSTICS v_rowcount = ROW_COUNT;
-PERFORM v_auction_id;
+RETURN v_auction_id;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CancelWar"(v_challenger integer, v_challengee integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
 BEGIN
 DELETE FROM war_declare
 WHERE challenger = v_challenger AND challengee = v_challengee;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ChallengeRejected"(v_challenger integer, v_challenger_name varchar(50), v_challengee integer, v_challengee_name varchar(50), v_begin_time integer, v_status integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
 BEGIN
 INSERT INTO pledge_war (challenger, challenger_name,  challengee, challengee_name, begin_time, status) 
 VALUES (v_challenger, v_challenger_name,  v_challengee, v_challengee_name, v_begin_time, v_status);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ChangeCharacterLocation"(v_char_name varchar(24), v_nworld integer, v_nx integer, v_ny integer, v_nz integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -602,13 +699,15 @@ GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 IF v_rowcount > 0 THEN
   SELECT char_id INTO v_char_id FROM user_data WHERE char_name = v_char_name;
 END IF;
-PERFORM v_char_id;
+RETURN v_char_id;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ChangeCharacterName"(v_old_char_name varchar(24), v_new_char_name varchar(24))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -625,7 +724,7 @@ IF not exists(SELECT char_name FROM user_data WHERE char_name = v_new_char_name)
     SELECT char_id, account_name, create_date INTO v_char_id, v_account_name, v_create_date FROM user_data WHERE char_name = v_new_char_name;
   END IF;
 END IF;
-PERFORM v_char_id;
+RETURN v_char_id;
 IF v_char_id > 0 THEN
   PERFORM "lin2world"."lin_InsertUserHistory"(v_new_char_name, v_char_id, 3, v_account_name, v_create_date);
 END IF;
@@ -634,7 +733,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ChangeCharacterName2"(v_char_id integer, v_old_char_name varchar(24), v_new_char_name varchar(24))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -653,23 +754,32 @@ IF not exists(SELECT char_name FROM user_data WHERE char_name = v_new_char_name 
     v_ret_char_id := v_char_id;
   END IF;
 END IF;
-PERFORM v_ret_char_id;
+RETURN v_ret_char_id;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ChangeSubJob"(v_char_id integer, v_subjob_id smallint, v_old_subjob_id smallint, v_hp double precision, v_mp double precision, v_sp integer, v_exp integer, v_level smallint, v_henna_1 integer, v_henna_2 integer, v_henna_3 integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
   v_ret integer;
 BEGIN
 v_ret := 0;
-UPDATE user_subjob
+BEGIN
+  UPDATE user_subjob
 SET hp = v_hp, mp = v_mp, sp = v_sp, exp = v_exp, level = v_level, 
 	henna_1 = v_henna_1, henna_2 = v_henna_2, henna_3 = v_henna_3
 WHERE char_id = v_char_id AND subjob_id = v_old_subjob_id;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+  v_error := 0;
+EXCEPTION WHEN OTHERS THEN
+  v_error := 1;
+END;
 IF v_error = 0 AND v_rowcount = 1 THEN -- update, insert check
   v_ret := 1;
 ELSE
@@ -677,8 +787,7 @@ ELSE
 END IF;
 IF v_ret<> 0 THEN
 ELSE
-  RAISE EXCEPTION ';
-  rollback';
+  v_rollback__ := true;
 END IF;
 RETURN QUERY SELECT hp, mp, sp, exp, level, henna_1, henna_2, henna_3 FROM user_subjob
 	WHERE char_id = v_char_id AND subjob_id = v_subjob_id;
@@ -686,7 +795,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ChangeSubJobBySubJobId"(v_char_id integer, v_subjob_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -704,6 +815,7 @@ SET hp = R.hp,
 FROM ( SELECT hp, mp, sp, exp, lev, subjob_id FROM user_data WHERE  char_id = v_char_id ) AS R
 WHERE user_subjob.char_id = v_char_id
 	AND user_subjob.subjob_id = R.subjob_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 UPDATE user_subjob
 SET henna_1 = R.henna_1,
 	henna_2 = R.henna_2,
@@ -711,6 +823,7 @@ SET henna_1 = R.henna_1,
 FROM ( SELECT henna_1, henna_2, henna_3 FROM user_henna WHERE char_id = v_char_id ) AS R
 WHERE user_subjob.char_id = v_char_id
 	AND user_subjob.subjob_id = v_subjob_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 UPDATE 	user_data
 SET hp = R.hp,
 	mp = R.mp,
@@ -720,20 +833,25 @@ SET hp = R.hp,
 	subjob_id = v_subjob_id
 FROM ( SELECT hp, mp, sp, exp, level FROM user_subjob WHERE char_id = v_char_id AND subjob_id = v_subjob_id ) AS R
 WHERE user_data.char_id = v_char_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 v_sql := 'update user_data ' || ' set class = subjob' || cast(v_subjob_id as varchar) || '_class ' || ' where char_id = ' || cast(v_char_id as varchar);
 EXECUTE v_sql;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 UPDATE user_henna
 SET henna_1 = R.henna_1,
 	henna_2 = R.henna_2,
 	henna_3 = R.henna_3
 FROM ( SELECT henna_1, henna_2, henna_3 FROM user_subjob WHERE char_id = v_char_id AND subjob_id = v_subjob_id ) AS R
 WHERE user_henna.char_id = v_char_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ChangeTimeData"(v_char_name varchar(30), v_ntype integer, v_nchangemin integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -775,7 +893,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CharLogin"(v_char_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -787,7 +907,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CharLogout"(v_char_id integer, v_usedtimesec integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -801,7 +923,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CheckPetName"(v_pet_name varchar(24))
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -811,7 +935,7 @@ DECLARE
 BEGIN
 v_result := 1;
 v_pet_name := RTRIM(v_pet_name);
-IF v_pet_name  LIKE ' ' THEN
+IF lower(v_pet_name) COLLATE "C" LIKE lower(' ') THEN
   RAISE EXCEPTION '%', 'pet name has space : name = [%s]';
   v_result := -1;
 END IF;
@@ -834,7 +958,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CheckPreviousAllianceWarHistory"(v_challenger integer, v_challengee integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -852,7 +978,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CheckPreviousWarHistory"(v_challenger1 integer, v_challengee1 integer, v_challengee2 integer, v_challenger2 integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -870,7 +998,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CheckReserved"(v_char_name varchar(24), v_account_name varchar(24), v_account_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -889,7 +1019,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CleanUpGhostData"()
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -897,52 +1029,65 @@ BEGIN
 UPDATE user_data  
 SET pledge_id = 0, nickname = ''  
 WHERE account_id IN (-1, -3);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 DELETE FROM user_friend  
 WHERE  
 char_id IN (SELECT char_id FROM user_data WHERE account_id IN (-1, -3))  
 OR  
 friend_char_id IN (SELECT char_id FROM user_data WHERE account_id IN (-1, -3));
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 DELETE FROM user_blocklist
 WHERE  
 char_id IN (SELECT char_id FROM user_data WHERE account_id IN (-1, -3))  
 OR  
 block_char_id IN (SELECT char_id FROM user_data WHERE account_id IN (-1, -3));
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 DELETE FROM pledge WHERE ruler_id IN (SELECT char_id FROM user_data WHERE account_id IN (-1, -3));
 GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 UPDATE user_data  
 SET pledge_id = 0  
 WHERE pledge_id <> 0 AND pledge_id NOT IN (SELECT pledge_id FROM pledge);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 UPDATE user_data  
 SET nickname = ''  
 WHERE pledge_id = 0;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 UPDATE agit  
 SET pledge_id = 0  
 WHERE pledge_id <> 0 AND pledge_id NOT IN (SELECT pledge_id FROM pledge);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 UPDATE castle  
 SET pledge_id = 0  
 WHERE pledge_id <> 0 AND pledge_id NOT IN (SELECT pledge_id FROM pledge);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 DELETE FROM war_declare
 WHERE  
 (challengee <> 0 AND challengee NOT IN (SELECT pledge_id FROM pledge))  
 OR  
 (challenger <> 0 AND challenger NOT IN (SELECT pledge_id FROM pledge));
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 DELETE FROM siege_agit_pledge  
 WHERE  
 pledge_id <> 0 AND pledge_id NOT IN (SELECT pledge_id FROM pledge);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 DELETE FROM team_battle_agit_pledge  
 WHERE  
 pledge_id <> 0 AND pledge_id NOT IN (SELECT pledge_id FROM pledge);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 DELETE FROM alliance WHERE master_pledge_id NOT IN (SELECT pledge_id FROM pledge);
 GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 UPDATE pledge  
 SET alliance_id = 0  
 WHERE alliance_id <> 0 AND alliance_id NOT IN (SELECT id FROM alliance);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ClearGroupPoint "()
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -954,7 +1099,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CommentDelete"(v_delete integer, v_comment_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -971,7 +1118,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CommentSearch"(v_char_id integer, v_page integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -983,19 +1132,24 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CommentWrite"(v_char_name varchar(50), v_char_id integer, v_comment varchar(200), v_writer varchar(50))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
 BEGIN
 insert into user_comment ( char_name, char_id, comment, writer )
 values ( v_char_name, v_char_id, v_comment, v_writer );
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CopyChar"(v_char_id integer, v_new_char_name varchar(24), v_account_id integer, v_account_name varchar(24), v_builder integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1037,7 +1191,7 @@ DECLARE
 BEGIN
 v_new_char_id := 0;
 v_new_char_name := RTRIM(v_new_char_name);
-IF v_new_char_name LIKE ' ' THEN
+IF lower(v_new_char_name) COLLATE "C" LIKE lower(' ') THEN
   RAISE EXCEPTION '%', 'Character name has space : name = [%s]';
   RETURN QUERY SELECT -1;
 END IF;
@@ -1060,7 +1214,8 @@ END IF;
 SELECT builder, gender, race, class, world, xloc, yloc, zloc, HP, MP, SP, Exp, Lev, align, PK, PKpardon, Duel, quest_flag, max_hp, max_mp, quest_memo, face_index, hair_shape_index, hair_color_index, drop_exp, subjob_id, cp, max_cp, subjob0_class, subjob1_class, subjob2_class, subjob3_class INTO v_builder, v_gender, v_race, v_class, v_world, v_xloc, v_yloc, v_zloc, v_hp, v_mp, v_sp, v_exp, v_lev, v_align, v_pk, v_pkpardon, v_duel, v_quest_flag, v_max_hp, v_max_mp, v_quest_memo, v_face_index, v_hair_shape_index, v_hair_color_index, v_drop_exp, v_subjob_id, v_cp, v_max_cp, v_subjob0_class, v_subjob1_class, v_subjob2_class, v_subjob3_class from user_data  
 	where char_id = v_char_id;
 IF ( v_rowcount > 0 ) THEN
-  INSERT INTO user_data 
+  BEGIN
+    INSERT INTO user_data 
 	( char_name, account_name, account_id, pledge_id, create_date,
 	builder, gender, race, class, world, xloc, yloc, zloc, HP, MP, SP, Exp, Lev, align, PK, PKpardon, Duel,
 	quest_flag, max_hp, max_mp, quest_memo, face_index, hair_shape_index, hair_color_index, drop_exp, subjob_id, cp, max_cp,
@@ -1070,39 +1225,75 @@ IF ( v_rowcount > 0 ) THEN
 	v_builder, v_gender, v_race, v_class, v_world, v_xloc, v_yloc, v_zloc, v_hp, v_mp, v_sp, v_exp, v_lev, v_align, v_pk, v_pkpardon, v_duel,
 	v_quest_flag, v_max_hp, v_max_mp, v_quest_memo, v_face_index, v_hair_shape_index, v_hair_color_index, v_drop_exp, v_subjob_id, v_cp, v_max_cp,
 	v_subjob0_class, v_subjob1_class, v_subjob2_class, v_subjob3_class);
+    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    v_error := 0;
+  EXCEPTION WHEN OTHERS THEN
+    v_error := 1;
+  END;
   IF (v_error = 0) THEN
     v_new_char_id := lastval();
-    insert into user_item ( char_id, item_type, amount, enchant, eroded, bless, ident, wished, warehouse)
+    BEGIN
+      insert into user_item ( char_id, item_type, amount, enchant, eroded, bless, ident, wished, warehouse)
 		select v_new_char_id, item_type, amount, enchant, eroded, bless, ident, wished, warehouse
 		from user_item  where char_id = v_char_id and item_type not in (
 			2375, 3500, 3501, 3502, 4422, 4423, 4424, 4425,	-- pet
-			4442, 4443, 4444 ); -- lotto, monster race
-    insert into user_skill ( char_id,  skill_id, skill_lev, to_end_time, subjob_id )
+			4442, 4443, 4444 );
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END; -- lotto, monster race
+    BEGIN
+      insert into user_skill ( char_id,  skill_id, skill_lev, to_end_time, subjob_id )
 		select v_new_char_id, skill_id, skill_lev, to_end_time, subjob_id
 		from user_skill  where char_id = v_char_id;
-    insert into quest ( char_id, q1, s1, q2, s2, q3, s3, q4, s4, q5, s5, q6, s6, q7, s7, q8, s8, q9, s9, q10, s10, q11, s11, q12, s12, q13, s13, q14, s14, q15, s15, q16, s16,
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
+    BEGIN
+      insert into quest ( char_id, q1, s1, q2, s2, q3, s3, q4, s4, q5, s5, q6, s6, q7, s7, q8, s8, q9, s9, q10, s10, q11, s11, q12, s12, q13, s13, q14, s14, q15, s15, q16, s16,
 		j1, j2, j3, j4, j5, j6, j7, j8, j9, j10, j11, j12, j13, j14, j15, j16, s2_1, s2_2, s2_3, s2_4, s2_5, s2_6, s2_7, s2_8, s2_9, s2_10, s2_11, s2_12, s2_13, s2_14, s2_15, s2_16 )
 		select v_new_char_id,  q1, s1, q2, s2, q3, s3, q4, s4, q5, s5, q6, s6, q7, s7, q8, s8, q9, s9, q10, s10, q11, s11, q12, s12, q13, s13, q14, s14, q15, s15, q16, s16,
 		j1, j2, j3, j4, j5, j6, j7, j8, j9, j10, j11, j12, j13, j14, j15, j16, s2_1, s2_2, s2_3, s2_4, s2_5, s2_6, s2_7, s2_8, s2_9, s2_10, s2_11, s2_12, s2_13, s2_14, s2_15, s2_16
 		from quest  where char_id = v_char_id;
-    insert into user_subjob ( char_id, hp, mp, sp, exp, level, henna_1, henna_2, henna_3, subjob_id, create_date )
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
+    BEGIN
+      insert into user_subjob ( char_id, hp, mp, sp, exp, level, henna_1, henna_2, henna_3, subjob_id, create_date )
 		select v_new_char_id, hp, mp, sp, exp, level, 0, 0, 0, subjob_id, now()
 		from user_subjob  where char_id = v_char_id;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
   END IF;
 END IF;
 RETURN QUERY SELECT v_new_char_id;
 IF v_new_char_id > 0 THEN
   PERFORM "lin2world"."lin_InsertUserHistory"(v_new_char_name, v_new_char_id, 1, v_account_name, NULL);
   IF not v_reserved_name is null THEN
-    update user_name_reserved set used = 1 where char_name = v_reserved_name;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      update user_name_reserved set used = 1 where char_name = v_reserved_name;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
   END IF;
 END IF;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CreateActiveSkill"(v_char_id integer, v_s1 integer, v_l1 smallint, v_d1 integer, v_c1 smallint, v_s2 integer, v_l2 smallint, v_d2 integer, v_c2 smallint, v_s3 integer, v_l3 smallint, v_d3 integer, v_c3 smallint, v_s4 integer, v_l4 smallint, v_d4 integer, v_c4 smallint, v_s5 integer, v_l5 smallint, v_d5 integer, v_c5 smallint, v_s6 integer, v_l6 smallint, v_d6 integer, v_c6 smallint, v_s7 integer, v_l7 smallint, v_d7 integer, v_c7 smallint, v_s8 integer, v_l8 smallint, v_d8 integer, v_c8 smallint, v_s9 integer, v_l9 smallint, v_d9 integer, v_c9 smallint, v_s10 integer, v_l10 smallint, v_d10 integer, v_c10 smallint, v_s11 integer, v_l11 smallint, v_d11 integer, v_c11 smallint, v_s12 integer, v_l12 smallint, v_d12 integer, v_c12 smallint, v_s13 integer, v_l13 smallint, v_d13 integer, v_c13 smallint, v_s14 integer, v_l14 smallint, v_d14 integer, v_c14 smallint, v_s15 integer, v_l15 smallint, v_d15 integer, v_c15 smallint, v_s16 integer, v_l16 smallint, v_d16 integer, v_c16 smallint, v_s17 integer, v_l17 smallint, v_d17 integer, v_c17 smallint, v_s18 integer, v_l18 smallint, v_d18 integer, v_c18 smallint, v_s19 integer, v_l19 smallint, v_d19 integer, v_c19 smallint, v_s20 integer, v_l20 smallint, v_d20 integer, v_c20 smallint)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1151,12 +1342,15 @@ v_s17, v_l17, v_d17, v_c17,
 v_s18, v_l18, v_d18, v_c18, 
 v_s19, v_l19, v_d19, v_c19, 
 v_s20, v_l20, v_d20, v_c20);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CreateAgitAuction"(v_agit_id integer, v_auction_desc varchar(200), v_min_price integer, v_auction_time integer, v_auction_tax integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1164,16 +1358,19 @@ DECLARE
 BEGIN
 insert into agit_auction ( agit_id, auction_desc, min_price, auction_time , auction_tax)
 values ( v_agit_id, v_auction_desc, v_min_price, v_auction_time  , v_auction_tax );
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 v_auction_id := lastval();
 update agit set auction_id = v_auction_id where id = v_agit_id;
 GET DIAGNOSTICS v_rowcount = ROW_COUNT;
-PERFORM v_auction_id;
+RETURN v_auction_id;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CreateAgitBid"(v_agit_id integer, v_auction_id integer, v_price integer, v_pledge_id integer, v_attend_time integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1192,6 +1389,7 @@ IF ( v_rowcount > 0 ) THEN
 ELSE
   insert into agit_bid ( auction_id, attend_price, attend_pledge_id , attend_time )
 	values (  v_auction_id, v_price, v_pledge_id , v_attend_time );
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   v_bid_id := lastval();
   v_diff_adena := v_price;
 END IF;
@@ -1201,7 +1399,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CreateAgitIfNotExist"(v_agit_id integer, v_agit_name VARCHAR(50))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1209,15 +1409,19 @@ BEGIN
 INSERT INTO agit
 (id, name)
 VALUES (v_agit_id, v_agit_name);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CreateAlliance"(v_name varchar(50), v_master_pledge_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
   v_goto__ integer := 0;
   v_alliance_id integer;
   v_user_prohibit_word varchar(20);
@@ -1225,7 +1429,7 @@ BEGIN
 <<goto_dispatch>>
 WHILE 1 = 1 LOOP
   IF v_goto__ = 0 THEN
-    IF v_name LIKE ' ' THEN
+    IF lower(v_name) COLLATE "C" LIKE lower(' ') THEN
       RAISE EXCEPTION '%', 'alliance name has space : name = [%s]';
       BEGIN
         v_goto__ := 1;
@@ -1247,13 +1451,24 @@ WHILE 1 = 1 LOOP
         CONTINUE goto_dispatch;
       END;
     END IF;
-    INSERT INTO alliance (name, master_pledge_id) VALUES (v_name, v_master_pledge_id);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      INSERT INTO alliance (name, master_pledge_id) VALUES (v_name, v_master_pledge_id);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error = 0 AND v_rowcount = 1 THEN
       v_alliance_id := lastval();
-      UPDATE pledge
+      BEGIN
+        UPDATE pledge
 	SET alliance_id = v_alliance_id
 	WHERE pledge_id = v_master_pledge_id;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
     ELSE
       v_alliance_id := 0;
       BEGIN
@@ -1272,8 +1487,7 @@ WHILE 1 = 1 LOOP
   IF v_goto__ = 1 THEN
     IF v_alliance_id <> 0 THEN
     ELSE
-      RAISE EXCEPTION ';
-      rollback';
+      v_rollback__ := true;
     END IF;
     RETURN QUERY SELECT v_alliance_id;
     BEGIN
@@ -1286,7 +1500,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CreateCastle"(v_id integer, v_name varchar(50))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1298,7 +1514,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CreateChar"(v_char_name varchar(24), v_account_name varchar(24), v_account_id integer, v_pledge_id integer, v_builder smallint, v_gender smallint, v_race smallint, v_class smallint, v_world SMALLINT, v_xloc integer, v_yloc integer, v_zloc integer, v_hp double precision, v_mp double precision, v_sp integer, v_exp integer, v_lev smallint, v_align SMALLINT, v_pk integer, v_duel integer, v_pkpardon integer, v_faceindex integer DEFAULT 0, v_hairshapeindex integer DEFAULT 0, v_haircolorindex integer DEFAULT 0)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1309,7 +1527,7 @@ DECLARE
 BEGIN
 v_char_name := RTRIM(v_char_name);
 v_char_id := 0;
-IF v_char_name LIKE ' ' THEN
+IF lower(v_char_name) COLLATE "C" LIKE lower(' ') THEN
   RAISE EXCEPTION '%', 'Character name has space : name = [%s]';
   RETURN QUERY SELECT -1;
 END IF;
@@ -1317,7 +1535,7 @@ IF exists(select char_name from user_prohibit  where char_name = v_char_name) TH
   RAISE EXCEPTION '%', 'Character name is prohibited: name = [%s]';
   RETURN QUERY SELECT -1;
 END IF;
-SELECT words INTO v_user_prohibit_word from user_prohibit_word  where v_char_name like '%' || words || '%' LIMIT 1;
+SELECT words INTO v_user_prohibit_word from user_prohibit_word  where lower(v_char_name) COLLATE "C" LIKE lower('%' || words || '%') LIMIT 1;
 IF v_user_prohibit_word is not null THEN
   RAISE EXCEPTION '%', 'Character name has prohibited word: name = [%s], word[%s]';
   RETURN QUERY SELECT -1;
@@ -1329,30 +1547,48 @@ IF not v_reserved_name is null THEN
     RETURN QUERY SELECT -1;
   END IF;
 END IF;
-INSERT INTO user_data   
+BEGIN
+  INSERT INTO user_data   
 ( char_name, account_name, account_id, pledge_id, builder, gender, race, class, subjob0_class, 
 world, xloc, yloc, zloc, HP, MP, max_hp, max_mp, SP, Exp, Lev, align, PK, PKpardon, duel, create_date, face_index, hair_shape_index, hair_color_index )  
 VALUES  
 (v_char_name, v_account_name, v_account_id, v_pledge_id, v_builder, v_gender, v_race, v_class, v_class, 
 v_world, v_xloc, v_yloc, v_zloc, v_hp, v_mp, v_hp, v_mp, v_sp, v_exp, v_lev, v_align, v_pk, v_duel, v_pkpardon, now(), v_faceindex, v_hairshapeindex, v_haircolorindex);
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+  v_error := 0;
+EXCEPTION WHEN OTHERS THEN
+  v_error := 1;
+END;
 IF (v_error = 0) THEN
   v_char_id := lastval();
-  INSERT INTO quest (char_id) VALUES (v_char_id);
-  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+  BEGIN
+    INSERT INTO quest (char_id) VALUES (v_char_id);
+    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    v_error := 0;
+  EXCEPTION WHEN OTHERS THEN
+    v_error := 1;
+  END;
 END IF;
 RETURN QUERY SELECT v_char_id;
 IF v_char_id > 0 THEN
   PERFORM "lin2world"."lin_InsertUserHistory"(v_char_name, v_char_id, 1, v_account_name, NULL);
   IF not v_reserved_name is null THEN
-    update user_name_reserved set used = 1 where char_name = v_reserved_name;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      update user_name_reserved set used = 1 where char_name = v_reserved_name;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
   END IF;
 END IF;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CreateCharWithSubjob"(v_char_name varchar(24), v_account_name varchar(24), v_account_id integer, v_pledge_id integer, v_builder smallint, v_gender smallint, v_race smallint, v_class smallint, v_world SMALLINT, v_xloc integer, v_yloc integer, v_zloc integer, v_hp double precision, v_mp double precision, v_sp integer, v_exp integer, v_lev smallint, v_align SMALLINT, v_pk integer, v_duel integer, v_pkpardon integer, v_faceindex integer DEFAULT 0, v_hairshapeindex integer DEFAULT 0, v_haircolorindex integer DEFAULT 0, v_subjobid integer DEFAULT -1, v_mainclass integer DEFAULT -1, v_cp double precision DEFAULT 0)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1369,7 +1605,7 @@ END IF;
 IF (null = 'DL380G3NEW') THEN
   v_builder := 1;
 END IF;
-IF v_char_name LIKE ' ' THEN
+IF lower(v_char_name) COLLATE "C" LIKE lower(' ') THEN
   RAISE EXCEPTION '%', 'Character name has space : name = [%s]';
   RETURN QUERY SELECT -1;
 END IF;
@@ -1377,7 +1613,7 @@ IF exists(select char_name from user_prohibit  where char_name = v_char_name) TH
   RAISE EXCEPTION '%', 'Character name is prohibited: name = [%s]';
   RETURN QUERY SELECT -1;
 END IF;
-SELECT words INTO v_user_prohibit_word from user_prohibit_word  where v_char_name like '%' || words || '%' LIMIT 1;
+SELECT words INTO v_user_prohibit_word from user_prohibit_word  where lower(v_char_name) COLLATE "C" LIKE lower('%' || words || '%') LIMIT 1;
 IF v_user_prohibit_word is not null THEN
   RAISE EXCEPTION '%', 'Character name has prohibited word: name = [%s], word[%s]';
   RETURN QUERY SELECT -1;
@@ -1389,7 +1625,8 @@ IF not v_reserved_name is null THEN
     RETURN QUERY SELECT -1;
   END IF;
 END IF;
-INSERT INTO user_data   
+BEGIN
+  INSERT INTO user_data   
 ( char_name, account_name, account_id, pledge_id, builder, gender, race, class,   
 world, xloc, yloc, zloc, HP, MP, max_hp, max_mp, SP, Exp, Lev, align, PK, PKpardon, duel, create_date, face_index, hair_shape_index, hair_color_index,
 subjob_id, subjob0_class, cp, max_cp
@@ -1398,24 +1635,41 @@ VALUES
 (v_char_name, v_account_name, v_account_id, v_pledge_id, v_builder, v_gender, v_race, v_class,   
 v_world, v_xloc, v_yloc, v_zloc, v_hp, v_mp, v_hp, v_mp, v_sp, v_exp, v_lev, v_align, v_pk, v_duel, v_pkpardon, now(), v_faceindex, v_hairshapeindex, v_haircolorindex,
 v_subjobid, v_mainclass, v_cp, v_cp);
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+  v_error := 0;
+EXCEPTION WHEN OTHERS THEN
+  v_error := 1;
+END;
 IF (v_error = 0) THEN
   v_char_id := lastval();
-  INSERT INTO quest (char_id) VALUES (v_char_id);
-  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+  BEGIN
+    INSERT INTO quest (char_id) VALUES (v_char_id);
+    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    v_error := 0;
+  EXCEPTION WHEN OTHERS THEN
+    v_error := 1;
+  END;
 END IF;
 RETURN QUERY SELECT v_char_id;
 IF v_char_id > 0 THEN
   PERFORM "lin2world"."lin_InsertUserHistory"(v_char_name, v_char_id, 1, v_account_name, NULL);
   IF not v_reserved_name is null THEN
-    update user_name_reserved set used = 1 where char_name = v_reserved_name;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      update user_name_reserved set used = 1 where char_name = v_reserved_name;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
   END IF;
 END IF;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CreateDoorDataIfNotExist"(v_name varchar(50), v_default_hp integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1427,7 +1681,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CreateGroupPoint"(v_group_id integer, v_group_point double precision)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1439,7 +1695,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CreateItem"(v_char_id integer, v_item_type integer, v_amount integer, v_enchant integer, v_eroded integer, v_bless smallint, v_ident smallint, v_wished smallint, v_warehouse integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1448,13 +1706,16 @@ insert into user_item
 	(char_id , item_type , amount , enchant , eroded , bless , ident , wished , warehouse) 
 	values 
 	(v_char_id, v_item_type , v_amount , v_enchant , v_eroded , v_bless , v_ident , v_wished , v_warehouse);
-PERFORM lastval();
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+RETURN lastval();
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CreateLottoGame"(v_round_number integer, v_state integer, v_left_time integer, v_chosen_nuimber_flag integer, v_rule_number integer, v_total_count integer, v_winner1_count integer, v_winner2_count integer, v_winner3_count integer, v_winner4_count integer, v_carried_adena integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1473,12 +1734,15 @@ values
 	v_winner3_count ,
 	v_winner4_count ,
 	v_carried_adena );
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CreateLottoItem"(v_round_number integer, v_item_id integer, v_number_flag integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1490,12 +1754,15 @@ values
 	v_item_id,
 	v_number_flag
 );
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CreateMacro"(v_char_id integer, v_macro_name varchar(64), v_macro_tooltip varchar(64), v_macro_iconname varchar(64), v_macro_icontype integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1503,13 +1770,16 @@ BEGIN
 insert into user_macro ( char_id, macro_name, macro_tooltip, macro_iconname, macro_icontype)
 values
 ( v_char_id, v_macro_name, v_macro_tooltip, v_macro_iconname, v_macro_icontype);
-PERFORM lastval();
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+RETURN lastval();
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CreateMacroInfo"(v_macro_id integer, v_macro_order integer, v_macro_int1 integer, v_macro_int2 integer, v_macro_int3 integer, v_macro_str varchar(255))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1521,6 +1791,7 @@ IF ( exists ( select * from user_macro where macro_id = v_macro_id ) ) THEN
   ELSE
     insert into user_macroinfo ( macro_id, macro_order, macro_int1, macro_int2, macro_int3, macro_str )
 		values ( v_macro_id, v_macro_order, v_macro_int1, v_macro_int2, v_macro_int3, v_macro_str );
+    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   END IF;
 END IF;
   RETURN 0;
@@ -1528,7 +1799,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CreateMonRace"(v_mon1 SMALLINT, v_mon2 SMALLINT, v_mon3 SMALLINT, v_mon4 SMALLINT, v_mon5 SMALLINT, v_mon6 SMALLINT, v_mon7 SMALLINT, v_mon8 SMALLINT, v_tax_rate integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1536,14 +1809,17 @@ DECLARE
 BEGIN
 insert into monrace ( lane1, lane2, lane3, lane4, lane5, lane6, lane7, lane8 , tax_rate)
 values ( v_mon1, v_mon2, v_mon3, v_mon4, v_mon5,v_mon6, v_mon7,  v_mon8 , v_tax_rate );
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 v_race_id := lastval();
-PERFORM v_race_id;
+RETURN v_race_id;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CreateMonRaceMon"(v_runner_id integer, v_initial_win integer, v_run_count integer, v_win_count integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1557,7 +1833,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CreateMonRaceTicket"(v_monraceid integer, v_bet_type smallint, v_bet_1 smallint, v_bet_2 smallint, v_bet_3 smallint, v_bet_money integer, v_tax_money integer, v_item_id integer, v_remotefee integer DEFAULT 0)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1565,26 +1843,32 @@ DECLARE
 BEGIN
 insert into monrace_ticket ( monraceid, bet_type, bet_1, bet_2, bet_3, bet_money,  tax_money, item_id , remotefee )
 values ( v_monraceid, v_bet_type, v_bet_1, v_bet_2, v_bet_3,  v_bet_money,  v_tax_money, v_item_id , v_remotefee );
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 v_ticket_id := lastval();
-PERFORM v_ticket_id;
+RETURN v_ticket_id;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CreateNewbieData"(v_account_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
 BEGIN
 INSERT INTO user_newbie(account_id, char_id, newbie_stat)
 VALUES (v_account_id, 0, 0);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CreatePet"(v_pet_dbid integer, v_npc_class_id integer, v_exp_in integer, v_hp double precision, v_mp double precision, v_meal integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1592,15 +1876,19 @@ BEGIN
 insert into pet_data
 	(pet_id, npc_class_id,  expoint, hp, mp, meal)
 	values (v_pet_dbid, v_npc_class_id, v_exp_in, v_hp, v_mp, v_meal);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CreatePledge"(v_name varchar(50), v_ruler_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
   v_goto__ integer := 0;
   v_pledge_id integer;
   v_user_prohibit_word varchar(20);
@@ -1608,7 +1896,7 @@ BEGIN
 <<goto_dispatch>>
 WHILE 1 = 1 LOOP
   IF v_goto__ = 0 THEN
-    IF v_name LIKE ' ' THEN
+    IF lower(v_name) COLLATE "C" LIKE lower(' ') THEN
       RAISE EXCEPTION '%', 'pledge name has space : name = [%s]';
       BEGIN
         v_goto__ := 1;
@@ -1630,13 +1918,24 @@ WHILE 1 = 1 LOOP
         CONTINUE goto_dispatch;
       END;
     END IF;
-    INSERT INTO Pledge (name, ruler_id) VALUES (v_name, v_ruler_id);
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      INSERT INTO Pledge (name, ruler_id) VALUES (v_name, v_ruler_id);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error = 0 AND v_rowcount = 1 THEN
       v_pledge_id := lastval();
-      UPDATE user_data
+      BEGIN
+        UPDATE user_data
 	SET pledge_id = v_pledge_id
 	WHERE char_id = v_ruler_id;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
     ELSE
       v_pledge_id := 0;
       BEGIN
@@ -1656,8 +1955,7 @@ WHILE 1 = 1 LOOP
     IF v_pledge_id <> 0 THEN
       RETURN QUERY SELECT v_pledge_id AS pledge_id, (SELECT char_name FROM user_data WHERE char_id = v_ruler_id) AS pledge_ruler_name;
     ELSE
-      RAISE EXCEPTION ';
-      rollback';
+      v_rollback__ := true;
       RETURN QUERY SELECT 0 AS pledge_id, '' AS pledge_ruler_name;
     END IF;
     BEGIN
@@ -1670,7 +1968,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CreateSSQRound"(v_round_number integer, v_status integer, v_winner integer, v_event_start_time integer, v_event_end_time integer, v_seal_effect_time integer, v_seal_effect_end_time integer, v_seal1 integer, v_seal2 integer, v_seal3 integer, v_seal4 integer, v_seal5 integer, v_seal6 integer, v_seal7 integer, v_castle_snapshot_time integer, v_can_drop_guard integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1680,23 +1980,28 @@ INSERT INTO ssq_join_data(round_number, point,  collected_point, main_event_poin
              seal4_selection_count, seal5_selection_count, seal6_selection_count, seal7_selection_count,  
              last_changed_time)  
   VALUES(v_round_number, 0, 0, 0, 1, 0,   0, 0, 0, 0, 0, 0, 0, now());
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 INSERT INTO ssq_join_data(round_number, point, collected_point, main_event_point, type, member_count,   
              seal1_selection_count, seal2_selection_count, seal3_selection_count,  
              seal4_selection_count, seal5_selection_count, seal6_selection_count, seal7_selection_count,  
              last_changed_time)  
   VALUES(v_round_number,  0, 0, 0, 2, 0,   0, 0, 0, 0, 0, 0, 0, now());
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 INSERT INTO ssq_data(round_number, status, winner, event_start_time, event_end_time, seal_effect_time, seal_effect_end_time,  
        seal1, seal2, seal3, seal4, seal5, seal6, seal7,  
        last_changed_time, castle_snapshot_time, can_drop_guard)  
    VALUES(v_round_number, v_status, v_winner,  v_event_start_time,  v_event_end_time,  v_seal_effect_time, v_seal_effect_end_time,  
       v_seal1, v_seal2, v_seal3, v_seal4, v_seal5, v_seal6, v_seal7,  
        now(), v_castle_snapshot_time, v_can_drop_guard);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CreateSSQTopPointUser"(v_ssq_round integer, v_record_id integer, v_ssq_point integer, v_rank_time integer, v_char_id integer, v_char_name varchar(50), v_ssq_part smallint, v_ssq_position smallint, v_seal_selection_no smallint)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1705,12 +2010,15 @@ INSERT INTO ssq_top_point_user
 	         (ssq_round, record_id, ssq_point, rank_time, char_id, char_name, 
 	          ssq_part, ssq_position, seal_selection_no, last_changed_time)
 	VALUES (v_ssq_round, v_record_id, v_ssq_point, v_rank_time, v_char_id, v_char_name, v_ssq_part, v_ssq_position, v_seal_selection_no, now());
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CreateSSQUserInfo"(v_char_id integer, v_round_number integer, v_ssq_join_time integer, v_ssq_part integer, v_ssq_position integer, v_seal_selection_no integer, v_ssq_point integer, v_twilight_a_item_num integer, v_twilight_b_item_num integer, v_twilight_c_item_num integer, v_dawn_a_item_num integer, v_dawn_b_item_num integer, v_dawn_c_item_num integer, v_ticket_buy_count integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1723,15 +2031,20 @@ INSERT INTO ssq_user_data
 	(v_char_id, v_round_number, v_ssq_join_time, v_ssq_part, v_ssq_position, v_seal_selection_no, v_ssq_point,
               v_twilight_a_item_num, v_twilight_b_item_num, v_twilight_c_item_num, v_dawn_a_item_num, v_dawn_b_item_num, v_dawn_c_item_num,
               v_ticket_buy_count);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CreateSubJob"(v_char_id integer, v_new_subjob_id smallint, v_new_class smallint, v_old_subjob_id smallint, v_hp double precision, v_mp double precision, v_sp integer, v_exp integer, v_level smallint, v_henna_1 integer, v_henna_2 integer, v_henna_3 integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
+  v_ret__ integer;
   v_goto__ integer := 0;
   v_ret integer;
   v_original_date timestamp;
@@ -1741,14 +2054,29 @@ WHILE 1 = 1 LOOP
   IF v_goto__ = 0 THEN
     v_ret := 0;
     IF v_new_subjob_id = 1 THEN
-      UPDATE user_data SET subjob1_class = v_new_class WHERE char_id = v_char_id;
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        UPDATE user_data SET subjob1_class = v_new_class WHERE char_id = v_char_id;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
     ELSIF v_new_subjob_id = 2 THEN
-      UPDATE user_data SET subjob1_class = v_new_class WHERE char_id = v_char_id;
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        UPDATE user_data SET subjob1_class = v_new_class WHERE char_id = v_char_id;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
     ELSIF v_new_subjob_id = 3 THEN
-      UPDATE user_data SET subjob1_class = v_new_class WHERE char_id = v_char_id;
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        UPDATE user_data SET subjob1_class = v_new_class WHERE char_id = v_char_id;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
     END IF;
     IF v_error <> 0 OR v_rowcount <> 1 THEN -- update, insert check
       v_ret := 0;
@@ -1759,15 +2087,27 @@ WHILE 1 = 1 LOOP
     END IF;
     IF v_old_subjob_id = 0 AND (NOT EXISTS(SELECT char_id FROM user_subjob WHERE char_id = v_char_id AND subjob_id = 0)) THEN
       SELECT create_date INTO v_original_date FROM user_data WHERE char_id = v_char_id;
-      INSERT INTO user_subjob
+      BEGIN
+        INSERT INTO user_subjob
 	(char_id, subjob_id, hp, mp, sp, exp, level, henna_1, henna_2, henna_3, create_date)
 	VALUES
 	(v_char_id, 0, v_hp, v_mp, v_sp, v_exp, v_level, v_henna_1, v_henna_2, v_henna_3, v_original_date);
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
     END IF;
-    UPDATE user_subjob
+    BEGIN
+      UPDATE user_subjob
 SET hp = v_hp, mp = v_mp, sp = v_sp, exp = v_exp, level = v_level, 
 	henna_1 = v_henna_1, henna_2 = v_henna_2, henna_3 = v_henna_3
 WHERE char_id = v_char_id AND subjob_id = v_old_subjob_id;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 OR v_rowcount <> 1 THEN -- update, insert check
       v_ret := 0;
       BEGIN
@@ -1775,8 +2115,13 @@ WHERE char_id = v_char_id AND subjob_id = v_old_subjob_id;
         CONTINUE goto_dispatch;
       END;
     END IF;
-    INSERT INTO user_subjob (char_id, subjob_id, create_date) VALUES (v_char_id, v_new_subjob_id, now());
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      INSERT INTO user_subjob (char_id, subjob_id, create_date) VALUES (v_char_id, v_new_subjob_id, now());
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error = 0 AND v_rowcount = 1 THEN
       v_ret := v_new_subjob_id;
     ELSE
@@ -1790,22 +2135,30 @@ WHERE char_id = v_char_id AND subjob_id = v_old_subjob_id;
   IF v_goto__ = 1 THEN
     IF v_ret<> 0 THEN
     ELSE
-      RAISE EXCEPTION ';
-      rollback';
+      v_rollback__ := true;
     END IF;
-    PERFORM v_ret;
+    v_ret__ := v_ret;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = coalesce(v_ret__::text, '');
+    END IF;
+    RETURN v_ret__;
     BEGIN
       EXIT goto_dispatch;
     END;
   END IF;
   EXIT goto_dispatch;
 END LOOP;
+  IF v_rollback__ THEN
+    RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = '0';
+  END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_CreateTimeAttackRecord"(v_room_no smallint, v_record_type smallint, v_ssq_round integer, v_ssq_part smallint, v_point integer, v_record_time integer, v_elapsed_time integer, v_member_count integer, v_member_names varchar(256), v_member_dbid_list varchar(128), v_member_reward_flags integer, v_fee integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1816,12 +2169,15 @@ INSERT INTO time_attack_record
 	values 
 	(v_room_no, v_record_type, v_ssq_round, v_ssq_part, v_point, v_record_time, v_elapsed_time, v_member_count, v_member_names,
               v_member_dbid_list, v_member_reward_flags, v_fee);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DeclareWar"(v_challenger integer, v_challengee integer, v_declare_time integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1833,7 +2189,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DelAquireSkill"(v_char_id integer, v_subjob_id integer, v_skill_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1845,7 +2203,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DelBookMark"(v_char_id integer, v_bookmark_name varchar(50))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1857,7 +2217,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DeleteAgitBid"(v_agit_id integer, v_pledge_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1878,7 +2240,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DeleteAllResidenceGuard"(v_res integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1892,7 +2256,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DeleteBBSBoard"(v_board_name varchar(20))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1903,6 +2269,7 @@ BEGIN
 v_table_name := 'bbs_' || v_board_name;
 v_exec := 'drop table ' || v_table_name;
 EXECUTE v_exec;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 delete from bbs_board where board_name =  v_table_name;
 GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
@@ -1910,7 +2277,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DeleteBlockList"(v_char_id integer, v_target_char_name varchar(50))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1924,7 +2293,7 @@ IF v_target_char_id > 0 THEN
   IF NOT v_rowcount = 1 THEN
     RAISE EXCEPTION '%', 'Cannot find delete blocklist: char id = [%d], target name[%s]';
   ELSE
-    PERFORM v_target_char_id;
+    RETURN v_target_char_id;
   END IF;
 ELSE
   RAISE EXCEPTION '%', 'Cannot find delete blocklist: char id = [%d], target naem[%s]';
@@ -1934,7 +2303,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DeleteCastleIncome"(v_castle_id integer, v_item_type integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1946,20 +2317,24 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DeleteCastleWar"(v_pledge_id integer, v_castle_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
 BEGIN
 Delete from castle_war where pledge_id = v_pledge_id and castle_id = v_castle_id;
 GET DIAGNOSTICS v_rowcount = ROW_COUNT;
-PERFORM v_rowcount;
+RETURN v_rowcount;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DeleteChar"(v_char_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -1978,8 +2353,10 @@ SET account_id = -1
 , char_name = v_backup_char_name
 , pledge_id = 0
 WHERE char_id = v_char_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 INSERT INTO user_deleted
 (char_id, delete_date) VALUES (v_char_id, now());
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 RETURN QUERY SELECT item_id FROM user_item  WHERE char_id = v_char_id;
 IF v_original_account_id > 0 THEN
   PERFORM "lin2world"."lin_InsertUserHistory"(v_original_char_name, v_char_id, 2, v_original_account_name, v_create_date);
@@ -1988,7 +2365,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DeleteCharClearPledge"(v_char_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2020,7 +2399,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DeleteFriends"(v_char_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2028,24 +2409,29 @@ BEGIN
 RETURN QUERY SELECT friend_char_id FROM user_friend WHERE char_id = v_char_id;
 DELETE FROM user_friend
 WHERE char_id = v_char_id OR friend_char_id = v_char_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DeleteItem"(v_item_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
 BEGIN
 DELETE FROM user_item WHERE item_id=v_item_id;
 GET DIAGNOSTICS v_rowcount = ROW_COUNT;
-PERFORM v_rowcount;
+RETURN v_rowcount;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DeleteMacro"(v_macro_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2059,7 +2445,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DeleteMail"(v_char_id integer, v_mail_id integer, v_mailbox_type integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2070,19 +2458,23 @@ WHERE mail_id = v_mail_id AND
 	receiver_id = v_char_id AND
 	mailbox_type = v_mailbox_type AND
 	deleted = 0;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 IF v_rowcount = 0 THEN
   UPDATE user_mail_sender
 	SET deleted = 1
 	WHERE mail_id = v_mail_id AND
 		sender_id = v_char_id AND
 		mailbox_type = v_mailbox_type;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DeleteMasterRelatedCastleWar"(v_pledge_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2091,6 +2483,7 @@ IF EXISTS(SELECT * FROM castle_war WHERE pledge_id = v_pledge_id) THEN
   DELETE  
 	FROM castle_war  
 	WHERE pledge_id = v_pledge_id;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 ELSE
   RAISE EXCEPTION '%', 'pledge id is not exist in castle_war.[%d]';
 END IF;
@@ -2099,7 +2492,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DeleteMercenary"(v_residence_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2113,7 +2508,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DeleteNotOwnedItem"()
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2136,7 +2533,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DeletePet"(v_pet_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2148,7 +2547,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DeletePledge"(v_pledge_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2156,15 +2557,19 @@ BEGIN
 DELETE
 FROM Pledge
 WHERE pledge_id = v_pledge_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 UPDATE user_data
 SET pledge_id = 0
 WHERE pledge_id = v_pledge_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DeletePledgeContribution"(v_residence_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2176,7 +2581,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DeletePreviousOlympiadPoint"(v_char_id integer, v_previous_olympiad_point integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2186,25 +2593,31 @@ SET previous_point = 0
 WHERE 
 char_id = v_char_id
 AND previous_point = v_previous_olympiad_point;
-PERFORM v_rowcount;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+RETURN v_rowcount;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DeleteResidenceGuard"(v_x integer, v_y integer, v_z integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
 BEGIN
 DELETE FROM residence_guard
 WHERE x = v_x AND y = v_y AND z = v_z;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DeleteSiegeAgitPledge"(v_agit_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2216,10 +2629,14 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DeleteSubJob"(v_char_id integer, v_subjob_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
+  v_ret__ integer;
   v_goto__ integer := 0;
   v_ret integer;
 BEGIN
@@ -2227,24 +2644,39 @@ BEGIN
 WHILE 1 = 1 LOOP
   IF v_goto__ = 0 THEN
     v_ret := 0;
-    DELETE FROM shortcut_data WHERE char_id =  v_char_id AND subjob_id = v_subjob_id;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      DELETE FROM shortcut_data WHERE char_id =  v_char_id AND subjob_id = v_subjob_id;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       BEGIN
         v_goto__ := 1;
         CONTINUE goto_dispatch;
       END;
     END IF;
-    DELETE FROM user_henna WHERE char_id =  v_char_id AND subjob_id = v_subjob_id;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      DELETE FROM user_henna WHERE char_id =  v_char_id AND subjob_id = v_subjob_id;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       BEGIN
         v_goto__ := 1;
         CONTINUE goto_dispatch;
       END;
     END IF;
-    DELETE FROM user_skill WHERE char_id =  v_char_id AND subjob_id = v_subjob_id;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      DELETE FROM user_skill WHERE char_id =  v_char_id AND subjob_id = v_subjob_id;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       BEGIN
         v_goto__ := 1;
@@ -2252,14 +2684,29 @@ WHILE 1 = 1 LOOP
       END;
     END IF;
     IF v_subjob_id = 1 THEN
-      UPDATE user_data SET subjob1_class = -1 WHERE char_id = v_char_id;
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        UPDATE user_data SET subjob1_class = -1 WHERE char_id = v_char_id;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
     ELSIF v_subjob_id = 2 THEN
-      UPDATE user_data SET subjob1_class = -1 WHERE char_id = v_char_id;
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        UPDATE user_data SET subjob1_class = -1 WHERE char_id = v_char_id;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
     ELSIF v_subjob_id = 3 THEN
-      UPDATE user_data SET subjob1_class = -1 WHERE char_id = v_char_id;
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        UPDATE user_data SET subjob1_class = -1 WHERE char_id = v_char_id;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
     END IF;
     IF v_error <> 0 OR v_rowcount <> 1 THEN -- update, insert check
       v_ret := 0;
@@ -2268,8 +2715,14 @@ WHILE 1 = 1 LOOP
         CONTINUE goto_dispatch;
       END;
     END IF;
-    DELETE FROM user_subjob
+    BEGIN
+      DELETE FROM user_subjob
 WHERE char_id = v_char_id AND subjob_id = v_subjob_id;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error = 0 AND v_rowcount = 1 THEN -- update, insert check
       v_ret := 1;
     ELSE
@@ -2283,22 +2736,30 @@ WHERE char_id = v_char_id AND subjob_id = v_subjob_id;
   IF v_goto__ = 1 THEN
     IF v_ret<> 0 THEN
     ELSE
-      RAISE EXCEPTION ';
-      rollback';
+      v_rollback__ := true;
     END IF;
-    PERFORM v_ret;
+    v_ret__ := v_ret;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = coalesce(v_ret__::text, '');
+    END IF;
+    RETURN v_ret__;
     BEGIN
       EXIT goto_dispatch;
     END;
   END IF;
   EXIT goto_dispatch;
 END LOOP;
+  IF v_rollback__ THEN
+    RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = '0';
+  END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DeleteSubJobSkill"(v_char_id integer, v_subjob_id integer, v_skill_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2310,7 +2771,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DeleteSurrenderWar"(v_war_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2322,7 +2785,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DeleteTeamBattleAgitMember"(v_agit_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2334,7 +2799,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DeleteTeamBattleAgitPledge"(v_agit_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2346,7 +2813,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DelIntervalAnnounce"(v_ninterval integer, v_nannounceid integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2362,7 +2831,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DelLoginAnnounce"(v_announce_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2374,7 +2845,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DelMonRaceTicket"(v_item_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2386,7 +2859,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DelPledgeCrest"(v_crest_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2398,7 +2873,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DelProhibit"(v_char_name varchar(50), v_noption integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2406,16 +2883,20 @@ BEGIN
 IF v_noption = 2 THEN
   delete from  user_prohibit 
 	where  char_name = v_char_name;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 ELSIF v_noption = 4 THEN
   delete from  user_prohibit_word 
 	where words = v_char_name;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DelRecipeInfo"(v_char_id integer, v_recipe_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2427,7 +2908,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DelSubJobHenna"(v_char_id integer, v_subjob_id integer, v_henna integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2454,7 +2937,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DepositBank"(v_olditemid integer, v_namount integer, v_warehouse integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2463,6 +2948,7 @@ BEGIN
 IF v_namount > 0 THEN
   insert into user_item (char_id, item_type, amount, enchant, eroded, bless, ident, wished, warehouse)
 	select char_id, item_type, v_namount, enchant, eroded, bless, ident, wished, v_warehouse from user_item where item_id = v_olditemid;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   v_newitemid := lastval();
   update user_item set amount = amount - v_namount where item_id = v_olditemid;
   GET DIAGNOSTICS v_rowcount = ROW_COUNT;
@@ -2474,7 +2960,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DisableChar"(v_char_name varchar(50))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2486,18 +2974,28 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DismissAlliance"(v_alliance_id integer, v_master_pledge_id integer, v_dismiss_time integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
+  v_ret__ integer;
   v_goto__ integer := 0;
   v_result integer;
 BEGIN
 <<goto_dispatch>>
 WHILE 1 = 1 LOOP
   IF v_goto__ = 0 THEN
-    DELETE FROM alliance
+    BEGIN
+      DELETE FROM alliance
 WHERE id = v_alliance_id;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error = 0 AND v_rowcount = 1 THEN
       v_result := 1;
     ELSE
@@ -2507,9 +3005,15 @@ WHERE id = v_alliance_id;
         CONTINUE goto_dispatch;
       END;
     END IF;
-    UPDATE pledge
+    BEGIN
+      UPDATE pledge
 SET alliance_dismiss_time = v_dismiss_time
 WHERE pledge_id = v_master_pledge_id;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error = 0 AND v_rowcount = 1 THEN
       v_result := 1;
     ELSE
@@ -2522,25 +3026,38 @@ WHERE pledge_id = v_master_pledge_id;
   END IF;
   IF v_goto__ = 1 THEN
     IF v_result <> 0 THEN
-      UPDATE pledge SET alliance_id = 0 WHERE alliance_id = v_alliance_id;
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        UPDATE pledge SET alliance_id = 0 WHERE alliance_id = v_alliance_id;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
     ELSE
-      RAISE EXCEPTION ';
-      rollback';
+      v_rollback__ := true;
     END IF;
-    PERFORM v_result;
+    v_ret__ := v_result;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = coalesce(v_ret__::text, '');
+    END IF;
+    RETURN v_ret__;
     BEGIN
       EXIT goto_dispatch;
     END;
   END IF;
   EXIT goto_dispatch;
 END LOOP;
+  IF v_rollback__ THEN
+    RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = '0';
+  END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_DropItem"(v_char_id integer, v_item_id integer, v_amount integer, v_stackable smallint, v_unequip_position smallint)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2608,6 +3125,7 @@ IF (v_stackable = 1) THEN
     INSERT INTO user_item 
 			(char_id , item_type , amount , enchant , eroded , bless , ident , wished , warehouse) 
 			SELECT 0, item_type, v_amount, enchant, eroded, bless, ident, wished, warehouse FROM user_item WHERE  char_id = v_char_id AND item_id = v_item_id AND warehouse = 0;
+    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
     v_item_id_new := lastval();
   END IF;
   RETURN QUERY SELECT char_id, item_id, amount FROM user_item WHERE item_id IN  (v_item_id, v_item_id_new );
@@ -2620,7 +3138,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_EnableChar"(v_char_name varchar(50), v_account_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2636,7 +3156,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_EnableChar2"(v_char_id integer, v_account_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2652,7 +3174,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."Lin_EnchantItem"(v_char_id integer, v_item_id integer, v_target_item_id integer, v_nenchantnum integer, v_bzeordelete integer DEFAULT 0)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2677,7 +3201,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_Err"()
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2687,12 +3213,15 @@ set ui.char_id = et.actor
 from user_item as ui inner join err_table as et
 on ui.item_id = et.etc_num5
 where ui.char_id > 1000 and etc_num5 is not null;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_Err2"()
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2717,6 +3246,7 @@ WHILE (CASE WHEN FOUND THEN 0 ELSE -1 END) = 0 LOOP
   WHILE (CASE WHEN FOUND THEN 0 ELSE -1 END) = 0 LOOP
     insert into user_skill ( char_id, skill_id, skill_lev, to_end_time )
 		values ( v_char_id, v_skill_id , 1, 0 );
+    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
     FETCH skill_cursor
 		into v_skill_class, v_skill_lev, v_skill_id;
   END LOOP;
@@ -2729,7 +3259,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ErrItem"()
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2739,25 +3271,36 @@ set ui.char_id = et.actor
 from user_item as ui inner join err_item_5 as et
 on ui.char_id = et.etc_num5
 where warehouse = 0;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_EstablishFriendship"(v_char_id integer, v_char_name VARCHAR(50), v_friend_char_id integer, v_friend_char_name VARCHAR(50))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
+  v_ret__ integer;
   v_goto__ integer := 0;
   v_ret integer;
 BEGIN
 <<goto_dispatch>>
 WHILE 1 = 1 LOOP
   IF v_goto__ = 0 THEN
-    INSERT INTO user_friend
+    BEGIN
+      INSERT INTO user_friend
 (char_id, friend_char_id, friend_char_name)
 VALUES
 (v_char_id, v_friend_char_id, v_friend_char_name);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 OR v_rowcount <> 1 THEN
       v_ret := 0;
       BEGIN
@@ -2765,10 +3308,16 @@ VALUES
         CONTINUE goto_dispatch;
       END;
     END IF;
-    INSERT INTO user_friend
+    BEGIN
+      INSERT INTO user_friend
 (char_id, friend_char_id, friend_char_name)
 VALUES
 (v_friend_char_id, v_char_id, v_char_name);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error = 0 AND v_rowcount = 1 THEN
       v_ret := 1;
     ELSE
@@ -2782,22 +3331,30 @@ VALUES
   IF v_goto__ = 1 THEN
     IF v_ret <> 0 THEN
     ELSE
-      RAISE EXCEPTION ';
-      rollback';
+      v_rollback__ := true;
     END IF;
-    PERFORM v_ret;
+    v_ret__ := v_ret;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = coalesce(v_ret__::text, '');
+    END IF;
+    RETURN v_ret__;
     BEGIN
       EXIT goto_dispatch;
     END;
   END IF;
   EXIT goto_dispatch;
 END LOOP;
+  IF v_rollback__ THEN
+    RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = '0';
+  END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_EventChangeGender"(v_world_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2805,19 +3362,25 @@ DECLARE
 BEGIN
 v_sql := 'update user_data' || ' set' || ' 	gender = gender ^ 1,' || ' 	face_index = 0,' || ' 	hair_shape_index = 0,' || ' 	hair_color_index = 0' || ' where char_name in (' || '	select character from openrowset (''sqloledb'', ''127.0.0.1'';''sa'';''l2off'',' || '	''select character from L2EventDB.dbo.ChangeGenderResult where ServerNumber = ' || cast(v_world_id as varchar) || '''))';
 EXECUTE v_sql;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_FinishPledgeWar"(v_by_timeout integer, v_winner_pledge_id integer, v_loser_pledge_id integer, v_war_id integer, v_war_end_time integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
+  v_ret__ integer;
   v_ret integer;
 BEGIN
 IF v_by_timeout = 0 THEN
-  UPDATE Pledge_War
+  BEGIN
+    UPDATE Pledge_War
 	SET status = 3,	-- WAR_END_NORMAL
 	winner = v_winner_pledge_id,
 	winner_name = (SELECT name FROM Pledge WHERE pledge_id = v_winner_pledge_id),
@@ -2826,19 +3389,30 @@ IF v_by_timeout = 0 THEN
 	id = v_war_id
 	AND
 	status = 0;
+    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    v_error := 0;
+  EXCEPTION WHEN OTHERS THEN
+    v_error := 1;
+  END;
   IF v_error = 0 AND v_rowcount = 1 THEN
     v_ret := v_war_id;
   ELSE
     v_ret := 0;
   END IF;
 ELSE
-  UPDATE Pledge_War
+  BEGIN
+    UPDATE Pledge_War
 	SET status = 4,	-- WAR_END_TIMEOUT
 	end_time = v_war_end_time
 	WHERE
 	id = v_war_id
 	AND
 	status = 0;
+    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    v_error := 0;
+  EXCEPTION WHEN OTHERS THEN
+    v_error := 1;
+  END;
   IF v_error = 0 AND v_rowcount = 1 THEN
     v_ret := v_war_id;
   ELSE
@@ -2847,16 +3421,24 @@ ELSE
 END IF;
 IF v_ret<> 0 THEN
 ELSE
-  RAISE EXCEPTION ';
-  rollback';
+  v_rollback__ := true;
 END IF;
-PERFORM v_ret;
+v_ret__ := v_ret;
+IF v_rollback__ THEN
+  RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = coalesce(v_ret__::text, '');
+END IF;
+RETURN v_ret__;
+  IF v_rollback__ THEN
+    RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = '0';
+  END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_FlushItemName"()
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2867,7 +3449,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_FlushQuestName"()
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2878,7 +3462,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_FlushSkillName"()
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2889,7 +3475,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetAgitAdena"(v_agit_id integer, v_auction_id integer, v_reason integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2903,7 +3491,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetAgitBid"(v_auction_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2913,7 +3503,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetAgitBidOne"(v_auction_id integer, v_pledge_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2929,7 +3521,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetAgitList"()
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2944,7 +3538,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetAllCastleSiege"(v_pledge_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2964,7 +3560,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetAllGroupPoint"()
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2975,7 +3573,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetAllHeroes"()
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2985,7 +3585,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetAllMemberPledge"(v_alliance_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -2995,7 +3597,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetAllNobless"()
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3005,7 +3609,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetAquireSkill"(v_char_id integer, v_subjob_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3015,7 +3621,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetBbsallList"(v_npage integer, v_nlinesperpage integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3047,7 +3655,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetBBSBoard"(v_board_id integer, v_board_pagesize integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3058,12 +3668,15 @@ BEGIN
 SELECT board_name INTO v_table_name from bbs_board  where board_id = v_board_id;
 v_exec := 'select ''' || v_table_name || ''' , (count(id) / ' || str(v_board_pagesize) || ')+1 from ' || v_table_name || ' (nolock)';
 EXECUTE v_exec;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetBbsTGSList"(v_npage integer, v_nlinesperpage integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3099,7 +3712,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetBlockCount"(v_char_id integer, v_block_target_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3112,7 +3727,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetBookMark"(v_char_id integer, v_bookmark_name varchar(50))
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3122,7 +3739,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetBuilderAccount"(v_account_name varchar(50))
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3132,7 +3751,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetCastleList"()
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3165,7 +3786,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetCharByAccountId"(v_account_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3177,7 +3800,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetContributionRelatedPledge"(v_residence_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3187,7 +3812,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetContributionWinnerPledge"(v_agit_id integer, v_register_only integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3224,7 +3851,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetDBIDByCharName"(v_char_name varchar(50))
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3234,7 +3863,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetDbRelatedCounts"()
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3248,7 +3879,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetDefaultBuilder"(v_account_name varchar(50))
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3258,7 +3891,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetExpBySubjob"(v_char_id integer, v_subjob_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3274,7 +3909,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetGroupPoint"(v_group_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3284,7 +3921,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetHeroByClassId"(v_class_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3299,7 +3938,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetHeroById"(v_char_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3354,7 +3995,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetInitBoard"()
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3371,7 +4014,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetIntervalAnnounce"()
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3381,7 +4026,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetItem"(v_char_id integer, v_item_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3418,7 +4065,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetItemAmount"(v_item_type integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3432,7 +4081,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetItemData"(v_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3442,7 +4093,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetItemType"(v_item_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3452,7 +4105,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetListBookMark"(v_char_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3462,7 +4117,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetLoginAnnounce"()
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3472,7 +4129,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetMacro"(v_char_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3487,7 +4146,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetMacroCount"(v_char_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3497,7 +4158,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetMail"(v_char_id integer, v_mail_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3509,6 +4172,7 @@ WHERE mail_id = v_mail_id
 AND receiver_id = v_char_id
 AND read_status = 0
 AND deleted = 0;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 RETURN QUERY SELECT
 	m.id, s.sender_id, s.sender_name, s.receiver_name_list, m.title, m.content, (extract(epoch from (cast(s.send_date as timestamp) - cast('1970/1/1 0:0:0' as timestamp)))::bigint / 1), s.mail_type
 FROM user_mail m , user_mail_sender s
@@ -3518,7 +4182,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetMailCount"(v_char_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3554,7 +4220,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetMailList"(v_char_id integer, v_mailbox_type integer, v_page integer, v_rows_per_page integer, v_search_target integer, v_keyword varchar(20))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3600,6 +4268,7 @@ IF (v_mailbox_type = 0) THEN
 	'	and r.mailbox_type = ' || cast(v_mailbox_type as varchar) || ' ' ||
 	v_search_condition || 'ORDER BY s_date DESC';
   EXECUTE v_sql;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END IF;
 IF (v_mailbox_type = 1) THEN
   IF (v_keyword != '') THEN
@@ -3627,6 +4296,7 @@ IF (v_mailbox_type = 1) THEN
 	'	and s.mailbox_type = ' || cast(v_mailbox_type as varchar) || ' ' ||
 	v_search_condition || 'ORDER BY s_date DESC';
   EXECUTE v_sql;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END IF;
 IF (v_mailbox_type = 2) THEN
   v_search_condition2 := '';
@@ -3681,6 +4351,7 @@ IF (v_mailbox_type = 2) THEN
 	v_search_condition2 || ') as R1 ' ||
 	'	ORDER BY s_date DESC';
   EXECUTE v_sql;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END IF;
 IF (v_mailbox_type = 3) THEN
   IF (v_keyword != '') THEN
@@ -3708,13 +4379,16 @@ IF (v_mailbox_type = 3) THEN
 	'	and s.mailbox_type = ' || cast(v_mailbox_type as varchar) || ' ' ||
 	v_search_condition || 'ORDER BY s_date DESC';
   EXECUTE v_sql;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetMonRaceBet"(v_bet_type integer, v_race_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3734,7 +4408,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetMonRaceResult"(v_npage integer, v_nlineperpage integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3752,7 +4428,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetMonRaceTaxSum"(v_race_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3762,7 +4440,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetMonRaceTicket"(v_item_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3789,7 +4469,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetNoblessAchievements"(v_char_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3799,7 +4481,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetNoblessById"(v_char_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3809,7 +4493,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetNoblessTop10"(v_class integer, v_season integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3822,7 +4508,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetOneMacro"(v_char_id integer, v_macro_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3837,7 +4525,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetPetitionMsg"(v_char_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3849,7 +4539,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetPledgeAdena "(v_pledge_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3859,7 +4551,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetPledgeKillDeathCount"(v_castle_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3871,7 +4565,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetPunish"(v_char_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3881,7 +4577,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetRelatedCastleSiege"(v_castle_id integer, v_pledge_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3902,7 +4600,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetSendMailCount"(v_char_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3917,7 +4617,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetShortCut"(v_char_id integer, v_subjob_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3930,7 +4632,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetSiegeRelatedAlliancePledge"(v_alliance_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3942,7 +4646,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetSSQMainEventRecord"()
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -3956,7 +4662,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetSSQStatus"()
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4024,7 +4732,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetSubJobLevel"(v_char_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4034,7 +4744,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."Lin_GetSummary"()
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4044,7 +4756,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetSurrenderWarId"(v_char_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4054,7 +4768,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetTempMail"(v_char_id integer, v_mail_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4068,7 +4784,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetUnreadMailCount"(v_char_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4082,7 +4800,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetUserDataByCharId"(v_char_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4132,7 +4852,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetUserDataByCharName"(v_char_name varchar(50))
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4145,7 +4867,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetUserLogTime"(v_char_id integer, v_log_id integer, v_log_to integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4168,7 +4892,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetWarDeclare"()
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4178,7 +4904,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_GetWearingItemList"(v_char_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4202,56 +4930,71 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_InitAllOlympiadPoint"(v_season integer, v_step integer, v_init_point integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
 BEGIN
 UPDATE user_nobless
 SET olympiad_point = v_init_point;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 UPDATE olympiad
 SET step = v_step
 WHERE season = v_season;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_InitPledgeCrest"(v_pledge_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
 BEGIN
-UPDATE Pledge SET crest_id = 0 WHERE pledge_id = v_pledge_id; -- update tuple from pledge table
+UPDATE Pledge SET crest_id = 0 WHERE pledge_id = v_pledge_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT; -- update tuple from pledge table
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_InitPledgeEmblem"(v_pledge_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
 BEGIN
-UPDATE Pledge SET emblem_id = 0 WHERE pledge_id = v_pledge_id; -- update tuple from pledge table
+UPDATE Pledge SET emblem_id = 0 WHERE pledge_id = v_pledge_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT; -- update tuple from pledge table
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_InsertAgitAdena"(v_agit_id integer, v_pledge_id integer, v_auction_id integer, v_reason integer, v_adena integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
 BEGIN
 insert into agit_adena ( agit_id, pledge_id, auction_id, reason, adena)
 values ( v_agit_id, v_pledge_id, v_auction_id, v_reason, v_adena);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_InsertIntoControlTower"(v_name VARCHAR(256), v_residence_id integer, v_control_level integer, v_hp integer, v_status integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4260,12 +5003,15 @@ INSERT INTO control_tower
 (name, residence_id, control_level, hp, status)
 VALUES
 (v_name, v_residence_id, v_control_level, v_hp, v_status);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_InsertIntoMercenary"(v_residence_id integer, v_npc_id integer, v_x integer, v_y integer, v_z integer, v_angle integer, v_hp integer, v_mp integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4278,13 +5024,16 @@ INSERT INTO mercenary
 (residence_id, npc_id, x, y, z, angle, hp, mp)  
 VALUES  
 (v_residence_id, v_npc_id, v_x, v_y, v_z, v_angle, v_hp, v_mp);
-PERFORM lastval();
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+RETURN lastval();
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_InsertIntoResidenceGuard"(v_residence_id integer, v_item_id integer, v_npc_id integer, v_guard_type integer, v_can_move integer, v_x integer, v_y integer, v_z integer, v_angle integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4293,12 +5042,15 @@ INSERT INTO residence_guard
 (residence_id, item_id, npc_id, guard_type, can_move, x, y, z, angle)
 VALUES
 (v_residence_id, v_item_id, v_npc_id, v_guard_type, v_can_move, v_x, v_y, v_z, v_angle);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_InsertIntoTeamBattleAgitMember"(v_agit_id integer, v_char_id integer, v_pledge_id integer, v_propose_time integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4307,12 +5059,15 @@ INSERT INTO team_battle_agit_member
 (agit_id, char_id, pledge_id, propose_time)
 VALUES
 (v_agit_id, v_char_id, v_pledge_id, v_propose_time);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_InsertIntoTeamBattleAgitPledge"(v_agit_id integer, v_pledge_id integer, v_propose_time integer, v_color integer, v_npc_type integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4321,12 +5076,15 @@ INSERT INTO team_battle_agit_pledge
 (agit_id, pledge_id, propose_time, color, npc_type)
 VALUES
 (v_agit_id, v_pledge_id, v_propose_time, v_color, v_npc_type);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_InsertItemName"(v_id integer, v_name varchar(50), v_desc varchar(50), v_consumetype varchar(50), v_isquest smallint DEFAULT 0)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4335,12 +5093,15 @@ INSERT INTO ItemData
 	(id, name, "desc", consumeType, IsQuest) 
 	values 
 	(v_id, v_name, v_desc, v_consumetype, v_isquest);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_InsertQuestName"(v_id integer, v_name varchar(50), v_data varchar(50))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4349,12 +5110,15 @@ INSERT INTO QuestData
 	(id, name, data) 
 	values 
 	(v_id, v_name, v_data);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_InsertSkillName"(v_id integer, v_lev integer, v_name varchar(50), v_skill_desc varchar(50), v_magic_skill integer, v_activatetype varchar(5))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4363,24 +5127,30 @@ INSERT INTO skillData
 	(id, lev, name, skill_desc, bIsMagic, activate_type) 
 	values 
 	(v_id, v_lev, v_name, v_skill_desc, v_magic_skill, v_activatetype);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_InsertUserLog"(v_char_id integer, v_log_id smallint)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
 BEGIN
 insert into user_log( char_id, log_id)
 values (v_char_id, v_log_id);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_InstallBattleCamp"(v_pledge_id integer, v_castle_id integer, v_max_hp integer, v_hp integer, v_x integer, v_y integer, v_z integer, v_type integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4389,45 +5159,64 @@ INSERT INTO object_data
 (owner_id, residence_id, max_hp, hp, x_pos, y_pos, z_pos, type)
 VALUES 
 (v_pledge_id, v_castle_id, v_max_hp, v_hp, v_x, v_y, v_z, v_type);
-PERFORM lastval();
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+RETURN lastval();
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_JoinAlliance"(v_alliance_id integer, v_member_pledge_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
   v_result integer;
 BEGIN
-UPDATE pledge
+BEGIN
+  UPDATE pledge
 SET alliance_id = v_alliance_id
 WHERE pledge_id = v_member_pledge_id;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+  v_error := 0;
+EXCEPTION WHEN OTHERS THEN
+  v_error := 1;
+END;
 IF v_error = 0 AND v_rowcount = 1 THEN
   v_result := 1;
 ELSE
   v_result := 0;
 END IF;
-PERFORM v_result;
+RETURN v_result;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_JoinPledgeMember"(v_pledge_id integer, v_member_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
+  v_ret__ integer;
   v_goto__ integer := 0;
   v_ret integer;
 BEGIN
 <<goto_dispatch>>
 WHILE 1 = 1 LOOP
   IF v_goto__ = 0 THEN
-    UPDATE user_data
+    BEGIN
+      UPDATE user_data
 SET pledge_id = v_pledge_id
 WHERE char_id = v_member_id;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error = 0 AND v_rowcount = 1 THEN
       v_ret := 1;
     ELSE
@@ -4445,22 +5234,30 @@ WHERE char_id = v_member_id;
   IF v_goto__ = 1 THEN
     IF v_ret<> 0 THEN
     ELSE
-      RAISE EXCEPTION ';
-      rollback';
+      v_rollback__ := true;
     END IF;
-    PERFORM v_ret;
+    v_ret__ := v_ret;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = coalesce(v_ret__::text, '');
+    END IF;
+    RETURN v_ret__;
     BEGIN
       EXIT goto_dispatch;
     END;
   END IF;
   EXIT goto_dispatch;
 END LOOP;
+  IF v_rollback__ THEN
+    RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = '0';
+  END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadAccount"(v_account_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4474,7 +5271,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadAgit"(v_agit_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4500,7 +5299,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadAgitDeco"(v_agit_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4510,7 +5311,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadAllAgit"()
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4520,7 +5323,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadAllAllianceId"()
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4530,7 +5335,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadAllAllianceWarData"(v_status integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4545,7 +5352,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadAllCastle"()
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4562,7 +5371,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadAlliance"(v_alliance_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4572,7 +5383,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadAllianceWar"(v_war_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4582,7 +5395,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadAllPledge"()
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4601,7 +5416,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadAllWarData"(v_status integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4616,7 +5433,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadBlockList"(v_char_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4626,7 +5445,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadBuilderAccountByAccountName"(v_account_name varchar(50))
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4636,7 +5457,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadCastle"(v_id integer, v_type integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4652,7 +5475,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadCastleCrop"(v_castle_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4667,7 +5492,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadCastleWarRelatedPledge"(v_castle_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4682,7 +5509,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadControlTowerByName"(v_name VARCHAR(256))
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4694,7 +5523,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadControlTowerByResidenceId"(v_residence_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4706,7 +5537,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadDayUsedTime"(v_account_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4716,7 +5549,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadDismissReservedPledge"(v_status integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4726,7 +5561,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadDoor"(v_name varchar(50))
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4736,7 +5573,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadFriends"(v_char_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4748,7 +5587,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadHenna"(v_char_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4758,7 +5599,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadItemByItemId"(v_item_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4768,7 +5611,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadItems"(v_char_id integer, v_warehouse integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4782,7 +5627,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadLastLogout"(v_char_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4795,7 +5642,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadLastTaxUpdate"()
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4812,7 +5661,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadLottoGame"()
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4836,7 +5687,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadLottoItems"(v_round integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4849,7 +5702,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadManorInfo"(v_manor_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4868,7 +5723,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadManorSeed"(v_manor_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4885,7 +5742,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadManorSeed_N"(v_manor_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4903,7 +5762,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadMarketPriceList"()
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4914,7 +5775,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadMercenary"(v_residence_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4926,7 +5789,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadNewbieData"()
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4937,7 +5802,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadNpcBoss"(v_npc_name varchar(50))
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4952,7 +5819,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadOlympiad"()
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4976,7 +5845,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadPet"(v_pet_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4986,7 +5857,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadPetItems"(v_pet_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -4996,7 +5869,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadPledgeAnnounce"(v_pledge_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5008,7 +5883,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadPledgeById"(v_pledgeid integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5028,7 +5905,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadPledgeByName"(v_pledgename varchar(50))
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5047,7 +5926,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadPledgeCrest"(v_crest_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5062,7 +5943,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadPledgeMember"(v_pledge_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5074,7 +5957,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadPledgeWar"(v_war_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5084,7 +5969,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadQuest"(v_char_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5111,7 +5998,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadRecipeInfo"(v_char_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5121,7 +6010,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadResidenceGuard"(v_residence_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5133,7 +6024,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadSiegeAgitPledge"(v_agit_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5143,7 +6036,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadSociality"(v_char_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5157,7 +6052,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadSSQJoinInfo"(v_round_number integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5176,7 +6073,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadSSQSystemInfo"()
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5189,7 +6088,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadSSQTopPointUser"(v_ssq_round integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5200,7 +6101,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadSSQUserInfo"(v_char_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5215,7 +6118,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadTeamBattleAgitMember"(v_agit_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5225,7 +6130,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadTeamBattleAgitPledge"(v_agit_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5235,7 +6142,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadTeamBattleAgitStatus"(v_agit_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5245,7 +6154,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_LoadTimeAttackRecord"(v_ssq_round integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5257,7 +6168,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_MakeBBSBoard"(v_board_name varchar(20), v_board_desc varchar(50))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5267,9 +6180,9 @@ DECLARE
 BEGIN
 v_table_name := 'bbs_' || v_board_name;
 SELECT count(*) INTO v_ncount from sysobjects  where name = v_table_name;
-PERFORM v_ncount;
+RETURN v_ncount;
 IF v_ncount = 0 THEN
-  v_exec := 'CREATE TABLE dbo.' || v_table_name || '(' || chr(13);
+  v_exec := 'CREATE TABLE ' || v_table_name || '(' || chr(13);
   v_exec := v_exec || ' id int IDENTITY (1,1) NOT NULL, ' || chr(13);
   v_exec := v_exec || ' title nvarchar(100) NULL, ' || chr(13);
   v_exec := v_exec || ' contents nvarchar(3000) NULL, ' || chr(13);
@@ -5277,16 +6190,19 @@ IF v_ncount = 0 THEN
   v_exec := v_exec || ' cdate datetime NOT NULL, ' || chr(13);
   v_exec := v_exec || ' nread int NOT NULL)  ' || chr(13);
   EXECUTE v_exec;
-  v_exec := 'ALTER TABLE dbo.' || v_table_name || ' WITH NOCHECK ADD' || chr(13);
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+  v_exec := 'ALTER TABLE ' || v_table_name || '  ADD' || chr(13);
   v_exec := v_exec || 'CONSTRAINT PK_' || v_table_name || ' PRIMARY KEY CLUSTERED' || chr(13);
   v_exec := v_exec || '( ' || chr(13);
   v_exec := v_exec || 'id ' || chr(13);
   v_exec := v_exec || ')' || chr(13);
   EXECUTE v_exec;
-  v_exec := 'ALTER TABLE dbo.' || v_table_name || ' WITH NOCHECK ADD' || chr(13);
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+  v_exec := 'ALTER TABLE ' || v_table_name || '  ADD' || chr(13);
   v_exec := v_exec || 'CONSTRAINT DF_' || v_table_name || '_cdate DEFAULT getdate() FOR cdate, ' || chr(13);
   v_exec := v_exec || 'CONSTRAINT DF_' || v_table_name || '_nread DEFAULT 0 FOR nread ' || chr(13);
   EXECUTE v_exec;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   insert into bbs_board(board_name, board_desc) values(v_table_name, v_board_desc);
   GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END IF;
@@ -5295,7 +6211,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_MakeDailyWorldSnap"(v_db_server varchar(30), v_user_id varchar(30), v_user_pass varchar(30), v_worldid integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5322,7 +6240,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."LIN_MakeNewBlankItem"()
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5330,42 +6250,55 @@ DECLARE
 BEGIN
 insert into user_item (char_id, item_type, amount, enchant, eroded, bless, ident, wished, warehouse)
 values(0,0,0,0,0,0,0,0,0);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 v_newitemid := lastval();
-PERFORM v_newitemid;
+RETURN v_newitemid;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_MakeSnapTable"()
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
   v_sql varchar(4000);
 BEGIN
-v_sql := 'if exists (select * from dbo.sysobjects where id = object_id(N''[dbo].[tmp_user_item]'') and objectproperty(id, N''IsUserTable'') = 1)' || ' begin' || ' drop table dbo.tmp_user_item' || ' end';
+v_sql := 'if exists (select * from sysobjects where id = object_id(N''"tmp_user_item"'') and objectproperty(id, N''IsUserTable'') = 1)' || ' begin' || ' drop table tmp_user_item' || ' end';
 EXECUTE v_sql;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 v_sql := 'select item_id, char_id, item_type, amount, enchant, warehouse ' || 'into tmp_user_item from user_item (nolock) where char_id > 0';
 EXECUTE v_sql;
-v_sql := 'if exists (select * from dbo.sysobjects where id = object_id(N''[dbo].[tmp_user_data]'') and objectproperty(id, N''IsUserTable'') = 1)' || ' begin' || ' drop table dbo.tmp_user_data' || ' end';
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+v_sql := 'if exists (select * from sysobjects where id = object_id(N''"tmp_user_data"'') and objectproperty(id, N''IsUserTable'') = 1)' || ' begin' || ' drop table tmp_user_data' || ' end';
 EXECUTE v_sql;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 v_sql := 'select char_name, char_id, account_name, account_id, pledge_id, builder, ' || ' gender, race, class, world, SP, EXP, Lev, align, PK, PKpardon, Duel, create_date, ' || ' login, logout, nickname, max_hp, max_mp, use_time, drop_exp, ' || ' cp, max_cp, subjob_id, subjob0_class, subjob1_class, subjob2_class, subjob3_class '		-- add by btwinuni 2005-09-29
 	|| ' into tmp_user_data from user_data (nolock)';
 EXECUTE v_sql;
-v_sql := 'if exists (select * from dbo.sysobjects where id = object_id(N''[dbo].[tmp_pledge]'') and objectproperty(id, N''IsUserTable'') = 1)' || ' begin' || ' drop table dbo.tmp_pledge' || ' end';
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+v_sql := 'if exists (select * from sysobjects where id = object_id(N''"tmp_pledge"'') and objectproperty(id, N''IsUserTable'') = 1)' || ' begin' || ' drop table tmp_pledge' || ' end';
 EXECUTE v_sql;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 v_sql := 'select pledge_id, ruler_id, name, alliance_id, root_name_value, name_value, oust_time, skill_level,' || ' castle_id, agit_id, rank, status, is_guilty, dismiss_reserved_time' || ' into tmp_pledge from pledge (nolock)';
 EXECUTE v_sql;
-v_sql := 'if exists (select * from dbo.sysobjects where id = object_id(N''[dbo].[tmp_user_nobless]'') and objectproperty(id, N''IsUserTable'') = 1)' || ' begin' || ' drop table dbo.tmp_user_nobless' || ' end';
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+v_sql := 'if exists (select * from sysobjects where id = object_id(N''"tmp_user_nobless"'') and objectproperty(id, N''IsUserTable'') = 1)' || ' begin' || ' drop table tmp_user_nobless' || ' end';
 EXECUTE v_sql;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 v_sql := 'select char_id, nobless_type, hero_type, win_count, previous_point, olympiad_point, match_count, words' || ' into tmp_user_nobless from user_nobless (nolock)';
 EXECUTE v_sql;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ManageUserNameReserved"(v_option integer, v_char_name varchar(50), v_account_id integer, v_used integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5379,6 +6312,7 @@ IF ( v_option = 0 ) THEN
   END IF;
   insert into user_name_reserved ( char_name, account_id, used )
 	values ( v_char_name, v_account_id, v_used );
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END IF;
 IF ( v_option = 1 ) THEN
   delete from user_name_reserved where char_name = v_char_name;
@@ -5389,7 +6323,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ManBookMark"(v_option integer, v_char_id integer, v_bookmark_id integer DEFAULT 0, v_bookmark_name varchar(50) DEFAULT '', v_x_loc integer DEFAULT 0, v_y_loc integer DEFAULT 0, v_z_loc integer DEFAULT 0)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5403,6 +6339,7 @@ IF ( v_option = 1 ) THEN
   END IF;
   insert into bookmark ( char_id, name, world, x, y, z )
 	values ( v_char_id, v_bookmark_name, 0, v_x_loc, v_y_loc, v_z_loc );
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END IF;
 IF ( v_option = 2 ) THEN
   RETURN QUERY select bookmarkid, name, x, y, z from bookmark  where char_id = v_char_id order by name asc;
@@ -5418,7 +6355,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ModChar"(v_sp integer, v_exp integer, v_level integer, v_align integer, v_pk integer, v_pkpardon integer, v_duel integer, v_char_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5430,7 +6369,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ModChar2"(v_gender integer, v_race integer, v_class integer, v_face_index integer, v_hair_shape_index integer, v_hair_color_index integer, v_char_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5442,7 +6383,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ModChar3"(v_sp integer, v_exp integer, v_level integer, v_align integer, v_pk integer, v_pkpardon integer, v_duel integer, v_char_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5456,12 +6399,15 @@ update user_data set
 	duel = duel + v_duel,
 	lev = v_level 
 where char_id = v_char_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ModifyAllianceName"(v_alliance_name varchar(50), v_alliance_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5473,7 +6419,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ModifyPledgeName"(v_pledge_name varchar(50), v_pledge_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5485,7 +6433,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SendMailToReceiver"(v_mail_id integer, v_receiver_name varchar(50))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5501,13 +6451,16 @@ IF (v_receiver_id > 0) THEN
 	(mail_id, receiver_id, receiver_name)
 	VALUES 
 	(v_mail_id, v_receiver_id, v_receiver_name);
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ModifySendTempMail"(v_char_id integer, v_mail_id integer, v_receiver_name_list varchar(250), v_title varchar(200), v_content varchar(4000))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5527,6 +6480,7 @@ SET title = v_title,
 	content = v_content,
 	created_date = now()
 WHERE id = v_mail_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 UPDATE user_mail_sender
 SET receiver_name_list = v_receiver_name_list,
 	send_date = now(),
@@ -5534,6 +6488,7 @@ SET receiver_name_list = v_receiver_name_list,
 WHERE 
 	mail_id = v_mail_id AND 
 	sender_id = v_char_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 SELECT mail_type INTO v_mail_type FROM user_mail_sender WHERE mail_id = v_mail_id;
 IF v_mail_type = 1 THEN
   OPEN name_cursor;
@@ -5561,7 +6516,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ModifyTempMail"(v_char_id integer, v_mail_id integer, v_receiver_name_list varchar(250), v_title varchar(200), v_content varchar(4000))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5571,18 +6528,22 @@ SET title = v_title,
 	content = v_content,
 	created_date = now()
 WHERE id = v_mail_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 UPDATE user_mail_sender
 SET receiver_name_list = v_receiver_name_list,
 	send_date = now()
 WHERE 
 	mail_id = v_mail_id AND 
 	sender_id = v_char_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ModItemOwner"(v_item_id integer, v_new_char_id integer, v_new_warehouse integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5594,7 +6555,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ModOlympiadPoint"(v_char_id integer, v_previous_point integer, v_olympiad_point integer, v_mod_type integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5631,12 +6594,15 @@ update user_nobless
 set previous_point = v_new_previous_point,
 	olympiad_point = v_new_olympiad_point
 where char_id = v_char_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ModSubJobAbility"(v_char_id integer, v_subjob_id integer, v_sp integer, v_exp integer, v_lev integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5648,7 +6614,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ModSubJobAbilityAbsolutely"(v_char_id integer, v_subjob_id integer, v_sp integer, v_exp integer, v_lev integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5660,7 +6628,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ModSubJobClass"(v_char_id integer, v_subjob_id integer, v_class integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5669,12 +6639,15 @@ BEGIN
 v_sql := 'update user_data ' || ' set subjob' || cast(v_subjob_id as varchar) || '_class = ' || cast(v_class as varchar)
 	|| ' where char_id = ' || cast(v_char_id as varchar);
 EXECUTE v_sql;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_MoveCharacter"(v_player_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5693,7 +6666,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_MoveCharClear"(v_world_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5705,6 +6680,7 @@ WHERE old_world_id = v_world_id;
 BEGIN
 update user_data set account_id = -3
 where char_id in ( select old_char_id from req_charmove  where old_world_id = v_world_id );
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 OPEN move_cursor;
 FETCH move_cursor  
 INTO v_old_char_id, v_old_char_name;
@@ -5719,7 +6695,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_MoveCharCopyChar"(v_world_id varchar(5))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5729,12 +6707,15 @@ BEGIN
 v_conn_str := '127.0.0.1' || v_world_id || ''';''sa'';''l2off';
 v_sql := ' insert into req_charmove ( old_char_name, old_char_id, account_name, account_id,  old_world_id, new_world_id, new_char_name ) select R1.char_name, char_id, account_name, account_id, ' || v_world_id || ' , 100, R1.char_name + ''-' || v_world_id || '''   from ( select * from ' || ' OPENROWSET ( ''SQLOLEDB'', ''' || v_conn_str || ''', '' select char_id, char_name, account_id, account_name from lin2world.dbo.user_data (nolock)  '' ) )  as R1 ' || ' left join ( select * from req_char (nolock) where server_id = ' || v_world_id || ' ) as R2 ' || ' on R1.char_name = R2.char_name ' || ' where server_id is not null ';
 EXECUTE v_sql;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_MoveCharCopyPledge"(v_world_id varchar(5))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5744,12 +6725,15 @@ BEGIN
 v_conn_str := '127.0.0.1' || v_world_id || ''';''sa'';''l2off';
 v_sql := ' insert into req_charmove ( old_char_name, old_char_id, account_name, account_id,  old_world_id, new_world_id, new_char_name ) select R1.char_name, char_id, account_name, account_id, ' || v_world_id || ' , 100, R1.char_name + ''-' || v_world_id || '''   from ( select * from ' || ' OPENROWSET ( ''SQLOLEDB'', ''' || v_conn_str || ''', '' select pledge_id, char_id, char_name, account_id, account_name from lin2world.dbo.user_data (nolock) where account_id > 0  '' ) )  as R1 ' || ' left join ( select * from req_pledge (nolock) where server_id = ' || v_world_id || ' ) as R2 ' || ' on R1.pledge_id = R2.pledge_id ' || ' where server_id is not null ';
 EXECUTE v_sql;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_MoveCharPlg"(v_world_id varchar(5))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5759,51 +6743,69 @@ BEGIN
 v_conn_str := '127.0.0.1' || v_world_id || ''';''sa'';''l2off';
 v_sql := ' insert into pledge ( old_world_id, old_pledge_id,  old_ruler_id, ruler_id, name, alliance_id, challenge_time, root_name_value, now_war_id, oust_time, skill_level, castle_id, agit_id, rank, name_value, status, private_flag, crest_id, is_guilty, dismiss_reserved_time, alliance_ousted_time, alliance_withdraw_time, alliance_dismiss_time )  ' || ' select ' || v_world_id || '  , R1.pledge_id, ruler_id, 0, name + ''-' || v_world_id || ''' , 0, 0, 0, 0 ,0 ,0 , 0, 0, 0, name_value, 0, 0, 0, 0, 0, 0, 0, 0  from ( select * from ' || ' OPENROWSET ( ''SQLOLEDB'', ''' || v_conn_str || ''', '' select * from lin2world.dbo.pledge (nolock)  '' ) )  as R1 ' || ' left join ( select * from req_pledge (nolock) where server_id = ' || v_world_id || ' ) as R2 ' || ' on R1.pledge_id = R2.pledge_id ' || ' where server_id is not null ';
 EXECUTE v_sql;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_MoveCharSvr"(v_old_world_id integer, v_new_world_id integer, v_conn_str varchar(100))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
   v_sql varchar(4000);
 BEGIN
 v_sql := ' insert into user_data ( ' || ' char_name, pledge_id, account_name, account_id, builder, gender, race, class, world, xloc, yloc, zloc,  ' || ' IsInVehicle, HP, MP, SP, Exp, Lev, align, PK, PKpardon, Duel, ST_underware, ST_right_ear, ST_left_ear, ' || ' ST_neck, ST_right_finger, ST_left_finger, ST_head, ST_right_hand, ST_left_hand, ST_gloves, ST_chest,  ' || ' ST_feet, ST_back, ST_both_hand, ST_legs, create_date, login, logout, quest_flag, power_flag, max_hp, max_mp, ' || ' quest_memo, face_index, hair_color_index,  hair_shape_index, use_time, drop_exp,  ' || ' surrender_war_id, pledge_withdraw_time, pledge_ousted_time, pledge_leave_status, pledge_leave_time, ' || ' pledge_dismiss_time , old_pledge_id, old_char_id ' || ' ) ' || ' select R2.new_char_name, 0, account_name, R1.account_id, builder, gender, race, class, world, xloc, yloc, zloc,  ' || ' IsInVehicle, HP, MP, SP, Exp, Lev, align, PK, PKpardon, Duel, 0, 0, 0, ' || ' 0, 0, 0, 0, 0, 0, 0, 0,  ' || ' 0, 0, 0, 0,  create_date, login, logout, quest_flag, power_flag, max_hp, max_mp, ' || ' quest_memo, face_index, hair_color_index, hair_shape_index, use_time, drop_exp,  ' || ' 0, 0, 0, 0, 0, ' || '  0 , pledge_id, char_id ' || ' from ' || ' ( ' || ' select pledge_id, char_id, account_name, account_id, builder, gender, race, class, world, xloc, yloc, zloc,  ' || ' IsInVehicle, HP, MP, SP, Exp, Lev, align, PK, PKpardon, Duel, ST_underware, ST_right_ear, ST_left_ear, ' || ' ST_neck, ST_right_finger, ST_left_finger, ST_head, ST_right_hand, ST_left_hand, ST_gloves, ST_chest,  ' || ' ST_feet, ST_back, ST_both_hand, ST_legs,  create_date, login, logout, quest_flag, power_flag, max_hp, max_mp, ' || ' quest_memo, face_index, hair_color_index, hair_shape_index, use_time, drop_exp,  ' || ' surrender_war_id, pledge_withdraw_time, pledge_ousted_time, pledge_leave_status, pledge_leave_time, ' || ' pledge_dismiss_time ' || ' from ' || ' OPENROWSET ( ''SQLOLEDB'', ''' || v_conn_str || ''', ' || ' '' select * from lin2world.dbo.user_data (nolock) '' ) ' || ' where char_id in ( select old_char_id from req_charmove (nolock) where old_world_id = ' || cast(v_old_world_id as VARCHAR) || ' and new_world_id = ' || cast(v_new_world_id as varchar) || ' ) ' || ' ) as R1 ' || ' left join ( select new_char_name, account_id, old_char_id from req_charmove (nolock) where old_world_id = ' || cast(v_old_world_id as varchar) || ' and new_world_id = ' || cast(v_new_world_id  as varchar) || ' )  ' || ' as R2 ' || ' on R1.char_id = R2.old_char_id ';
-PERFORM v_sql;
+RETURN v_sql;
 EXECUTE v_sql;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 v_sql := ' update r ' || ' set r.new_char_id = u.char_id ' || ' from req_charmove as r  inner join user_data as u ' || ' on r.new_char_name = u.char_name ' || ' where r.old_world_id = ' ||  cast(v_old_world_id as VARCHAR)  || ' and r.new_world_id = ' || cast(v_new_world_id as varchar)   || '  and u.account_id > 0  ';
 EXECUTE v_sql;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 v_sql := ' update r ' || ' set r.pledge_id = u.pledge_id ' || ' from user_data as r  inner join pledge as u ' || ' on r.old_pledge_id = u.old_pledge_id ' || ' where r.char_name like ''%-' ||  cast(v_old_world_id as VARCHAR)  || '''  and u.pledge_id is not null  ';
-PERFORM v_sql;
+RETURN v_sql;
 EXECUTE v_sql;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 v_sql := ' update r ' || ' set r.ruler_id = u.char_id' || ' from pledge as r  inner join user_data as u ' || ' on r.old_ruler_id = u.old_char_id ' || ' where r.old_world_id = ' ||  cast(v_old_world_id as VARCHAR)  || '  and u.char_id is not null  ';
 EXECUTE v_sql;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 v_sql := ' insert into user_item (char_id, item_type, amount, enchant, eroded, bless,  ident, wished, warehouse, old_world_id, old_item_id ) ' || ' select R2.new_char_id, R1.item_type, R1.amount, R1.enchant, R1.eroded, R1.bless, R1. ident, R1.wished, R1.warehouse, ' || cast(v_old_world_id as varchar) || ' , R1.item_id ' || ' from ' || ' ( ' || ' select * from ' || ' OPENROWSET ( ''SQLOLEDB'', ''' || v_conn_str || ''', ' || ' '' select * from lin2world.dbo.user_item (nolock) '' ) ' || ' where char_id in ( select old_char_id from req_charmove (nolock) where old_world_id = ' ||  cast(v_old_world_id as VARCHAR) || ' and new_world_id = ' || cast(v_new_world_id as varchar) || '  ) ' || ' ) as R1 ' || ' left join ( select new_char_id , old_char_id from req_charmove (nolock) where old_world_id = ' ||   cast(v_old_world_id as VARCHAR) || ' and new_world_id = ' || cast(v_new_world_id as varchar) || ' ) ' || ' as R2 ' || ' on R1.char_id = R2.old_char_id ' || ' where new_char_id is not null ';
 EXECUTE v_sql;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 v_sql := ' insert into user_skill ( char_id, skill_id, skill_lev, to_end_time) ' || ' select R2.new_char_id, R1.skill_id, R1.skill_lev, R1.to_end_time ' || ' from ' || ' ( ' || ' select * from  ' || ' OPENROWSET ( ''SQLOLEDB'', ''' || v_conn_str || ''', ' || ' '' select * from lin2world.dbo.user_skill (nolock) '' ) ' || ' where char_id in ( select old_char_id from req_charmove (nolock) where old_world_id = ' ||   cast(v_old_world_id as VARCHAR) || ' and new_world_id = ' || cast(v_new_world_id as varchar) || ' ) ' || ' ) as R1 ' || ' left join ( select new_char_id , old_char_id from req_charmove (nolock) where old_world_id = ' ||  cast(v_old_world_id as VARCHAR) || ' and new_world_id = ' || cast(v_new_world_id as varchar) || ' ) ' || ' as R2 ' || ' on R1.char_id = R2.old_char_id ' || ' where new_char_id is not null ';
 EXECUTE v_sql;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 v_sql := ' insert into quest ( char_id, q1, s1, q2, s2, q3, s3, q4, s4, q5, s5, q6, s6, q7, s7, q8, s8, q9, s9, q10, s10, q11, s11, q12, s12, q13, s13, q14, s14, q15, s15, q16, s16) ' || ' select R2.new_char_id, q1, s1, q2, s2, q3, s3, q4, s4, q5, s5, q6, s6, q7, s7, q8, s8, q9, s9, q10, s10, q11, s11, q12, s12, q13, s13, q14, s14, q15, s15, q16, s16 ' || ' from ' || ' ( ' || ' select * from  ' || ' OPENROWSET ( ''SQLOLEDB'', ''' || v_conn_str || ''', ' || ' '' select * from lin2world.dbo.quest (nolock) '' ) ' || ' where char_id in ( select old_char_id from req_charmove (nolock) where old_world_id = ' ||  cast(v_old_world_id as VARCHAR) || ' and new_world_id = ' || cast(v_new_world_id as varchar) || ' ) ' || ' ) as R1 ' || ' left join ( select new_char_id , old_char_id from req_charmove (nolock) where old_world_id = ' ||  cast(v_old_world_id as VARCHAR) || ' and new_world_id = ' || cast(v_new_world_id as varchar) || ' ) ' || ' as R2 ' || ' on R1.char_id = R2.old_char_id ' || ' where new_char_id is not null ';
 EXECUTE v_sql;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 v_sql := ' insert into user_history( char_name, char_id, log_date, log_action, account_name, create_date) ' || ' select R2.new_char_name, R2.new_char_id, R1.log_date, R1.log_action, R1.account_name, R1.create_date ' || ' from ' || ' ( ' || ' select * from  ' || ' OPENROWSET ( ''SQLOLEDB'', ''' || v_conn_str || ''', ' || ' '' select * from lin2world.dbo.user_history (nolock) '' ) ' || ' where char_id in ( select old_char_id from req_charmove (nolock) where old_world_id = ' ||   cast(v_old_world_id as VARCHAR) || ' and new_world_id = ' || cast(v_new_world_id as varchar) || ' ) ' || ' ) as R1 ' || ' left join ( select new_char_name, new_char_id , old_char_id from req_charmove (nolock) where old_world_id = ' ||   cast(v_old_world_id as VARCHAR) || ' and new_world_id = ' || cast(v_new_world_id as varchar) || ' ) ' || ' as R2 ' || ' on R1.char_id = R2.old_char_id ' || ' where new_char_id is not null ';
 EXECUTE v_sql;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 v_sql := ' insert into user_log  ( char_id, log_id, log_date, log_from, log_to, use_time ) ' || ' select R2.new_char_id, log_id, log_date, log_from, log_to, use_time  ' || ' from ' || ' ( ' || ' select * from  ' || ' OPENROWSET ( ''SQLOLEDB'', ''' || v_conn_str || ''', ' || ' '' select * from lin2world.dbo.user_log  (nolock) '' ) ' || ' where char_id in ( select old_char_id from req_charmove (nolock) where old_world_id = ' ||   cast(v_old_world_id as VARCHAR) || ' and new_world_id = ' || cast(v_new_world_id as varchar)  || ' ) ' || ' ) as R1 ' || ' left join ( select new_char_id , old_char_id from req_charmove (nolock) where old_world_id = ' ||   cast(v_old_world_id as VARCHAR) || '  and new_world_id = ' || cast(v_new_world_id as varchar)  || '  ) ' || ' as R2 ' || ' on R1.char_id = R2.old_char_id ' || ' where new_char_id is not null ';
 EXECUTE v_sql;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 v_sql := ' insert into shortcut_data ( char_id, slotnum, shortcut_type, shortcut_id, shortcut_macro ) ' || ' select R2.new_char_id, slotnum, shortcut_type, shortcut_id, shortcut_macro ' || ' from ' || ' ( ' || ' select * from  ' || ' OPENROWSET ( ''SQLOLEDB'', ''' || v_conn_str || ''', ' || ' '' select * from lin2world.dbo.shortcut_data (nolock) '' ) ' || ' where char_id in ( select old_char_id from req_charmove (nolock) where old_world_id = ' ||   cast(v_old_world_id as VARCHAR)  || ' and new_world_id = ' || cast(v_new_world_id as varchar) || ' ) ' || ' ) as R1 ' || ' left join ( select new_char_id , old_char_id from req_charmove (nolock) where old_world_id = ' ||  cast(v_old_world_id as VARCHAR) || ' and new_world_id = ' || cast(v_new_world_id as varchar)  || ' ) ' || ' as R2 ' || ' on R1.char_id = R2.old_char_id ' || ' where new_char_id is not null ';
 EXECUTE v_sql;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 v_sql := ' insert into user_comment ( char_name, char_id, comment, comment_date, writer, deleted ) ' || ' select R2.new_char_name, R2.new_char_id, comment, comment_date, writer, deleted  ' || ' from ' || ' ( ' || ' select * from  ' || ' OPENROWSET ( ''SQLOLEDB'', ''' || v_conn_str || ''', ' || ' '' select * from lin2world.dbo.user_comment  (nolock) '' ) ' || ' where char_id in ( select old_char_id from req_charmove (nolock) where old_world_id = ' ||   cast(v_old_world_id as VARCHAR)  || ' and new_world_id = ' || cast(v_new_world_id as varchar) || ' ) ' || ' ) as R1 ' || ' left join ( select new_char_name, new_char_id , old_char_id from req_charmove (nolock) where old_world_id = ' ||  cast(v_old_world_id as VARCHAR) || ' and new_world_id = ' || cast(v_new_world_id as varchar)  || ' ) ' || ' as R2 ' || ' on R1.char_id = R2.old_char_id ' || ' where new_char_id is not null ';
 EXECUTE v_sql;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 v_sql := ' insert into pet_data ( pet_id, npc_class_id, expoint, nick_name, hp, mp, sp, meal  ) ' || ' select item_id, npc_class_id, expoint, null, hp, mp, sp, meal   ' || ' from ' || ' ( select * from user_item (nolock) where item_type = 2375 and old_world_id = ' || cast(v_old_world_id as varchar) || ' ) as R1 ' || ' left join ' || ' ( ' || ' select * from  ' || ' OPENROWSET ( ''SQLOLEDB'', ''' || v_conn_str || ''', ' || ' '' select pet_id, npc_class_id, expoint, hp, mp, sp, meal  from lin2world.dbo.pet_data (nolock) '' ) ' || ' ) as R2 ' || ' on R1.old_item_id = R2.pet_id ' || ' where R2.npc_class_id is not null ';
 EXECUTE v_sql;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 v_sql := ' insert into user_item( char_id, item_type, amount, enchant, eroded, bless, ident, wished, warehouse  ) ' || ' select R2.item_id, R1.item_type, R1.amount, R1.enchant, R1.eroded, R1.bless, R1.ident, R1.wished, R1.warehouse  ' || ' from ' || ' ( ' || ' select * from  ' || ' OPENROWSET ( ''SQLOLEDB'', ''' || v_conn_str || ''', ' || ' '' select * from lin2world.dbo.user_item (nolock) where warehouse = 5 '' ) ' || ' ) as R1 ' || ' left join ' || ' ( select * from user_item (nolock) where old_world_id = ' || cast(v_old_world_id as varchar) || ' ) as R2 ' || ' on R1.char_id = R2.old_item_id ' || ' where R2.item_id is not null ';
 EXECUTE v_sql;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_NewNobless"(v_char_id integer, v_nobless_type integer, v_olympiad_point integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5812,47 +6814,66 @@ INSERT INTO user_nobless
 (char_id,  nobless_type, olympiad_point)
 VALUES
 (v_char_id, v_nobless_type, v_olympiad_point);
-PERFORM v_rowcount;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+RETURN v_rowcount;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_NewTeamBattleAgitMember"(v_agit_id integer, v_char_id integer, v_pledge_id integer, v_propose_time integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
   v_ret integer;
 BEGIN
-INSERT INTO team_battle_agit_member
+BEGIN
+  INSERT INTO team_battle_agit_member
 (agit_id, char_id, pledge_id, propose_time)
 VALUES
 (v_agit_id, v_char_id, v_pledge_id, v_propose_time);
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+  v_error := 0;
+EXCEPTION WHEN OTHERS THEN
+  v_error := 1;
+END;
 IF v_error = 0 AND v_rowcount = 1 THEN
   v_ret := 1;
 ELSE
   v_ret := 0;
 END IF;
-PERFORM v_ret;
+RETURN v_ret;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_NewTeamBattleAgitPledge"(v_agit_id integer, v_pledge_id integer, v_char_id integer, v_propose_time integer, v_color integer, v_npc_type integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
+  v_ret__ integer;
   v_goto__ integer := 0;
   v_ret integer;
 BEGIN
 <<goto_dispatch>>
 WHILE 1 = 1 LOOP
   IF v_goto__ = 0 THEN
-    INSERT INTO team_battle_agit_pledge
+    BEGIN
+      INSERT INTO team_battle_agit_pledge
 (agit_id, pledge_id, propose_time, color, npc_type)
 VALUES
 (v_agit_id, v_pledge_id, v_propose_time, v_color, v_npc_type);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 OR v_rowcount <> 1 THEN
       v_ret := 0;
       BEGIN
@@ -5860,10 +6881,16 @@ VALUES
         CONTINUE goto_dispatch;
       END;
     END IF;
-    INSERT INTO team_battle_agit_member
+    BEGIN
+      INSERT INTO team_battle_agit_member
 (agit_id, char_id, pledge_id, propose_time)
 VALUES
 (v_agit_id, v_char_id, v_pledge_id, v_propose_time);
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error = 0 AND v_rowcount = 1 THEN
       v_ret := 1;
     ELSE
@@ -5877,22 +6904,30 @@ VALUES
   IF v_goto__ = 1 THEN
     IF v_ret <> 0 THEN
     ELSE
-      RAISE EXCEPTION ';
-      rollback';
+      v_rollback__ := true;
     END IF;
-    PERFORM v_ret;
+    v_ret__ := v_ret;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = coalesce(v_ret__::text, '');
+    END IF;
+    RETURN v_ret__;
     BEGIN
       EXIT goto_dispatch;
     END;
   END IF;
   EXIT goto_dispatch;
 END LOOP;
+  IF v_rollback__ THEN
+    RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = '0';
+  END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_NominateHeroes"(v_now_season integer, v_new_step integer, v_new_season_start_time integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -5901,11 +6936,13 @@ DECLARE
 BEGIN
 UPDATE user_nobless
 SET hero_type = 0;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 CREATE TEMP TABLE tmp_hero_candidate (char_id integer, main_class integer, match_count integer, olympiad_point integer);
 INSERT INTO tmp_hero_candidate 
 	SELECT un.char_id, ud.subjob0_class, un.match_count, un.olympiad_point 
 	FROM user_nobless un, user_data ud 
 	WHERE un.char_id = ud.char_id AND un.match_count >= 5 AND un.olympiad_win_count >= 1;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 CREATE TEMP TABLE tmp_highest_score (main_class integer, olympiad_point integer, match_count integer);
 OPEN hero_candidate_cursor;
 FETCH hero_candidate_cursor INTO v_hero_candidate_class;
@@ -5915,6 +6952,7 @@ WHILE (CASE WHEN FOUND THEN 0 ELSE -1 END) = 0 LOOP
 	FROM tmp_hero_candidate 
 	WHERE main_class = v_hero_candidate_class
 	ORDER BY olympiad_point DESC, match_count DESC LIMIT 1;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   FETCH hero_candidate_cursor INTO v_hero_candidate_class;
 END LOOP;
 CLOSE hero_candidate_cursor;
@@ -5922,38 +6960,55 @@ CREATE TEMP TABLE tmp_highest_score_nobless (char_id integer, main_class integer
 INSERT INTO tmp_highest_score_nobless
 	SELECT c.char_id, c.main_class FROM tmp_hero_candidate c, tmp_highest_score s
 		WHERE c.main_class = s.main_class AND c.olympiad_point = s.olympiad_point AND c.match_count = s.match_count;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 CREATE TEMP TABLE tmp_hero (char_id integer, main_class integer);
 INSERT INTO tmp_hero
 	SELECT char_id, main_class  FROM tmp_highest_score_nobless WHERE main_class IN (SELECT main_class FROM tmp_highest_score_nobless GROUP BY main_class HAVING COUNT(main_class) = 1);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 UPDATE user_nobless
 SET hero_type = 1, win_count = win_count+1
 WHERE char_id IN (SELECT char_id FROM tmp_hero);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 UPDATE user_nobless
 SET previous_point = olympiad_point;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 UPDATE user_nobless
 SET olympiad_point = 0, match_count = 0, olympiad_win_count = 0, olympiad_lose_count = 0;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 INSERT INTO olympiad_result
 	SELECT v_now_season, main_class, char_id, olympiad_point, match_count FROM tmp_hero_candidate;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 INSERT INTO olympiad
 	(step, season_start_time) VALUES (v_new_step, v_new_season_start_time);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 RETURN QUERY SELECT lastval();
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_OustMemberPledge"(v_alliance_id integer, v_member_pledge_id integer, v_oust_time integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
+  v_ret__ integer;
   v_goto__ integer := 0;
   v_result integer;
 BEGIN
 <<goto_dispatch>>
 WHILE 1 = 1 LOOP
   IF v_goto__ = 0 THEN
-    UPDATE alliance
+    BEGIN
+      UPDATE alliance
 SET oust_time = v_oust_time
 WHERE id = v_alliance_id;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error = 0 AND v_rowcount = 1 THEN
       v_result := 1;
     ELSE
@@ -5963,9 +7018,15 @@ WHERE id = v_alliance_id;
         CONTINUE goto_dispatch;
       END;
     END IF;
-    UPDATE pledge
+    BEGIN
+      UPDATE pledge
 SET alliance_id = 0, alliance_ousted_time = v_oust_time
 WHERE pledge_id = v_member_pledge_id;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error = 0 AND v_rowcount = 1 THEN
       v_result := 1;
     ELSE
@@ -5979,25 +7040,35 @@ WHERE pledge_id = v_member_pledge_id;
   IF v_goto__ = 1 THEN
     IF v_result <> 0 THEN
     ELSE
-      RAISE EXCEPTION ';
-      rollback';
+      v_rollback__ := true;
     END IF;
-    PERFORM v_result;
+    v_ret__ := v_result;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = coalesce(v_ret__::text, '');
+    END IF;
+    RETURN v_ret__;
     BEGIN
       EXIT goto_dispatch;
     END;
   END IF;
   EXIT goto_dispatch;
 END LOOP;
+  IF v_rollback__ THEN
+    RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = '0';
+  END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_OustPledgeMember"(v_pledge_id integer, v_char_name varchar(50))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
+  v_ret__ integer;
   v_goto__ integer := 0;
   v_ret integer;
   v_char_id integer;
@@ -6014,9 +7085,15 @@ WHERE char_name = v_char_name;
         CONTINUE goto_dispatch;
       END;
     END IF;
-    UPDATE user_data
+    BEGIN
+      UPDATE user_data
 SET pledge_id = 0
 WHERE char_id = v_char_id AND pledge_id = v_pledge_id;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error = 0 AND v_rowcount = 1 THEN
       v_ret := v_char_id;
     ELSE
@@ -6034,8 +7111,7 @@ WHERE char_id = v_char_id AND pledge_id = v_pledge_id;
   IF v_goto__ = 1 THEN
     IF v_ret<> 0 THEN
     ELSE
-      RAISE EXCEPTION ';
-      rollback';
+      v_rollback__ := true;
     END IF;
     BEGIN
       v_goto__ := 2;
@@ -6043,19 +7119,28 @@ WHERE char_id = v_char_id AND pledge_id = v_pledge_id;
     END;
   END IF;
   IF v_goto__ = 2 THEN
-    PERFORM v_ret;
+    v_ret__ := v_ret;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = coalesce(v_ret__::text, '');
+    END IF;
+    RETURN v_ret__;
     BEGIN
       EXIT goto_dispatch;
     END;
   END IF;
   EXIT goto_dispatch;
 END LOOP;
+  IF v_rollback__ THEN
+    RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = '0';
+  END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ReadBbsall"(v_nid integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6085,7 +7170,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ReadBbsTGS"(v_nid integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6099,7 +7186,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_RefreshCharacterByName"(v_charname varchar(50))
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6114,7 +7203,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_RegisterAccount"(v_account_name varchar(50))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6131,28 +7222,38 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_RegisterSiegeAgitPledge"(v_agit_id integer, v_pledge_id integer, v_propose_time integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
   v_ret integer;
 BEGIN
-INSERT INTO siege_agit_pledge
+BEGIN
+  INSERT INTO siege_agit_pledge
 (agit_id, pledge_id, propose_time)
 VALUES
 (v_agit_id, v_pledge_id, v_propose_time);
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+  v_error := 0;
+EXCEPTION WHEN OTHERS THEN
+  v_error := 1;
+END;
 IF v_error = 0 AND v_rowcount = 1 THEN
   v_ret := 1;
 ELSE
   v_ret := 0;
 END IF;
-PERFORM v_ret;
+RETURN v_ret;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ReloadOlympiadPoint"(v_char_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6162,7 +7263,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_RenewAgitDeco"(v_agit_id integer, v_type integer, v_expire integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6170,16 +7273,21 @@ BEGIN
 UPDATE agit_deco
 SET expire = v_expire
 WHERE agit_id = v_agit_id AND type = v_type;
-PERFORM v_rowcount;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+RETURN v_rowcount;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_RenewSubjob"(v_char_id integer, v_subjob_id smallint, v_new_class smallint, v_old_subjob_id smallint, v_hp double precision, v_mp double precision, v_sp integer, v_exp integer, v_level smallint, v_henna_1 integer, v_henna_2 integer, v_henna_3 integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
+  v_ret__ integer;
   v_goto__ integer := 0;
   v_ret integer;
 BEGIN
@@ -6188,10 +7296,16 @@ WHILE 1 = 1 LOOP
   IF v_goto__ = 0 THEN
     v_ret := 0;
     IF (v_subjob_id != v_old_subjob_id) THEN -- save now info
-      UPDATE user_subjob
+      BEGIN
+        UPDATE user_subjob
 	SET hp = v_hp, mp = v_mp, sp = v_sp, exp = v_exp, level = v_level, 
 		henna_1 = v_henna_1, henna_2 = v_henna_2, henna_3 = v_henna_3
 	WHERE char_id = v_char_id AND subjob_id = v_old_subjob_id;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
       IF v_error <> 0 OR v_rowcount <> 1 THEN -- update, insert check
         BEGIN
           v_goto__ := 1;
@@ -6199,24 +7313,39 @@ WHILE 1 = 1 LOOP
         END;
       END IF;
     END IF;
-    DELETE FROM shortcut_data WHERE char_id =  v_char_id AND subjob_id = v_subjob_id;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      DELETE FROM shortcut_data WHERE char_id =  v_char_id AND subjob_id = v_subjob_id;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       BEGIN
         v_goto__ := 1;
         CONTINUE goto_dispatch;
       END;
     END IF;
-    DELETE FROM user_henna WHERE char_id =  v_char_id AND subjob_id = v_subjob_id;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      DELETE FROM user_henna WHERE char_id =  v_char_id AND subjob_id = v_subjob_id;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       BEGIN
         v_goto__ := 1;
         CONTINUE goto_dispatch;
       END;
     END IF;
-    DELETE FROM user_skill WHERE char_id =  v_char_id AND subjob_id = v_subjob_id;
-    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+    BEGIN
+      DELETE FROM user_skill WHERE char_id =  v_char_id AND subjob_id = v_subjob_id;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       BEGIN
         v_goto__ := 1;
@@ -6224,14 +7353,29 @@ WHILE 1 = 1 LOOP
       END;
     END IF;
     IF v_subjob_id = 1 THEN
-      UPDATE user_data SET subjob1_class = v_new_class WHERE char_id = v_char_id;
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        UPDATE user_data SET subjob1_class = v_new_class WHERE char_id = v_char_id;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
     ELSIF v_subjob_id = 2 THEN
-      UPDATE user_data SET subjob1_class = v_new_class WHERE char_id = v_char_id;
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        UPDATE user_data SET subjob1_class = v_new_class WHERE char_id = v_char_id;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
     ELSIF v_subjob_id = 3 THEN
-      UPDATE user_data SET subjob1_class = v_new_class WHERE char_id = v_char_id;
-      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      BEGIN
+        UPDATE user_data SET subjob1_class = v_new_class WHERE char_id = v_char_id;
+        GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+        v_error := 0;
+      EXCEPTION WHEN OTHERS THEN
+        v_error := 1;
+      END;
     END IF;
     IF v_error <> 0 OR v_rowcount <> 1 THEN -- update, insert check
       v_ret := 0;
@@ -6240,9 +7384,15 @@ WHILE 1 = 1 LOOP
         CONTINUE goto_dispatch;
       END;
     END IF;
-    UPDATE user_subjob
+    BEGIN
+      UPDATE user_subjob
 SET hp = NULL, mp = NULL, sp = NULL, exp = NULL, level = NULL, henna_1 = NULL, henna_2 = NULL, henna_3 = NULL, create_date = now()
 WHERE char_id = v_char_id AND subjob_id = v_subjob_id;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error = 0 AND v_rowcount = 1 THEN
       v_ret := 1;
     END IF;
@@ -6254,49 +7404,64 @@ WHERE char_id = v_char_id AND subjob_id = v_subjob_id;
   IF v_goto__ = 1 THEN
     IF v_ret<> 0 THEN
     ELSE
-      RAISE EXCEPTION ';
-      rollback';
+      v_rollback__ := true;
     END IF;
-    PERFORM v_ret;
+    v_ret__ := v_ret;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = coalesce(v_ret__::text, '');
+    END IF;
+    RETURN v_ret__;
     BEGIN
       EXIT goto_dispatch;
     END;
   END IF;
   EXIT goto_dispatch;
 END LOOP;
+  IF v_rollback__ THEN
+    RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = '0';
+  END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ResetAgitDeco"(v_agit_id integer, v_type integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
 BEGIN
 DELETE FROM agit_deco
 WHERE agit_id = v_agit_id AND type = v_type;
-PERFORM v_rowcount;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+RETURN v_rowcount;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ResetOlympiadPoint"(v_give_point integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
 BEGIN
 UPDATE user_nobless
 SET previous_point = olympiad_point;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 UPDATE user_nobless
 SET olympiad_point = v_give_point;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ResetSociality"(v_char_id integer, v_sociality integer, v_sulffrage integer, v_last_changed timestamp)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6305,6 +7470,7 @@ IF EXISTS(SELECT  * FROM user_sociality WHERE char_id = v_char_id) THEN
   UPDATE user_sociality 
 	SET sociality = v_sociality , used_sulffrage = v_sulffrage , last_changed = v_last_changed
 	WHERE char_id = v_char_id;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 ELSE
   INSERT INTO user_sociality (char_id, sociality , used_sulffrage , last_changed ) VALUES (v_char_id, v_sociality , v_sulffrage , v_last_changed);
   GET DIAGNOSTICS v_rowcount = ROW_COUNT;
@@ -6314,7 +7480,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_RestoreChar "(v_account_id integer, v_char_id integer, v_account_name varchar(50) DEFAULT '')
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6341,7 +7509,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_RestoreChar2 "(v_account_id integer, v_char_id integer, v_new_char_name varchar(50), v_account_name varchar(50) DEFAULT '')
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6358,7 +7528,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SaveCastleIncome"(v_crop_income integer, v_shop_income integer, v_castle_id integer, v_crop_income_temp integer, v_is_castle integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6375,7 +7547,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SaveCastleSiegeElapsedTime"(v_siege_elapsed_time integer, v_castle_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6387,7 +7561,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SaveCastleStatus"(v_status integer, v_castle_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6399,7 +7575,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SaveCharacter"(v_subjob_id integer, v_pledge_id integer, v_class integer, v_world integer, v_xloc integer, v_yloc integer, v_zloc integer, v_isinvehicle integer, v_hp double precision, v_mp double precision, v_max_hp double precision, v_max_mp double precision, v_sp integer, v_exp integer, v_lev integer, v_align integer, v_pk integer, v_duel integer, v_pkpardon integer, v_st_underware integer, v_st_right_ear integer, v_st_left_ear integer, v_st_neck integer, v_st_right_finger integer, v_st_left_finger integer, v_st_head integer, v_st_right_hand integer, v_st_left_hand integer, v_st_gloves integer, v_st_chest integer, v_st_legs integer, v_st_feet integer, v_st_back integer, v_st_both_hand integer, v_face_index integer, v_hair_shape_index integer, v_hair_color_index integer, v_ssq_dawn_round integer, v_char_id integer, v_subjob0_class integer, v_subjob1_class integer, v_subjob2_class integer, v_subjob3_class integer, v_cp double precision, v_max_cp double precision, v_st_hair integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6453,12 +7631,15 @@ SET
 	ST_hair = v_st_hair
 WHERE 
 	char_id= v_char_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SaveCharacter_temp"(v_pledge_id integer, v_class integer, v_world integer, v_xloc integer, v_yloc integer, v_zloc integer, v_isinvehicle integer, v_hp double precision, v_mp double precision, v_max_hp double precision, v_max_mp double precision, v_sp integer, v_exp integer, v_lev integer, v_align integer, v_pk integer, v_duel integer, v_pkpardon integer, v_char_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6485,12 +7666,15 @@ set
 	pkpardon= v_pkpardon
 WHERE 
 	char_id= v_char_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SaveCharacter_temp2"(v_st_underware integer, v_st_right_ear integer, v_st_left_ear integer, v_st_neck integer, v_st_right_finger integer, v_st_left_finger integer, v_st_head integer, v_st_right_hand integer, v_st_left_hand integer, v_st_gloves integer, v_st_chest integer, v_st_legs integer, v_st_feet integer, v_st_back integer, v_st_both_hand integer, v_char_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6515,12 +7699,15 @@ set
 	ST_both_hand= v_st_both_hand
 WHERE 
 	char_id= v_char_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SaveCharacterPledge"(v_pledge_id integer, v_char_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6531,12 +7718,15 @@ set
 	pledge_id= v_pledge_id
 WHERE 
 	char_id= v_char_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SaveCropData"(v_castle_id integer, v_item_type integer, v_droprate integer, v_price integer, v_level integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6553,7 +7743,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SaveDoorStatus"(v_hp integer, v_max_hp integer, v_name varchar(50))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6565,7 +7757,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SaveDropExp"(v_drop_exe integer, v_char_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6577,7 +7771,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SaveHenna"(v_char_id integer, v_henna_1 integer, v_henna_2 integer, v_henna_3 integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6585,16 +7781,20 @@ BEGIN
 IF EXISTS(SELECT * FROM user_henna WHERE char_id = v_char_id) THEN
   UPDATE user_henna SET henna_1 = v_henna_1, henna_2 = v_henna_2, henna_3 = v_henna_3 
 	WHERE char_id = v_char_id;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 ELSE
   INSERT INTO user_henna (char_id, henna_1, henna_2, henna_3)
 	VALUES (v_char_id, v_henna_1, v_henna_2, v_henna_3);
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SaveHeroType"(v_char_id integer, v_hero_type integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6602,12 +7802,15 @@ BEGIN
 UPDATE user_nobless
 SET hero_type = v_hero_type
 WHERE char_id = v_char_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SaveKillDeath"(v_pledge_id integer, v_kill_no integer, v_death_no integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6615,12 +7818,15 @@ BEGIN
 UPDATE pledge
 SET siege_kill = v_kill_no, siege_death = v_death_no
 WHERE pledge_id = v_pledge_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SaveMail"(v_char_id integer, v_mail_type integer, v_related_id integer, v_receiver_name_list varchar(250), v_title varchar(200), v_content varchar(4000))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6630,18 +7836,22 @@ BEGIN
 v_mail_id := 0;
 INSERT INTO user_mail
 (title, content) VALUES (v_title, v_content);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 v_mail_id := lastval();
 SELECT char_name INTO v_sender_name FROM user_data WHERE char_id = v_char_id;
 INSERT INTO user_mail_sender
 (mail_id, related_id, mail_type, mailbox_type, sender_id, sender_name, receiver_name_list)
 VALUES
 (v_mail_id, v_related_id, v_mail_type, 3, v_char_id, v_sender_name, v_receiver_name_list);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SaveManorInfo"(v_manor_id integer, v_residence_id integer, v_adenaseedsell integer, v_adenacropbuy integer, v_change_state smallint, v_last_changed timestamp)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6657,16 +7867,20 @@ IF EXISTS(SELECT * FROM manor_info WHERE manor_id = v_manor_id) THEN
 		last_changed = v_last_changed
 	WHERE
 		manor_id = v_manor_id;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 ELSE
   INSERT INTO manor_info (manor_id, residence_id, adena_vault, crop_buy_vault, change_state, last_changed) 
 	VALUES (v_manor_id, v_residence_id,v_adenaseedsell,v_adenacropbuy, v_change_state, v_last_changed);
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SaveManorSeed"(v_manor_id integer, v_data_index integer, v_seed_id integer, v_seed_price integer, v_seed_sell_count integer, v_seed_remain_count integer, v_crop_id integer, v_crop_buy_count integer, v_crop_remain_count integer, v_crop_price integer, v_crop_type integer, v_crop_deposit integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6687,19 +7901,23 @@ IF EXISTS(SELECT * FROM manor_data WHERE manor_id = v_manor_id AND data_index =v
 		crop_deposit = v_crop_deposit
 	WHERE
 		manor_id = v_manor_id AND data_index = v_data_index;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 ELSE
   INSERT INTO 
 	manor_data 
 	(manor_id, data_index, seed_id, seed_price, seed_sell_count, seed_remain_count, crop_id, crop_buy_count, crop_price, crop_type, crop_remain_count, crop_deposit) 
 	VALUES 
 	(v_manor_id, v_data_index, v_seed_id, v_seed_price, v_seed_sell_count, v_seed_remain_count, v_crop_id, v_crop_buy_count, v_crop_price, v_crop_type, v_crop_remain_count, v_crop_deposit);
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SaveManorSeed_N"(v_manor_id integer, v_data_index integer, v_seed_id_n integer, v_seed_price_n integer, v_seed_sell_count_n integer, v_crop_id_n integer, v_crop_buy_count_n integer, v_crop_price_n integer, v_crop_type_n integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6717,19 +7935,23 @@ IF EXISTS(SELECT * FROM manor_data_n WHERE manor_id = v_manor_id AND data_index 
 		crop_type_n = v_crop_type_n
 	WHERE
 		manor_id = v_manor_id AND data_index = v_data_index;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 ELSE
   INSERT INTO 
 	manor_data_n
 	(manor_id, data_index, seed_id_n, seed_price_n, seed_sell_count_n, crop_id_n, crop_buy_count_n, crop_price_n, crop_type_n) 
 	VALUES 
 	(v_manor_id, v_data_index, v_seed_id_n, v_seed_price_n, v_seed_sell_count_n, v_crop_id_n, v_crop_buy_count_n, v_crop_price_n, v_crop_type_n);
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SaveNoblessType"(v_char_id integer, v_nobless_type integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6737,13 +7959,16 @@ BEGIN
 UPDATE user_nobless
 SET nobless_type = v_nobless_type
 WHERE char_id = v_char_id;
-PERFORM v_rowcount;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+RETURN v_rowcount;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SaveNpcBoss"(v_npc_db_name varchar(50), v_alive integer, v_hp integer, v_mp integer, v_pos_x integer, v_pos_y integer, v_pos_z integer, v_time_low integer, v_time_high integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6753,16 +7978,20 @@ IF exists(select alive from npc_boss where npc_db_name = v_npc_db_name) THEN
 	set
 		alive=v_alive, hp=v_hp, mp=v_mp, pos_x=v_pos_x, pos_y=v_pos_y, pos_z=v_pos_z, time_low=v_time_low, time_high=v_time_high
 	where npc_db_name = v_npc_db_name;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 ELSE
   insert into npc_boss values 
 	(v_npc_db_name, v_alive, v_hp,v_mp, v_pos_x, v_pos_y,v_pos_z, v_time_low, v_time_high, 0);
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SaveObjectHp"(v_hp integer, v_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6774,7 +8003,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SaveOlympiadRecord"(v_season integer, v_winner_id integer, v_winner_point integer, v_loser_id integer, v_loser_point integer, v_time integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6785,28 +8016,34 @@ IF v_winner_id <> 0 THEN
   UPDATE user_nobless
 	SET olympiad_point = olympiad_point + v_winner_point, match_count = match_count+1, olympiad_win_count = olympiad_win_count+1
 	WHERE char_id = v_winner_id;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   SELECT subjob0_class INTO v_winner_class FROM user_data WHERE char_id = v_winner_id;
   INSERT INTO olympiad_match
 	(season, class, match_time, char_id, rival_id, point, is_winner)
 	VALUES
 	(v_season, v_winner_class, v_time, v_winner_id, v_loser_id, v_winner_point, 1);
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END IF;
 IF v_loser_id <> 0 THEN
   UPDATE user_nobless
 	SET olympiad_point = olympiad_point + v_loser_point, match_count = match_count+1, olympiad_lose_count = olympiad_lose_count+1
 	WHERE char_id = v_loser_id;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   SELECT subjob0_class INTO v_loser_class FROM user_data WHERE char_id = v_loser_id;
   INSERT INTO olympiad_match
 	(season, class, match_time, char_id, rival_id, point, is_winner)
 	VALUES
 	(v_season, v_loser_class, v_time, v_loser_id, v_winner_id, v_loser_point, 0);
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SaveOlympiadTerm"(v_season integer, v_start_sec integer, v_bonus1_sec integer, v_bonus2_sec integer, v_bonus3_sec integer, v_bonus4_sec integer, v_nominate_sec integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6816,13 +8053,16 @@ SET start_sec = v_start_sec,
 bonus1_sec = v_bonus1_sec, bonus2_sec = v_bonus2_sec, bonus3_sec = v_bonus3_sec, bonus4_sec = v_bonus4_sec, 
 nominate_sec = v_nominate_sec
 WHERE season = v_season;
-PERFORM v_rowcount;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+RETURN v_rowcount;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SavePet"(v_pet_id integer, v_expoint integer, v_hp double precision, v_mp double precision, v_sp integer, v_meal integer, v_nick_name varchar(50), v_slot1 integer, v_slot2 integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6840,12 +8080,15 @@ set
 	slot2 = v_slot2
 WHERE 
 	pet_id = v_pet_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SavePledgeContribution"(v_agit_id integer, v_pledge_id integer, v_contribution integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6861,7 +8104,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SaveRecipeInfo"(v_char_id integer, v_recipe_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6873,7 +8118,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SaveSeasonStartTime"(v_season integer, v_season_start_time integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6881,12 +8128,15 @@ BEGIN
 UPDATE olympiad
 SET season_start_time = v_season_start_time
 WHERE season = v_season;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SaveSSQJoinInfo"(v_round_number integer, v_type smallint, v_point integer, v_collected_point integer, v_main_event_point integer, v_member_count integer, v_seal1 integer, v_seal2 integer, v_seal3 integer, v_seal4 integer, v_seal5 integer, v_seal6 integer, v_seal7 integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6902,12 +8152,15 @@ UPDATE ssq_join_data SET point = v_point, collected_point = v_collected_point, m
 			       seal7_selection_count = v_seal7,
 			       last_changed_time = now()		                          
   	                   WHERE round_number = v_round_number AND type =v_type;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SaveSSQSystemInfo"(v_round_number integer, v_status smallint, v_winner smallint, v_event_start_time integer, v_event_end_time integer, v_seal_effect_time integer, v_seal_effect_end_time integer, v_seal1 smallint, v_seal2 smallint, v_seal3 smallint, v_seal4 smallint, v_seal5 smallint, v_seal6 smallint, v_seal7 smallint, v_castle_snapshot_time integer, v_can_drop_guard integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6929,12 +8182,15 @@ UPDATE ssq_data SET  status = v_status,
                can_drop_guard = v_can_drop_guard,  
    last_changed_time = now()  
                       WHERE round_number = v_round_number;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SaveSSQTopPointUser"(v_ssq_round integer, v_record_id integer, v_ssq_point integer, v_rank_time integer, v_char_id integer, v_char_name varchar(50), v_ssq_part smallint, v_ssq_position smallint, v_seal_selection_no smallint)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6949,12 +8205,15 @@ UPDATE ssq_top_point_user  SET  ssq_point = v_ssq_point,
 				    last_changed_time = now()
 				                       
   	                   WHERE record_id = v_record_id AND ssq_round = v_ssq_round;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SaveSSQUserInfo"(v_char_id integer, v_round_number integer, v_ssq_join_time integer, v_ssq_part integer, v_ssq_position integer, v_seal_selection_no integer, v_ssq_point integer, v_twilight_a_item_num integer, v_twilight_b_item_num integer, v_twilight_c_item_num integer, v_dawn_a_item_num integer, v_dawn_b_item_num integer, v_dawn_c_item_num integer, v_ticket_buy_count integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -6974,6 +8233,7 @@ IF EXISTS(SELECT * FROM ssq_user_data WHERE char_id = v_char_id) THEN
 			             dawn_c_item_num = v_dawn_c_item_num,
 			             ticket_buy_count = v_ticket_buy_count	
 			             WHERE char_id = v_char_id;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 ELSE
   INSERT INTO ssq_user_data (char_id, round_number, ssq_join_time, ssq_part, ssq_position,
 			            seal_selection_no, ssq_point,
@@ -6985,13 +8245,16 @@ ELSE
                                                     v_twilight_a_item_num, v_twilight_b_item_num, v_twilight_c_item_num,
                                                     v_dawn_a_item_num, v_dawn_b_item_num, v_dawn_c_item_num,
                                                     v_ticket_buy_count);
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SaveTimeAttackRecord"(v_room_no smallint, v_record_type smallint, v_ssq_round integer, v_ssq_part smallint, v_point integer, v_record_time integer, v_elapsed_time integer, v_member_count integer, v_member_names varchar(256), v_member_dbid_list varchar(128), v_member_reward_flags integer, v_fee integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7006,12 +8269,15 @@ UPDATE time_attack_record SET  ssq_part = v_ssq_part,
 				  member_reward_flags = v_member_reward_flags,
 				  fee = v_fee			       	                          
   	                   WHERE room_no = v_room_no AND record_type = v_record_type AND ssq_round = v_ssq_round;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SaveTimeData"(v_account_id integer, v_nusedsec integer, v_dtlastsavedate varchar(20))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7031,7 +8297,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SeizeItem"(v_option integer, v_warehouse integer, v_item_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7048,7 +8316,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SeizeItem2"(v_option integer, v_warehouse integer, v_item_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7060,7 +8330,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SendMail"(v_char_id integer, v_mail_type integer, v_related_id integer, v_receiver_name_list varchar(250), v_title varchar(200), v_content varchar(4000))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7073,12 +8345,14 @@ BEGIN
 v_mail_id := 0;
 INSERT INTO user_mail
 (title, content) VALUES (v_title, v_content);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 v_mail_id := lastval();
 SELECT char_name INTO v_sender_name FROM user_data WHERE char_id = v_char_id;
 INSERT INTO user_mail_sender
 (mail_id, related_id, mail_type, sender_id, sender_name, receiver_name_list)
 VALUES
 (v_mail_id, v_related_id, v_mail_type, v_char_id, v_sender_name, v_receiver_name_list);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 IF v_mail_type = 1 THEN
   OPEN name_cursor;
   FETCH name_cursor into v_char_name;
@@ -7101,7 +8375,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetAgitAuction"(v_agit_id integer, v_auction_id integer, v_next_cost integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7136,24 +8412,30 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetAgitDeco"(v_agit_id integer, v_type integer, v_id integer, v_name VARCHAR(256), v_level integer, v_expire integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
 BEGIN
 DELETE FROM agit_deco
 WHERE agit_id = v_agit_id AND type = v_type;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 INSERT INTO agit_deco
 (agit_id, type, id, name, level, expire)
 VALUES
 (v_agit_id, v_type, v_id, v_name, v_level, v_expire);
-PERFORM v_rowcount;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+RETURN v_rowcount;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetAgitNextCost"(v_agit_id integer, v_next_cost integer, v_cost_fail integer DEFAULT 0)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7165,7 +8447,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_setAgitOwner"(v_agit_id integer, v_pledge_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7186,7 +8470,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetAgitOwner2"(v_pledge_id integer, v_agit_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7198,7 +8484,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetAllianceInfo"(v_fieldname varchar(50), v_field_data integer, v_alliance_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7218,7 +8506,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetAquireSkill"(v_char_id integer, v_subjob_id integer, v_skill_id integer, v_skill_level smallint)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7235,7 +8525,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetBuilderAccount "(v_account_name varchar(50), v_default_level integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7259,7 +8551,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetBuilderCharacter"(v_char_name varchar(24), v_nbuilderlev integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7271,13 +8565,15 @@ GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 IF v_rowcount > 0 THEN
   SELECT char_id INTO v_char_id FROM user_data WHERE char_name = v_char_name;
 END IF;
-PERFORM v_char_id;
+RETURN v_char_id;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_setCastleOwner"(v_castle_id integer, v_pledge_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7303,7 +8599,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetCastleOwner2"(v_pledge_id integer, v_castle_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7315,7 +8613,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetCharacterDelete"(v_char_id integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7334,7 +8634,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetCharacterDeleteRestore"(v_char_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7346,7 +8648,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetClass"(v_char_id integer, v_subjob_id integer, v_class integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7369,7 +8673,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetHistoryOpen"(v_char_id integer, v_history_open smallint)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7377,12 +8683,15 @@ BEGIN
 UPDATE user_nobless
 SET history_open = v_history_open
 WHERE char_id = v_char_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetIntervalAnnounce"(v_ninterval integer, v_nannounceid integer, v_wsmsg varchar(100))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7399,7 +8708,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetLastTaxUpdate"(v_income timestamp, v_tax timestamp, v_manor timestamp)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7410,13 +8721,16 @@ IF EXISTS(SELECT * FROM castle_tax) THEN
 ELSE
   INSERT INTO castle_tax VALUES  
  (  v_income, v_tax, v_manor);
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetLoginAnnounce"(v_announce_id integer, v_announce_msg varchar(64))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7433,7 +8747,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetMacro"(v_macro_id integer, v_macro_name varchar(64), v_macro_tooltip varchar(64), v_macro_iconname varchar(64), v_macro_icontype integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7443,6 +8759,7 @@ IF ( exists ( select * from user_macro where macro_id = v_macro_id ) ) THEN
 	set macro_name = v_macro_name, macro_tooltip = v_macro_tooltip,
 		macro_iconname = v_macro_iconname, macro_icontype = v_macro_icontype
 	where macro_id = v_macro_id;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   delete from user_macroinfo where macro_id = v_macro_id;
   GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END IF;
@@ -7451,7 +8768,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetNewbieStat"(v_account_id integer, v_newbie_stat integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7459,12 +8778,15 @@ BEGIN
 UPDATE user_newbie 
 SET newbie_stat = v_newbie_stat
 WHERE account_id = v_account_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetPetitionMsg"(v_char_id integer, v_msg varchar(500))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7475,42 +8797,52 @@ IF exists(select * from PetitionMsg where char_id =v_char_id) THEN
 ELSE
   insert into PetitionMsg  (char_id, msg) 
 	values( v_char_id, v_msg);
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetPledgeAnnounce"(v_pledge_id integer, v_show_flag smallint, v_content varchar(3000))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
 BEGIN
 UPDATE pledge_announce SET show_flag = v_show_flag , content = v_content
 WHERE pledge_id = v_pledge_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 IF (v_rowcount = 0) THEN
   INSERT INTO pledge_announce (pledge_id, show_flag, content)
 	VALUES (v_pledge_id, v_show_flag, v_content);
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetPledgeCrest"(v_bitmap_size integer, v_bitmap bytea)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
 BEGIN
 INSERT INTO Pledge_Crest
 (bitmap_size, bitmap) VALUES (v_bitmap_size, v_bitmap);
-PERFORM lastval();
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+RETURN lastval();
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetPledgeInfo"(v_fieldname varchar(50), v_field_data integer, v_pledge_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7584,7 +8916,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetPunish"(v_char_id integer, v_punish_id integer, v_punish_on integer, v_remain integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7620,7 +8954,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetQuest"(v_q1 integer, v_s1 integer, v_s2_1 integer, v_j1 integer, v_q2 integer, v_s2 integer, v_s2_2 integer, v_j2 integer, v_q3 integer, v_s3 integer, v_s2_3 integer, v_j3 integer, v_q4 integer, v_s4 integer, v_s2_4 integer, v_j4 integer, v_q5 integer, v_s5 integer, v_s2_5 integer, v_j5 integer, v_q6 integer, v_s6 integer, v_s2_6 integer, v_j6 integer, v_q7 integer, v_s7 integer, v_s2_7 integer, v_j7 integer, v_q8 integer, v_s8 integer, v_s2_8 integer, v_j8 integer, v_q9 integer, v_s9 integer, v_s2_9 integer, v_j9 integer, v_q10 integer, v_s10 integer, v_s2_10 integer, v_j10 integer, v_q11 integer, v_s11 integer, v_s2_11 integer, v_j11 integer, v_q12 integer, v_s12 integer, v_s2_12 integer, v_j12 integer, v_q13 integer, v_s13 integer, v_s2_13 integer, v_j13 integer, v_q14 integer, v_s14 integer, v_s2_14 integer, v_j14 integer, v_q15 integer, v_s15 integer, v_s2_15 integer, v_j15 integer, v_q16 integer, v_s16 integer, v_s2_16 integer, v_j16 integer, v_char_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7644,12 +8980,15 @@ q14=v_q14, s14=v_s14, s2_14=v_s2_14, j14=v_j14,
 q15=v_q15, s15=v_s15, s2_15=v_s2_15, j15=v_j15,   
 q16=v_q16, s16=v_s16, s2_16=v_s2_16, j16=v_j16  
 WHERE char_id = v_char_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetShortCut"(v_char_id integer, v_subjob_id integer, v_slotnum integer, v_type integer, v_id integer, v_macro varchar(256))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7674,7 +9013,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetSiegeTime"(v_next_war_time integer, v_castle_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7685,12 +9026,15 @@ SET
 	next_war_time = v_next_war_time 
 WHERE 
 	id = v_castle_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetSkillCoolTime"(v_char_id integer, v_subjob_id integer, v_skill_id integer, v_ntoendtime integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7702,7 +9046,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetSubJobAcquireSkill"(v_char_id integer, v_subjob_id integer, v_skill_id integer, v_skill_level integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7721,7 +9067,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetTeamBattleNpcType"(v_agit_id integer, v_pledge_id integer, v_npc_type integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7729,12 +9077,15 @@ BEGIN
 UPDATE team_battle_agit_pledge
 SET npc_type = v_npc_type 
 WHERE agit_id = v_agit_id AND pledge_id = v_pledge_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetTeamBattleStatus"(v_agit_id integer, v_new_team_battle_status integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7746,7 +9097,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetTeamBattleWinner"(v_agit_id integer, v_winner_pledge_id integer, v_master_pledge_id integer, v_is_final integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7767,7 +9120,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetUserBan"(v_char_id integer, v_status integer, v_ban_hour smallint, v_ban_end integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7789,7 +9144,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetUserDataEx"(v_char_id integer, v_dismiss_penalty_reserved integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7801,27 +9158,37 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetUserNickname"(v_user_id integer, v_nickname varchar(50))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
   v_ret integer;
 BEGIN
-UPDATE user_data
+BEGIN
+  UPDATE user_data
 SET nickname = v_nickname
 WHERE char_id = v_user_id;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+  v_error := 0;
+EXCEPTION WHEN OTHERS THEN
+  v_error := 1;
+END;
 IF v_error = 0 AND v_rowcount = 1 THEN
   v_ret := v_user_id;
 ELSE
   v_ret := 0;
 END IF;
-PERFORM v_ret;
+RETURN v_ret;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SetUserSSQDawnRound"(v_char_id integer, v_ssq_dawn_round integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7833,7 +9200,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_StartAllianceWar"(v_challenger_alliance_id integer, v_challengee_alliance_id integer, v_war_begin_time integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7847,13 +9216,16 @@ INSERT INTO Alliance_War
 (challenger, challengee, begin_time, challenger_name, challengee_name)
 VALUES
 (v_challenger_alliance_id, v_challengee_alliance_id, v_war_begin_time, v_challenger_name, v_challengee_name);
-PERFORM lastval();
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+RETURN lastval();
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_StartOlympiadSeason"(v_season integer, v_step integer, v_season_start_time integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7861,13 +9233,16 @@ BEGIN
 UPDATE olympiad
 SET step = v_step, season_start_time = v_season_start_time
 WHERE season = v_season;
-PERFORM v_rowcount;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+RETURN v_rowcount;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_StartPledgeWar"(v_challenger_pledge_id integer, v_challengee_pledge_id integer, v_war_begin_time integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7881,51 +9256,70 @@ INSERT INTO Pledge_War
 (challenger, challengee, begin_time, challenger_name, challengee_name)
 VALUES
 (v_challenger_pledge_id, v_challengee_pledge_id, v_war_begin_time, v_challenger_name, v_challengee_name);
-PERFORM lastval();
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+RETURN lastval();
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_StopAllianceWar"(v_proposer_alliance_id integer, v_proposee_alliance_id integer, v_war_id integer, v_war_end_time integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
   v_ret integer;
 BEGIN
-UPDATE Alliance_War
+BEGIN
+  UPDATE Alliance_War
 SET status = 1,	-- WAR_END_STOP
 winner = 0,
 end_time = v_war_end_time
 WHERE
 id = v_war_id;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+  v_error := 0;
+EXCEPTION WHEN OTHERS THEN
+  v_error := 1;
+END;
 IF v_error = 0 AND v_rowcount = 1 THEN
   v_ret := v_war_id;
 ELSE
   v_ret := 0;
 END IF;
-PERFORM v_ret;
+RETURN v_ret;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_StopPledgeWar"(v_proposer_pledge_id integer, v_proposee_pledge_id integer, v_war_id integer, v_war_end_time integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
+  v_ret__ integer;
   v_goto__ integer := 0;
   v_ret integer;
 BEGIN
 <<goto_dispatch>>
 WHILE 1 = 1 LOOP
   IF v_goto__ = 0 THEN
-    UPDATE Pledge_War
+    BEGIN
+      UPDATE Pledge_War
 SET status = 1,	-- WAR_END_STOP
 winner = 0,
 end_time = v_war_end_time
 WHERE
 id = v_war_id;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error = 0 AND v_rowcount = 1 THEN
       v_ret := v_war_id;
     ELSE
@@ -7939,46 +9333,62 @@ id = v_war_id;
   IF v_goto__ = 1 THEN
     IF v_ret<> 0 THEN
     ELSE
-      RAISE EXCEPTION ';
-      rollback';
+      v_rollback__ := true;
     END IF;
-    PERFORM v_ret;
+    v_ret__ := v_ret;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = coalesce(v_ret__::text, '');
+    END IF;
+    RETURN v_ret__;
     BEGIN
       EXIT goto_dispatch;
     END;
   END IF;
   EXIT goto_dispatch;
 END LOOP;
+  IF v_rollback__ THEN
+    RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = '0';
+  END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SurrenderAllianceWar"(v_proposer_alliance_id integer, v_proposee_alliance_id integer, v_war_id integer, v_war_end_time integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
   v_ret integer;
 BEGIN
-UPDATE alliance_war
+BEGIN
+  UPDATE alliance_war
 SET status = 2,	-- WAR_END_SURRENDER
 winner = v_proposee_alliance_id,
 winner_name = (SELECT name FROM alliance WHERE id = v_proposee_alliance_id),
 end_time = v_war_end_time
 WHERE
 id = v_war_id;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+  v_error := 0;
+EXCEPTION WHEN OTHERS THEN
+  v_error := 1;
+END;
 IF v_error = 0 AND v_rowcount = 1 THEN
   v_ret := v_war_id;
 ELSE
   v_ret := 0;
 END IF;
-PERFORM v_ret;
+RETURN v_ret;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SurrenderPersonally"(v_char_id integer, v_war_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -7987,25 +9397,36 @@ INSERT INTO user_surrender
 (char_id, surrender_war_id)  
 VALUES   
 (v_char_id, v_war_id);
-PERFORM v_rowcount;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+RETURN v_rowcount;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SurrenderPledgeWar"(v_proposer_pledge_id integer, v_proposee_pledge_id integer, v_war_id integer, v_war_end_time integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
+  v_ret__ integer;
   v_ret integer;
 BEGIN
-UPDATE Pledge_War
+BEGIN
+  UPDATE Pledge_War
 SET status = 2,	-- WAR_END_SURRENDER
 winner = v_proposee_pledge_id,
 winner_name = (SELECT name FROM Pledge WHERE pledge_id = v_proposee_pledge_id),
 end_time = v_war_end_time
 WHERE
 id = v_war_id;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+  v_error := 0;
+EXCEPTION WHEN OTHERS THEN
+  v_error := 1;
+END;
 IF v_error = 0 AND v_rowcount = 1 THEN
   v_ret := v_war_id;
 ELSE
@@ -8013,28 +9434,39 @@ ELSE
 END IF;
 IF v_ret<> 0 THEN
 ELSE
-  RAISE EXCEPTION ';
-  rollback';
+  v_rollback__ := true;
 END IF;
-PERFORM v_ret;
+v_ret__ := v_ret;
+IF v_rollback__ THEN
+  RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = coalesce(v_ret__::text, '');
+END IF;
+RETURN v_ret__;
+  IF v_rollback__ THEN
+    RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = '0';
+  END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_SwitchPledgeAnnounceShowFlag"(v_pledge_id integer, v_show_flag smallint)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
 BEGIN
 UPDATE pledge_announce SET show_flag = v_show_flag
 WHERE pledge_id = v_pledge_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_TrasferWarehouseNewAll"(v_char_id integer, v_item_id integer, v_towarehouseid integer, v_bistoinven smallint)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8043,6 +9475,7 @@ IF (v_bistoinven > 0) THEN
   IF (SELECT COUNT(*) FROm user_warehouse WHERE item_id = v_item_id) = 1 THEN
     INSERT INTO user_item (item_id, char_id, item_type, amount, enchant, eroded, bless, ident, wished, warehouse)
 			SELECT item_id, char_id, item_type, amount, enchant, eroded, bless, ident, wished, warehouse FROM user_warehouse WHERE item_id = v_item_id;
+    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
     IF v_rowcount = 0 THEN
       RETURN QUERY SELECT 0;
     ELSE
@@ -8057,6 +9490,7 @@ ELSE
   IF (SELECT COUNT(*) FROm user_item WHERE item_id = v_item_id) = 1 THEN
     INSERT INTO user_warehouse (item_id, char_id, item_type, amount, enchant, eroded, bless, ident, wished, warehouse)
 			SELECT item_id, char_id, item_type, amount, enchant, eroded, bless, ident, wished, warehouse FROM user_item WHERE item_id = v_item_id;
+    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
     IF v_rowcount = 0 THEN
       RETURN QUERY SELECT 0;
     ELSE
@@ -8072,7 +9506,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_TrasferWarehouseNewPartial"(v_char_id integer, v_item_id integer, v_towarehouseid integer, v_bistoinven smallint, v_ncount integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8081,6 +9517,7 @@ IF (v_bistoinven > 0) THEN
   IF (SELECT amount FROm user_warehouse WHERE item_id = v_item_id) > v_ncount THEN
     INSERT INTO user_item (char_id, item_type, amount, enchant, eroded, bless, ident, wished, warehouse)
 			SELECT char_id, item_type, v_ncount, enchant, eroded, bless, ident, wished, warehouse FROM user_warehouse WHERE item_id = v_item_id;
+    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
     IF v_rowcount = 0 THEN
       RETURN QUERY SELECT 0;
     ELSE
@@ -8095,8 +9532,10 @@ ELSE
   IF (SELECT amount FROm user_item WHERE item_id = v_item_id) > v_ncount THEN
     INSERT INTO user_item (char_id, item_type, amount, enchant, eroded, bless, ident, wished, warehouse)
 			SELECT char_id, item_type, v_ncount, enchant, eroded, bless, ident, wished, warehouse FROM user_item WHERE item_id = v_item_id;
+    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
     INSERT INTO user_warehouse (item_id, char_id, item_type, amount, enchant, eroded, bless, ident, wished, warehouse)
 			SELECT item_id, char_id, item_type, v_ncount, enchant, eroded, bless, ident, wished, warehouse FROM user_item WHERE item_id = lastval();
+    GET DIAGNOSTICS v_rowcount = ROW_COUNT;
     IF v_rowcount = 0 THEN
       RETURN QUERY SELECT 0;
     ELSE
@@ -8114,7 +9553,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_UninstallAllBattleCamp"(v_castle_id integer, v_type integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8126,7 +9567,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_UninstallBattleCamp"(v_pledge_id integer, v_type integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8138,59 +9581,85 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_UnregisterSiegeAgitPledge"(v_agit_id integer, v_pledge_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
   v_ret integer;
 BEGIN
-DELETE FROM siege_agit_pledge
+BEGIN
+  DELETE FROM siege_agit_pledge
 WHERE 
 agit_id = v_agit_id AND pledge_id = v_pledge_id;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+  v_error := 0;
+EXCEPTION WHEN OTHERS THEN
+  v_error := 1;
+END;
 IF v_error = 0 THEN
   v_ret := 1;
 ELSE
   v_ret := 0;
 END IF;
-PERFORM v_ret;
+RETURN v_ret;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_UnregisterTeamBattleAgitMember"(v_agit_id integer, v_char_id integer, v_pledge_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
   v_ret integer;
 BEGIN
-DELETE FROM team_battle_agit_member
+BEGIN
+  DELETE FROM team_battle_agit_member
 WHERE 
 agit_id = v_agit_id AND char_id = v_char_id AND pledge_id = v_pledge_id;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+  v_error := 0;
+EXCEPTION WHEN OTHERS THEN
+  v_error := 1;
+END;
 IF v_error = 0 THEN
   v_ret := 1;
 ELSE
   v_ret := 0;
 END IF;
-PERFORM v_ret;
+RETURN v_ret;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_UnregisterTeamBattleAgitPledge"(v_agit_id integer, v_pledge_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
+  v_ret__ integer;
   v_goto__ integer := 0;
   v_ret integer;
 BEGIN
 <<goto_dispatch>>
 WHILE 1 = 1 LOOP
   IF v_goto__ = 0 THEN
-    DELETE FROM team_battle_agit_pledge
+    BEGIN
+      DELETE FROM team_battle_agit_pledge
 WHERE 
 agit_id = v_agit_id AND pledge_id = v_pledge_id;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error <> 0 THEN
       v_ret := 0;
       BEGIN
@@ -8198,8 +9667,14 @@ agit_id = v_agit_id AND pledge_id = v_pledge_id;
         CONTINUE goto_dispatch;
       END;
     END IF;
-    DELETE FROM  team_battle_agit_member
+    BEGIN
+      DELETE FROM  team_battle_agit_member
 WHERE agit_id = v_agit_id AND pledge_id = v_pledge_id;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error = 0 THEN
       v_ret := 1;
     ELSE
@@ -8213,22 +9688,30 @@ WHERE agit_id = v_agit_id AND pledge_id = v_pledge_id;
   IF v_goto__ = 1 THEN
     IF v_ret <> 0 THEN
     ELSE
-      RAISE EXCEPTION ';
-      rollback';
+      v_rollback__ := true;
     END IF;
-    PERFORM v_ret;
+    v_ret__ := v_ret;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = coalesce(v_ret__::text, '');
+    END IF;
+    RETURN v_ret__;
     BEGIN
       EXIT goto_dispatch;
     END;
   END IF;
   EXIT goto_dispatch;
 END LOOP;
+  IF v_rollback__ THEN
+    RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = '0';
+  END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_UpdateActiveSkill"(v_char_id integer, v_s1 integer, v_l1 smallint, v_d1 integer, v_c1 smallint, v_s2 integer, v_l2 smallint, v_d2 integer, v_c2 smallint, v_s3 integer, v_l3 smallint, v_d3 integer, v_c3 smallint, v_s4 integer, v_l4 smallint, v_d4 integer, v_c4 smallint, v_s5 integer, v_l5 smallint, v_d5 integer, v_c5 smallint, v_s6 integer, v_l6 smallint, v_d6 integer, v_c6 smallint, v_s7 integer, v_l7 smallint, v_d7 integer, v_c7 smallint, v_s8 integer, v_l8 smallint, v_d8 integer, v_c8 smallint, v_s9 integer, v_l9 smallint, v_d9 integer, v_c9 smallint, v_s10 integer, v_l10 smallint, v_d10 integer, v_c10 smallint, v_s11 integer, v_l11 smallint, v_d11 integer, v_c11 smallint, v_s12 integer, v_l12 smallint, v_d12 integer, v_c12 smallint, v_s13 integer, v_l13 smallint, v_d13 integer, v_c13 smallint, v_s14 integer, v_l14 smallint, v_d14 integer, v_c14 smallint, v_s15 integer, v_l15 smallint, v_d15 integer, v_c15 smallint, v_s16 integer, v_l16 smallint, v_d16 integer, v_c16 smallint, v_s17 integer, v_l17 smallint, v_d17 integer, v_c17 smallint, v_s18 integer, v_l18 smallint, v_d18 integer, v_c18 smallint, v_s19 integer, v_l19 smallint, v_d19 integer, v_c19 smallint, v_s20 integer, v_l20 smallint, v_d20 integer, v_c20 smallint)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8257,6 +9740,7 @@ IF EXISTS(SELECT * FROM user_activeskill WHERE char_id = v_char_id) THEN
  s19 = v_s19, l19 = v_l19, d19 = v_d19, c19 = v_c19,     
  s20 = v_s20, l20 = v_l20, d20 = v_d20, c20 = v_c20     
  WHERE char_id = v_char_id;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 ELSE
   INSERT INTO user_activeskill    
  (char_id,     
@@ -8302,13 +9786,16 @@ ELSE
  v_s18, v_l18, v_d18, v_c18,     
  v_s19, v_l19, v_d19, v_c19,     
  v_s20, v_l20, v_d20, v_c20);
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_UpdateCastle"(v_id integer, v_pledge_id integer, v_next_war_time integer, v_tax_rate SMALLINT)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8316,12 +9803,15 @@ BEGIN
 UPDATE castle
 SET pledge_id = v_pledge_id, next_war_time = v_next_war_time, tax_rate = v_tax_rate
 WHERE id = v_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_UpdateCastleWar"(v_castle_id integer, v_pledge_id integer, v_status integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8329,13 +9819,16 @@ BEGIN
 UPDATE castle_war
 SET type = v_status
 WHERE castle_id = v_castle_id AND pledge_id = v_pledge_id;
-PERFORM v_rowcount;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+RETURN v_rowcount;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_UpdateControlTower"(v_control_level integer, v_hp integer, v_status integer, v_name VARCHAR(256))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8346,6 +9839,7 @@ control_level = v_control_level,
 hp = v_hp,
 status = v_status
 WHERE name = v_name;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 IF v_rowcount <> 1 THEN
   RAISE EXCEPTION '%', 'Failed to Update Control Tower name = %s.';
 END IF;
@@ -8354,7 +9848,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_UpdateJournal"(v_id integer, v_j1 integer, v_j2 integer, v_j3 integer, v_j4 integer, v_j5 integer, v_j6 integer, v_j7 integer, v_j8 integer, v_j9 integer, v_j10 integer, v_j11 integer, v_j12 integer, v_j13 integer, v_j14 integer, v_j15 integer, v_j16 integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8378,12 +9874,15 @@ j14 = v_j14,
 j15 = v_j15,
 j16 = v_j16
 where char_id = v_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_UpdateLottoGame"(v_round_number integer, v_state integer, v_left_time integer, v_chosen_nuimber_flag integer, v_rule_number integer, v_total_count integer, v_winner1_count integer, v_winner2_count integer, v_winner3_count integer, v_winner4_count integer, v_carried_adena integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8400,12 +9899,15 @@ set  	state = v_state,
 	winner4_count = v_winner4_count ,
 	carried_adena = v_carried_adena 
 where round_number = v_round_number;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_UpdateLottoGameState"(v_round_number integer, v_state integer, v_left_time integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8414,12 +9916,15 @@ update lotto_game
 set  	state = v_state,
 	left_time = v_left_time
 where round_number = v_round_number;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_UpdateMarketPrice"(v_item_type integer, v_enchant integer, v_price integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8434,18 +9939,22 @@ IF EXISTS(SELECT * FROM item_market_price WHERE item_type = v_item_type AND ench
 		frequency = frequency + 1
 	WHERE item_type = v_item_type AND
 		enchant = v_enchant;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 ELSE
   INSERT INTO item_market_price 
 		(item_type, enchant, avg_price, frequency)
 	VALUES 
 		(v_item_type, v_enchant, v_price, 1);
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_UpdateMercenary"(v_id integer, v_x integer, v_y integer, v_z integer, v_angle integer, v_hp integer, v_mp integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8459,6 +9968,7 @@ angle = v_angle,
 hp = v_hp,
 mp = v_mp
 WHERE id = v_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
 IF v_rowcount <> 1 THEN
   RAISE EXCEPTION '%', 'Failed to Update Mercenary id = %d.';
 END IF;
@@ -8467,7 +9977,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_UpdateMonRace"(v_race_id integer, v_winrate1 double precision, v_winrate2 double precision)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8479,7 +9991,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_UpdateMonRaceInfo"(v_race_id integer, v_run1 double precision, v_run2 double precision, v_run3 double precision, v_run4 double precision, v_run5 double precision, v_run6 double precision, v_run7 double precision, v_run8 double precision, v_win1 integer, v_win2 integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8491,7 +10005,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_UpdateMonRaceMon"(v_runner_id integer, v_win_rate integer, v_run_count integer, v_win_count integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8508,7 +10024,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_UpdateNewbieCharData"(v_account_id integer, v_char_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8516,12 +10034,15 @@ BEGIN
 UPDATE user_newbie 
 SET char_id = v_char_id
 WHERE account_id = v_account_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_UpdateNpcBossVariable"(v_npc_name varchar(50), v_i0 integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8530,12 +10051,15 @@ UPDATE npc_boss
 SET 
 i0 = v_i0
 where npc_db_name = v_npc_name;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_UpdatePledgeInfo"(v_fieldname varchar(50), v_field_data integer, v_char_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8561,7 +10085,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_updateSociality"(v_char_id integer, v_sociality integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8569,12 +10095,15 @@ BEGIN
 UPDATE user_sociality 
 SET sociality = v_sociality 
 WHERE char_id = v_char_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_updateSulffrageUsed"(v_char_id integer, v_sulffrage integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8582,12 +10111,15 @@ BEGIN
 UPDATE user_sociality 
 SET used_sulffrage = v_sulffrage
 WHERE char_id = v_char_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_UpdateUserItem"(v_char_id integer, v_item_type integer, v_amount integer, v_enchant integer, v_eroded integer, v_bless integer, v_ident integer, v_wished integer, v_warehouse integer, v_item_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8599,7 +10131,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_UpdateUseTime"(v_char_id integer, v_usedtimesec integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8611,7 +10145,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_UpdateWarehouseItem"(v_warehouse integer, v_amount integer, v_item_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8623,7 +10159,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_ViewSiegeList"(v_castle_id integer, v_type integer)
-RETURNS SETOF record LANGUAGE plpgsql AS $PROC$
+RETURNS SETOF record LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8641,40 +10179,58 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_WithdrawAlliance"(v_alliance_id integer, v_member_pledge_id integer, v_alliance_withdraw_time integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
   v_result integer;
 BEGIN
-UPDATE pledge
+BEGIN
+  UPDATE pledge
 SET alliance_id = 0, alliance_withdraw_time = v_alliance_withdraw_time
 WHERE pledge_id = v_member_pledge_id;
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+  v_error := 0;
+EXCEPTION WHEN OTHERS THEN
+  v_error := 1;
+END;
 IF v_error = 0 AND v_rowcount = 1 THEN
   v_result := 1;
 ELSE
   v_result := 0;
 END IF;
-PERFORM v_result;
+RETURN v_result;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_WithdrawPledgeMember"(v_pledge_id integer, v_member_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
+  v_rollback__ boolean := false;
+  v_ret__ integer;
   v_goto__ integer := 0;
   v_ret integer;
 BEGIN
 <<goto_dispatch>>
 WHILE 1 = 1 LOOP
   IF v_goto__ = 0 THEN
-    UPDATE user_data
+    BEGIN
+      UPDATE user_data
 SET pledge_id = 0
 WHERE char_id = v_member_id
 AND pledge_id = v_pledge_id;
+      GET DIAGNOSTICS v_rowcount = ROW_COUNT;
+      v_error := 0;
+    EXCEPTION WHEN OTHERS THEN
+      v_error := 1;
+    END;
     IF v_error = 0 AND v_rowcount = 1 THEN
       v_ret := 1;
     ELSE
@@ -8692,22 +10248,30 @@ AND pledge_id = v_pledge_id;
   IF v_goto__ = 1 THEN
     IF v_ret<> 0 THEN
     ELSE
-      RAISE EXCEPTION ';
-      rollback';
+      v_rollback__ := true;
     END IF;
-    PERFORM v_ret;
+    v_ret__ := v_ret;
+    IF v_rollback__ THEN
+      RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = coalesce(v_ret__::text, '');
+    END IF;
+    RETURN v_ret__;
     BEGIN
       EXIT goto_dispatch;
     END;
   END IF;
   EXIT goto_dispatch;
 END LOOP;
+  IF v_rollback__ THEN
+    RAISE EXCEPTION 'aden_rollback' USING ERRCODE = 'ADEN1', DETAIL = '0';
+  END IF;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_writeBbsall"(v_title varchar(50), v_contents varchar(4000), v_writer varchar(50))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8719,7 +10283,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_writeBbsTGS"(v_title varchar(50), v_contents varchar(4000), v_writer varchar(50))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8731,7 +10297,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_WriteCastleTax"(v_niscastle integer, v_tax_type integer, v_tax_rate integer, v_to_change integer, v_residence_id integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8762,7 +10330,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_WriteHeroWords"(v_char_id integer, v_hero_words VARCHAR(128))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8770,12 +10340,15 @@ BEGIN
 UPDATE user_nobless
 SET words = v_hero_words
 WHERE char_id = v_char_id;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."lin_WriteNoblessAchievement"(v_char_id integer, v_win_type integer, v_target integer, v_win_time integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8784,18 +10357,21 @@ INSERT INTO nobless_achievements
 (char_id, win_type, target, win_time)
 VALUES
 (v_char_id, v_win_type, v_target, v_win_time);
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."sp_test"(v_strin char(30))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
 BEGIN
 v_strin := RTRIM(v_strin);
-IF v_strin LIKE ' %' THEN
+IF lower(v_strin) COLLATE "C" LIKE lower(' %') THEN
   RAISE NOTICE '%', 'Space [' || v_strin || ']';
   RAISE EXCEPTION '%', 'Character name has space : name = [%s]';
   return -1;
@@ -8806,7 +10382,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."spCopyXYZlocForDummy"(v_nsrc integer, v_ndest integer, v_ncount integer)
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8822,6 +10400,7 @@ WHERE char_name = 'dummy0' || STR(v_nsrc + v_i, 4);
   UPDATE user_data
 SET xloc = v_xloc, yloc = v_yloc, zloc = v_zloc
 WHERE char_name = 'dummy0' || STR(v_ndest + v_i, 4);
+  GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   v_i := v_i + 1;
 END LOOP;
   RETURN 0;
@@ -8829,7 +10408,9 @@ END;
 $PROC$;
 
 CREATE OR REPLACE FUNCTION "lin2world"."TranLogBackup"(v_dbname varchar(20))
-RETURNS integer LANGUAGE plpgsql AS $PROC$
+RETURNS integer LANGUAGE plpgsql
+SET search_path TO "lin2world", mssql, public, pg_temp
+AS $PROC$
 DECLARE
   v_rowcount integer := 0;
   v_error integer := 0;
@@ -8872,6 +10453,7 @@ END IF;
 v_query := 'BACKUP LOG ' || v_dbname || ' TO ' || v_cur_device;
 RAISE NOTICE '%', v_query;
 EXECUTE v_query;
+GET DIAGNOSTICS v_rowcount = ROW_COUNT;
   RETURN 0;
 END;
 $PROC$;

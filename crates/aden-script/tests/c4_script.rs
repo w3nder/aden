@@ -1,0 +1,265 @@
+use aden_script::{IntTable, Pch, Record, Records, Value, VarTable, read_utf16};
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+fn script_dir() -> PathBuf {
+    PathBuf::from(std::env::var_os("ADEN_SERVER_DIR").expect("ADEN_SERVER_DIR")).join("Script")
+}
+
+fn load(name: &str) -> (String, String) {
+    let path = script_dir().join(name);
+    let body = read_utf16(&path).unwrap();
+    (path.display().to_string(), body)
+}
+
+fn kinds(file: &str) -> BTreeMap<String, usize> {
+    let (path, body) = load(file);
+    let mut counts = BTreeMap::new();
+    fn tally(record: &Record<'_>, counts: &mut BTreeMap<String, usize>) {
+        *counts.entry(record.kind.to_owned()).or_insert(0) += 1;
+        for child in &record.children {
+            tally(child, counts);
+        }
+    }
+    for record in Records::new(&path, &body) {
+        tally(&record.unwrap(), &mut counts);
+    }
+    assert!(!counts.is_empty(), "{file}: nenhum registro");
+    counts
+}
+
+#[test]
+#[ignore]
+fn todo_arquivo_de_registro_le_inteiro() {
+    for file in [
+        "npcdata.txt",
+        "skilldata.txt",
+        "Itemdata.txt",
+        "npcpos.txt",
+        "skillacquire.txt",
+        "skillenchantdata.txt",
+        "recipe.txt",
+        "petdata.txt",
+        "doordata.txt",
+        "areadata.txt",
+        "castledata.txt",
+        "multisell.txt",
+        "fishingdata.txt",
+        "manordata.txt",
+        "Dyedata.txt",
+        "vehicledata.txt",
+        "categorydata.txt",
+        "decodata.txt",
+        "monrace.txt",
+    ] {
+        let counts = kinds(file);
+        let total: usize = counts.values().sum();
+        let detail = counts
+            .iter()
+            .map(|(k, n)| format!("{k}={n}"))
+            .collect::<Vec<_>>()
+            .join(" ");
+        println!("{file}: {total} registros ({detail})");
+    }
+}
+
+#[test]
+#[ignore]
+fn pch_inteiro() {
+    for file in [
+        "npc_pch.txt",
+        "item_pch.txt",
+        "skill_pch.txt",
+        "quest_pch.txt",
+        "category_pch.txt",
+        "fishing_pch.txt",
+        "manual_pch.txt",
+    ] {
+        let (path, body) = load(file);
+        let pch = Pch::parse(&path, &body).unwrap();
+        assert!(!pch.is_empty(), "{file}: vazio");
+        print!("{file}: {} simbolos", pch.len());
+        if !pch.anomalies().is_empty() {
+            print!(" ({} anomalias no dado oficial)", pch.anomalies().len());
+            for a in pch.anomalies() {
+                print!("\n    linha {}: {} -> `{}`", a.line, a.motivo, a.raw.trim());
+            }
+        }
+        println!();
+    }
+}
+
+#[test]
+#[ignore]
+fn npc_pch_resolve_nome_e_id() {
+    let (path, body) = load("npc_pch.txt");
+    let pch = Pch::parse(&path, &body).unwrap();
+    assert_eq!(pch.id("gremlin"), Some(1000001));
+    assert_eq!(pch.name(1000001), Some("gremlin"));
+    assert_eq!(pch.id("rabbit"), Some(1000002));
+}
+
+#[test]
+#[ignore]
+fn gremlin_confere_com_o_dado_oficial() {
+    let (path, body) = load("npcdata.txt");
+    let gremlin = Records::of(&path, "npc", &body)
+        .map(Result::unwrap)
+        .find(|r| r.name() == Some("gremlin"))
+        .expect("gremlin");
+    assert_eq!(gremlin.positional[0], "warrior");
+    assert_eq!(gremlin.positional[1], "1");
+    assert_eq!(gremlin.get("level").unwrap().as_i64(), Some(1));
+    assert_eq!(gremlin.get("race").unwrap().as_str(), Some("fairy"));
+    assert_eq!(gremlin.get("org_hp").unwrap().as_f64(), Some(39.74519));
+    assert_eq!(gremlin.get("agro_range").unwrap().as_i64(), Some(1000));
+    assert_eq!(
+        gremlin.get("skill_list").unwrap(),
+        Value::List(vec![Value::Ref("s_race_fairy")])
+    );
+    assert_eq!(
+        gremlin.get("collision_radius").unwrap(),
+        Value::List(vec![Value::Scalar("10"), Value::Scalar("10")])
+    );
+    assert_eq!(gremlin.get("clan").unwrap(), Value::List(vec![]));
+    let ai = gremlin.get("npc_ai").unwrap();
+    assert_eq!(ai.as_list().unwrap()[0], Value::Symbol("gremlin"));
+}
+
+#[test]
+#[ignore]
+fn skill_com_espaco_em_volta_do_igual() {
+    let (path, body) = load("skilldata.txt");
+    let skill = Records::of(&path, "skill", &body)
+        .map(Result::unwrap)
+        .find(|r| r.raw("skill_id") == Some("10536"))
+        .expect("s_mana_potion");
+    assert_eq!(
+        skill.get("skill_name").unwrap(),
+        Value::Symbol("s_mana_potion")
+    );
+    assert_eq!(skill.get("operate_type").unwrap().as_str(), Some("A1"));
+    assert_eq!(
+        skill.get("effect").unwrap(),
+        Value::List(vec![Value::List(vec![
+            Value::Scalar("i_mp"),
+            Value::Scalar("500"),
+            Value::Scalar("diff"),
+        ])])
+    );
+}
+
+#[test]
+#[ignore]
+fn registro_editado_a_mao_com_espaco_em_vez_de_tab() {
+    let (path, body) = load("npcdata.txt");
+    let flag = Records::of(&path, "npc", &body)
+        .map(Result::unwrap)
+        .find(|r| r.name() == Some("ctf_flag_b"))
+        .expect("ctf_flag_b");
+    assert_eq!(flag.positional[0], "citizen");
+    assert_eq!(flag.positional[1], "28088");
+    assert_eq!(flag.get("level").unwrap().as_i64(), Some(79));
+    assert_eq!(
+        flag.get("clan").unwrap(),
+        Value::List(vec![Value::Ref("zames_flag_b")])
+    );
+}
+
+#[test]
+#[ignore]
+fn skill_pch2_e_tabela_de_inteiros_nao_pch() {
+    let (path, body) = load("skill_pch2.txt");
+    let table = IntTable::parse(&path, &body).unwrap();
+    assert_eq!(table.width, 12);
+    assert_eq!(table.rows[0], vec![0, 0, 0, 0, 0, 0, 0, -1, 0, 0, 0, 0]);
+    assert_eq!(
+        table.rows[2],
+        vec![769, 40, 0, 10, 3, -52, 29, -1, 0, 2, 12, 0]
+    );
+    println!(
+        "skill_pch2.txt: {} linhas x {} colunas (significado das colunas em aberto)",
+        table.len(),
+        table.width
+    );
+}
+
+#[test]
+#[ignore]
+fn npcpos_blocos_com_filhos() {
+    let (path, body) = load("npcpos.txt");
+    let mut makers = 0;
+    let mut spawns = 0;
+    let mut amostra = None;
+    for record in Records::new(&path, &body) {
+        let record = record.unwrap();
+        if record.kind == "npcmaker" || record.kind == "npcmaker_ex" {
+            makers += 1;
+            spawns += record.children.len();
+            if record.name() == Some("aden05agit_2517_01") {
+                amostra = Some(record);
+            }
+        }
+    }
+    assert_eq!(makers, 4495 + 4409);
+    assert_eq!(spawns, 14439 + 11297);
+    let maker = amostra.expect("aden05agit_2517_01");
+    assert_eq!(maker.get("initial_spawn").unwrap().as_str(), Some("all"));
+    assert_eq!(maker.get("maximum_npc").unwrap().as_i64(), Some(35));
+    assert_eq!(maker.children.len(), 32);
+    let primeiro = &maker.children[0];
+    assert_eq!(primeiro.name(), Some("doom_archer_agit"));
+    assert_eq!(primeiro.get("respawn").unwrap().as_str(), Some("2hour"));
+    assert_eq!(
+        primeiro.get("pos").unwrap(),
+        Value::List(vec![
+            Value::Scalar("178222"),
+            Value::Scalar("-14944"),
+            Value::Scalar("-2200"),
+            Value::Scalar("16384"),
+        ])
+    );
+}
+
+#[test]
+#[ignore]
+fn quest_pch2_e_tabela_de_largura_variavel() {
+    let (path, body) = load("quest_pch2.txt");
+    let table = VarTable::parse(&path, &body).unwrap();
+    assert_eq!(table.rows[0], (1, vec![687, 688, 1079, 1080]));
+    assert_eq!(table.rows[2], (151, vec![703, 704]));
+    println!("quest_pch2.txt: {} linhas", table.len());
+}
+
+#[test]
+#[ignore]
+fn skillacquire_tem_blocos_por_classe_com_diretiva_include() {
+    let (path, body) = load("skillacquire.txt");
+    let mut classes = 0;
+    let mut skills = 0;
+    let mut com_include = 0;
+    let mut warrior = None;
+    for record in Records::new(&path, &body) {
+        let record = record.unwrap();
+        classes += 1;
+        skills += record.children.len();
+        if !record.directives.is_empty() {
+            com_include += 1;
+        }
+        if record.kind == "warrior" {
+            warrior = Some(record);
+        }
+    }
+    let warrior = warrior.expect("warrior");
+    assert_eq!(warrior.directives, vec!["include_fighter"]);
+    assert!(warrior.children.iter().all(|c| c.kind == "skill"));
+    let primeira = &warrior.children[0];
+    assert_eq!(
+        primeira.get("skill_name").unwrap(),
+        Value::Symbol("s_sword_blunt_mastery_war11")
+    );
+    assert_eq!(primeira.get("get_lv").unwrap().as_i64(), Some(20));
+    assert_eq!(primeira.get("lv_up_sp").unwrap().as_i64(), Some(3700));
+    assert_eq!(primeira.get("auto_get").unwrap().as_str(), Some("true"));
+    println!("skillacquire.txt: {classes} classes, {skills} skills, {com_include} com include");
+}

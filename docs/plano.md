@@ -1,0 +1,136 @@
+# Plano — servidor C4 656 em Rust
+
+Documento de retomada. Cada fase tem: fonte de verdade, entrega, e **como se prova que está certo**.
+Nenhuma fase fecha com "parece funcionar".
+
+## Material disponível (conferido em 2026-11-08)
+
+### Binários oficiais C4 — `../C4L2OFF/`
+
+| Arquivo | Tipo | Nota |
+|---|---|---|
+| `C4_L2Server/L2Server.exe` | PE32+ x86-64, 9.5M, 2018 | servidor de mundo. **Build x64 recompilado pela cena**, não o 32-bit original de 2007 — lógica C4 oficial com patches de terceiros. Tratar divergências com cuidado. |
+| `C4_L2AuthD/L2AuthD.exe` + `L2AuthD.pdb` | PE32, 475k + PDB 607k, 2007 | **PDB original de build da NCSoft** — símbolos C++ reais (`CIOObject`, `CIOBuffer`, `CIPSessionDB`, `WantedSocket.obj`). Maior ativo do pacote. |
+| `C4_L2CacheD/Cached.exe` | PE32, 1.5M | cache de banco |
+| `C4_NpcExt/L2NPC.exe` + `NPCExt.dll`/`NPCExt.pdb` | PE32+ x64, 4.1M + PDB 970k | AI de NPC; o PDB é do `NPCExt` (extender), não do `L2NPC` original |
+| `C4_L2logD/L2LogD.exe` + `*.fmt` | PE32, 221k | log; `log_data.fmt`/`chat_data.fmt` dão o formato dos registros |
+| `C4_L2Comm/L2Comm.exe` | PE32, 401k | comunicação entre servidores |
+| `C4_L2Server/ExtC4.dll` | PE32+ x64, 719k, 2018 | extender da cena. **Mapa de offsets e structs**, não fonte |
+| `C4_L2Server/AmpeDx64.dll`, `ggauth.dll` | — | anti-cheat (AmpeD/GameGuard). Fora de escopo |
+
+### Dados oficiais C4 — `../C4L2OFF/Script/` (231 MB, UTF-16LE, registros `*_begin`/`*_end` separados por TAB)
+
+| Arquivo | MB | Conteúdo |
+|---|---|---|
+| `ai.obj` | 144 | **IR NASC compilado, em TEXTO UTF-16** — 4.575.079 linhas. `class`/`handler <id> <n>`/`parameter_define_*`/`variable_*`. Cabeçalho: `SharedFactoryVersion 427`, `NPCHVersion 408`, `NASCVersion 235`, `NPCEventHVersion 125`. A AI de todo NPC, diálogo e quest do C4 |
+| `skilldata.txt` | 28 | skills: `operate_type`, `effect={{i_mp;500;diff}}`, `is_magic`, `magic_level`… |
+| `Itemdata.txt` | 20 | itens |
+| `npcdata.txt` | 17 | NPCs: stats, `npc_ai={...}`, `skill_list`, `clan`, `agro_range`, `collision_*` |
+| `npcpos.txt` | 11 | spawns do mundo |
+| `skillenchantdata.txt` | 5.4 | enchant de skill |
+| `skillacquire.txt` | 3.7 | árvore de aprendizado |
+| `skill_pch.txt`, `skill_pch2.txt`, `npc_pch.txt`, `item_pch.txt`, `quest_pch*.txt` | 4.7 | tabelas de símbolo `[nome] = id` que resolvem os nomes usados nos outros arquivos e no `ai.obj` |
+| `PC_parameter.txt` | 0.8 | parâmetros e fórmulas de personagem por classe/sexo/raça (comentários em coreano) |
+| `multisell`, `recipe`, `areadata`, `castledata`, `doordata`, `petdata`, `fishingdata`, `manordata`, `monrace`, `Dyedata`, `vehicledata`, `categorydata`, `decodata`, `SetEffects`, `setting`, `fstring` | 2.5 | o resto do mundo |
+
+`../C4L2OFF/CachedScript/` traz as versões que o `CacheD` lê (`itemcache.txt`, `npccache-e.txt`,
+`*name-e.txt`, `questcomp-e.txt`).
+
+### Schema oficial — `../C4L2OFF/dbscriptsSQL/` (MSSQL)
+
+`0_create-db`, `1_lin2clancomm`, `2_lin2comm`, `3_lin2db`, `4_lin2world`, `5_lin2log`,
+`6_lin2report`, `7_lin2user`. É o modelo de dados que o `CacheD` e o `L2Server` esperam.
+
+### Outros
+
+`GeoData.rar` (177M), `patchC4.rar` (61M, patch de cliente), `html/` (diálogos), `Painel/`,
+`Comandos Principais.txt`, `fixeds.txt`.
+
+### Já pronto em Rust — `../killer-web/crates/`
+
+O cliente C4 do mesmo dono já tem o protocolo 656 extraído do `engine.dll`. O servidor é o
+**espelho** disso. Não se copia o repo; se reusa a **evidência**, e os dois ficam conferidos
+contra a mesma DLL.
+
+- `l2-net/src/game/packet_table.rs` — 255 opcodes servidor→cliente **com format string de campo**,
+  da tabela do `engine.dll` (`FUN_10771540`). Especificação pronta dos *writers* do servidor.
+- `l2-net/` — 14.5k linhas, 412 formatos reais, auditados por `scripts/packet_audit.py`.
+- `l2-crypto/`, `l2-net/src/login/cipher.rs`, `l2-net/src/game/crypt.rs` — Blowfish e XOR C4.
+- `l2-dat/` — tabelas `.dat` do cliente C4 já parseadas.
+- `docs/evidence/ui/packet-formats.txt`, `engine-packet-table.txt` — a evidência.
+
+## Fases
+
+### F0 — Evidência (atual)
+
+1. `scripts/pdbdump.py` — extrai do `L2AuthD.pdb` e `NPCExt.pdb` os símbolos, classes e layouts.
+   Saída em `docs/evidence/symbols/`. **Prova:** todo símbolo do PDB aparece no índice.
+2. Projeto Ghidra dos quatro binários. Índice de funções em `docs/evidence/INDEX.md`, com o
+   mapeamento para o arquivo `.cpp` correspondente do `L2OFF162` quando existir.
+3. `scripts/pe_probe.py` — sonda rápida (disasm, string→VA, xref, vtable) nos binários C4, no
+   mesmo molde do `dllprobe.py` do `killer-web`. Evita abrir o Ghidra para conferência pontual.
+4. Portar `scripts/packet_audit.py` para auditar os writers deste repo contra o `engine.dll`.
+
+### F1 — Dados
+
+1. ~~`aden-script`: leitor dos `.txt` UTF-16.~~ **Feito.** Lê inteiros os 19 arquivos de registro
+   (`npcdata` 6.348, `skilldata` 24.817, `Itemdata` 7.905+67, `npcpos` 43.034, `skillacquire`
+   13.717, e mais 14), os 6 `*_pch.txt` e as 2 tabelas de inteiros. Sintaxe levantada em
+   [`docs/evidence/script-formats.md`](evidence/script-formats.md); 10 testes sobre o dado inteiro.
+   **Próximo passo:** `fstring.txt`, `setting.txt`, `PC_parameter.txt` (precisa decodificar o
+   coreano CP949 dentro do UTF-16) e `CachedScript/`. Depois, tipar os registros por domínio
+   (`Npc`, `Skill`, `Item`, `Spawn`) com a semântica vinda do `L2Server.exe`.
+2. `aden-db`: tradução dos `dbscriptsSQL/*.sql` de MSSQL para PostgreSQL, com as tabelas e tipos
+   preservados. **Prova:** o schema aplica limpo e as colunas batem uma a uma com o `.sql` oficial.
+3. `aden-geo`: ler o `GeoData` (formato conferido contra o `L2Server.exe`).
+
+### F2 — Login
+
+`apps/authd` + `aden-crypto`: protocolo `c621`, handshake Blowfish, `GGAuth`, lista de servidores.
+Portado do `L2AuthD.exe` **com os nomes do PDB**. **Prova:** o cliente `killer` loga.
+
+### F3 — Lobby
+
+`apps/cached` falando PostgreSQL + criação/seleção de personagem sobre `lin2user`/`lin2world`
+oficiais, com os stats iniciais do `PC_parameter.txt`. **Prova:** `killer` lista, cria e entra.
+
+### F4 — Mundo mínimo
+
+`apps/l2server`: entrada no mundo, visão, movimento, spawn do `npcpos.txt`, relógio.
+**Prova:** `killer` anda em Talking Island com os NPCs oficiais nos lugares oficiais.
+
+### F5 — Combate e skills
+
+Fórmulas do `L2Server.exe` + `PC_parameter.txt` + `skilldata.txt`. **Prova:** teste de paridade
+sobre **todas** as linhas do `skilldata` e os valores conferidos contra o binário.
+
+### F6 — AI de NPC
+
+`aden-nasc`: parser do IR do `ai.obj` e VM dos handlers, dirigida pelo `L2NPC.exe`/`NPCExt.pdb`.
+Diálogo, quest e comportamento saem do dado oficial, não de reescrita. **Prova:** todas as classes
+do `ai.obj` carregam; os handlers de uma lista de NPCs rodam igual ao servidor original.
+
+### F7 — O resto
+
+Clã, castelo/siege, loja privada, warehouse, party, pet, barco, pesca, manor, olimpíada.
+
+## Decisões tomadas
+
+- **Repo independente** (não crate do `killer-web`). O protocolo é conferido contra o `engine.dll`
+  em cada repo; divergência entre os dois é bug detectável, não deriva silenciosa.
+- **Cinco binários, não monolito.** As fronteiras oficiais (authd/cached/l2server/l2npc/logd) são
+  mantidas desde o começo — separar depois custa mais do que nascer separado.
+- **Dado oficial lido como é.** Sem conversão para XML/JSON próprio.
+- **`ai.obj` interpretado, não traduzido.** É IR em texto; uma VM lê os 4.5M de linhas.
+
+## Em aberto
+
+- `L2Server.exe` é build x64 da cena, com `ExtC4.dll` carregado. Onde o comportamento for do
+  extender e não do servidor oficial, isso precisa ficar marcado. Um `L2Server.exe` 32-bit original
+  de C4, se aparecer, vira a referência preferida.
+- `NPCExt.pdb` cobre o extender, não o `L2NPC` oficial. Os símbolos do `L2NPC.exe` em si virão da
+  reversão.
+- `PC_parameter.txt` tem comentários em coreano (mojibake em CP949 dentro do UTF-16). Decodificar
+  para ler as seções.
+- NASC fonte (`.nasc`) não está no pacote — só o `ai.obj` compilado. Suficiente para F6, mas uma
+  fonte `.nasc`, se aparecer, serve de conferência do parser.

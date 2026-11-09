@@ -211,7 +211,7 @@ impl NpcPos {
 }
 
 impl Territory {
-    pub fn point(&self, seed: u32) -> (i32, i32, i32) {
+    pub fn point(&self, seed: u32) -> (i32, i32) {
         let span_x = (self.max_x - self.min_x).max(1) as u32;
         let span_y = (self.max_y - self.min_y).max(1) as u32;
         let a = seed.wrapping_mul(1664525).wrapping_add(1013904223);
@@ -219,7 +219,6 @@ impl Territory {
         (
             self.min_x + (a % span_x) as i32,
             self.min_y + (b % span_y) as i32,
-            self.max_z,
         )
     }
 }

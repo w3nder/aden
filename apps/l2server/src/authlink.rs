@@ -438,7 +438,18 @@ impl Channel {
                 let seed = (roaming.npc_name.len() as u32)
                     .wrapping_mul(2654435761)
                     .wrapping_add(n as u32);
-                let (px, py, pz) = territory.point(seed);
+                let (px, py) = territory.point(seed);
+                // O npcpos nao da altura para `pos=anywhere`: o unico Z nao inventado
+                // e o chao da geodata. Sem geodata o grupo nomade nao nasce, em vez de
+                // nascer numa altura que eu escolhi.
+                let Some(pz) = self
+                    .creation
+                    .geo
+                    .as_deref()
+                    .and_then(|geo| geo.ground(px, py, territory.max_z))
+                else {
+                    continue;
+                };
                 wanted.push((roaming.npc_name.clone(), px, py, pz, 0, roaming.respawn));
             }
         }
@@ -841,14 +852,20 @@ impl Channel {
                     steps += 1;
                     if steps % 10 == 1 {
                         log::info!(
-                            "socket {socket_id}: perseguindo {object_id}, distancia {distance:.0}, anda ate {} aceita {}",
+                            "socket {socket_id}: perseguindo {object_id}, distancia {distance:.0}, anda ate {} aceita {}, eu em {:?} ele em {:?}",
                             approach.distance,
-                            approach.acceptable
+                            approach.acceptable,
+                            channel.position_of(socket_id),
+                            [npc.x, npc.y, npc.z]
                         );
                     }
                     if steps > CHASE_STEP_LIMIT {
+                        let vertical = channel
+                            .position_of(socket_id)
+                            .map(|at| (at[2] - npc.z).abs())
+                            .unwrap_or(0);
                         log::info!(
-                            "socket {socket_id}: {object_id} nao alcancado em {CHASE_STEP_LIMIT} passos, desisto"
+                            "socket {socket_id}: {object_id} nao alcancado em {CHASE_STEP_LIMIT} passos, desisto (distancia {distance:.0}, desnivel {vertical})"
                         );
                         break;
                     }
@@ -980,8 +997,24 @@ impl Channel {
         ];
         let final_destination = movement::point_at(here, there, stop_at);
         let destination = self.route(here, final_destination, waypoint);
+        // A geodata so pode andar a partir de uma celula que tenha chao na altura em
+        // que estamos. Quando a posicao relatada nao assenta (settle devolve None), o
+        // passo cai para a linha reta neste tick: isso e meu, nao do binario, e esta
+        // registrado no log para nao passar calado.
+        let settled = self
+            .creation
+            .geo
+            .as_deref()
+            .map(|geo| geo.settle(from[0], from[1], from[2]).is_some())
+            .unwrap_or(false);
         let taken = match self.creation.geo.as_deref() {
-            Some(geo) => movement::step_on_ground(geo, here, destination, speed),
+            Some(geo) if settled => movement::step_on_ground(geo, here, destination, speed),
+            Some(_) => {
+                log::warn!(
+                    "socket {socket_id}: posicao {from:?} nao assenta na geodata, passo em linha reta"
+                );
+                movement::step(here, destination, speed)
+            }
             None => movement::step(here, destination, speed),
         };
         self.world.set_position(

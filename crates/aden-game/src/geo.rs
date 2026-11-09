@@ -24,6 +24,11 @@ pub const OPEN_MASK: u16 = 0x000f;
 pub const DIRECTION_MASKS: [u16; 4] = [0x0001, 0x0002, 0x0004, 0x0008];
 pub const BASE_CELL_BIAS: i32 = 26;
 pub const ARRIVAL_HEIGHT_LIMIT: i32 = 48;
+pub const SETTLE_PROBE_UP: i32 = 0x20;
+pub const SETTLE_TOLERANCE: i32 = 0x20;
+pub const SETTLE_NUDGE: i32 = 0x10;
+pub const NEAR_GROUND_DROP: i32 = 512;
+pub const NEAR_GROUND_RISE: i32 = 256;
 pub const STEP_REDUCE: f64 = 0.125;
 pub const MIN_STEP_SQUARED: f64 = 0.5;
 
@@ -189,6 +194,51 @@ impl Zone {
     pub fn base_cell(&self, x: i32, y: i32, z: i32) -> Option<i16> {
         let sector = *self.sector(sector_x_of(x), sector_y_of(y))?;
         self.base_cell_in(&sector, x, y, z)
+    }
+
+    pub fn find_ground(&self, x: i32, y: i32, z: i32) -> Option<i32> {
+        let sector = *self.sector(sector_x_of(x), sector_y_of(y))?;
+        if sector.flag & 1 != 0 {
+            return Some(cell_height(sector.default_cell));
+        }
+        self.base_cell_in(&sector, x, y, z).map(cell_height)
+    }
+
+    pub fn find_near_ground(&self, x: i32, y: i32, z: i32) -> Option<i32> {
+        let sector = *self.sector(sector_x_of(x), sector_y_of(y))?;
+        if sector.flag & 1 != 0 {
+            return Some(cell_height(sector.default_cell));
+        }
+        let cell_x = cell_x_of(x);
+        let cell_y = cell_y_of(y);
+        let first = sector.first_cell_index(cell_x, cell_y, &self.cell_offsets);
+        let last = sector.last_cell_index(cell_x, cell_y, &self.cell_offsets);
+        if last - first < 2 {
+            return self.cells.get(first as usize).copied().map(cell_height);
+        }
+        let mut scan = first;
+        let mut at;
+        let mut cell;
+        loop {
+            at = scan;
+            cell = *self.cells.get(at as usize)?;
+            let next = at + 1;
+            if last <= next {
+                break;
+            }
+            scan = next;
+            if z + BASE_CELL_BIAS >= cell_height(cell) {
+                break;
+            }
+        }
+        let mut height = cell_height(cell);
+        if z - height > NEAR_GROUND_DROP && at - 1 >= first {
+            let upper = cell_height(*self.cells.get((at - 1) as usize)?);
+            if upper - z < NEAR_GROUND_RISE {
+                height = upper;
+            }
+        }
+        Some(height)
     }
 
     pub fn parse(name: &str, bytes: &[u8]) -> Result<Self, Error> {
@@ -418,7 +468,41 @@ impl Geo {
     }
 
     pub fn ground(&self, x: i32, y: i32, z: i32) -> Option<i32> {
-        self.base_cell(x, y, z).map(cell_height)
+        self.zone(zone_x_of(x), zone_y_of(y))?.find_ground(x, y, z)
+    }
+
+    /// Reconcilia uma posicao relatada com o chao, no padrao do UserSocket.cpp:5064:
+    /// sonda o chao em (x, y, z + 0x20) e aceita se cair dentro de 0x20 do z
+    /// relatado; senao tenta os quatro vizinhos a mais ou menos 0x10 e pega o
+    /// primeiro que caiba. Devolve None quando nenhum cabe, que e o caso em que o
+    /// servidor oficial mantem a posicao relatada como esta.
+    pub fn settle(&self, x: i32, y: i32, z: i32) -> Option<[i32; 3]> {
+        let query = z.wrapping_add(SETTLE_PROBE_UP);
+        let fits = |ground: i32| (ground - z).abs() < SETTLE_TOLERANCE;
+        if let Some(ground) = self.ground(x, y, query) {
+            if fits(ground) {
+                return Some([x, y, ground]);
+            }
+        }
+        for (dx, dy) in [
+            (SETTLE_NUDGE, 0),
+            (-SETTLE_NUDGE, 0),
+            (0, SETTLE_NUDGE),
+            (0, -SETTLE_NUDGE),
+        ] {
+            let (nx, ny) = (x.wrapping_add(dx), y.wrapping_add(dy));
+            if let Some(ground) = self.ground(nx, ny, query) {
+                if fits(ground) {
+                    return Some([nx, ny, ground]);
+                }
+            }
+        }
+        None
+    }
+
+    pub fn near_ground(&self, x: i32, y: i32, z: i32) -> Option<i32> {
+        self.zone(zone_x_of(x), zone_y_of(y))?
+            .find_near_ground(x, y, z)
     }
 
     fn next_cell(&self, current: i16, direction: usize, x: i32, y: i32, z: i32) -> Option<i16> {

@@ -1,0 +1,28 @@
+// bool User::GetLoginMsg(const unsigned char* packet) @ 0x809e20 (L2Server.exe)
+
+/* WARNING: Globals starting with '_' overlap smaller symbols at the same address */
+/* bool User::GetLoginMsg(const unsigned char* packet) */
+
+undefined8 __thiscall User::GetLoginMsg(void)
+
+{
+  int iVar1;
+  int iVar2;
+  longlong lVar3;
+  
+  if ((DAT_0e6c75c4 & 1) == 0) {
+    DAT_0e6c75c4 = DAT_0e6c75c4 | 1;
+    _DAT_0e6c75c0 = FUN_00401500(u_bool_User__GetLoginMsg_const_uns_00a7ed40);
+  }
+  lVar3 = (longlong)
+          *(int *)(*(longlong *)((longlong)ThreadLocalStoragePointer + (ulonglong)_tls_index * 8) +
+                  0x4c158);
+  iVar1 = *(int *)(&DAT_01579d70 + lVar3 * 4);
+  iVar2 = iVar1 + 1;
+  *(int *)(&DAT_01579d70 + lVar3 * 4) = iVar2;
+  *(wchar_t **)(&DAT_0155e7f0 + (lVar3 * 1000 + (longlong)iVar1) * 8) =
+       u_bool_User__GetLoginMsg_const_uns_00a7ed40;
+  *(int *)(&DAT_01579d70 + lVar3 * 4) = *(int *)(&DAT_01579d70 + lVar3 * 4) + -1;
+  return CONCAT71((uint7)(uint3)((uint)iVar2 >> 8),1);
+}
+

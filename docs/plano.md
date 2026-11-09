@@ -86,8 +86,16 @@ contra a mesma DLL.
    **Próximo passo:** `fstring.txt`, `setting.txt`, `PC_parameter.txt` (precisa decodificar o
    coreano CP949 dentro do UTF-16) e `CachedScript/`. Depois, tipar os registros por domínio
    (`Npc`, `Skill`, `Item`, `Spawn`) com a semântica vinda do `L2Server.exe`.
-2. `aden-db`: tradução dos `dbscriptsSQL/*.sql` de MSSQL para PostgreSQL, com as tabelas e tipos
-   preservados. **Prova:** o schema aplica limpo e as colunas batem uma a uma com o `.sql` oficial.
+2. ~~`aden-db`: tradução dos `dbscriptsSQL/*.sql` de MSSQL para PostgreSQL.~~ **Feito para o DDL.**
+   `scripts/sql_port.py` gera, `scripts/db_apply.sh` aplica, `scripts/db_check.py` confere:
+   **208/208 tabelas, 1.705/1.705 colunas** em nome, ordem e tipo, 80 constraints, 163 índices,
+   **zero divergências** em PostgreSQL 16. Mapeamento e decisões em
+   [`docs/evidence/schema.md`](evidence/schema.md).
+   **Decisão pendente:** as **744 stored procedures** (407 em `lin2world`) ficaram em
+   `crates/aden-db/sql/<schema>/pendente/`. Traduzir para PL/pgSQL (fiel: o `aden-cache` chama como
+   o `Cached.exe` chama) ou escrever as consultas em Rust (moderno, mas é reimplementação)?
+   **Comportamento a conferir:** o `COLLATE Korean_Wansung_CI_AS` foi removido; o original compara
+   nome sem distinguir caixa.
 3. `aden-geo`: ler o `GeoData` (formato conferido contra o `L2Server.exe`).
 
 ### F2 — Login

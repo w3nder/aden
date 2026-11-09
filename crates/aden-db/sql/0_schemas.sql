@@ -1,0 +1,9 @@
+-- gerado por scripts/sql_port.py
+
+CREATE SCHEMA IF NOT EXISTS "lin2clancomm";
+CREATE SCHEMA IF NOT EXISTS "lin2comm";
+CREATE SCHEMA IF NOT EXISTS "lin2db";
+CREATE SCHEMA IF NOT EXISTS "lin2log";
+CREATE SCHEMA IF NOT EXISTS "lin2report";
+CREATE SCHEMA IF NOT EXISTS "lin2user";
+CREATE SCHEMA IF NOT EXISTS "lin2world";

@@ -523,6 +523,34 @@ impl Channel {
         true
     }
 
+    pub fn run_ai(
+        &self,
+        socket_id: i32,
+        npc_name: &str,
+        event: &str,
+        ask: i64,
+        reply: i64,
+    ) -> Option<aden_script::nasc::Outcome> {
+        let npc = self.creation.npcs.get(npc_name)?;
+        let items = self.world.items_of(socket_id);
+        let level = self
+            .world
+            .selected_block(socket_id)
+            .and_then(|b| cached::read_loaded_character(&b).ok())
+            .map(|c| i64::from(c.level))
+            .unwrap_or(1);
+        let host = AiHost { items, level };
+        let mut record = aden_script::nasc::Event::default()
+            .with("ask", ask)
+            .with("reply", reply);
+        for (key, value) in &npc.ai_params {
+            if let Ok(number) = value.parse::<i64>() {
+                record = record.with(key, number);
+            }
+        }
+        aden_script::nasc::run_with(&self.creation.ai_vm, &npc.ai_class, event, &record, &host)
+    }
+
     pub fn bypass(&self, socket_id: i32, raw: &str) -> bool {
         let parsed = game::parse_bypass(raw);
         let object_id = self.world.target_of(socket_id);
@@ -536,25 +564,35 @@ impl Channel {
         let Some(npc_name) = name else {
             return false;
         };
-        let which = match parsed.command.as_str() {
-            game::BYPASS_TALK_SELECT => aden_script::ai::Handler::TalkSelected,
-            game::BYPASS_MENU_SELECT => aden_script::ai::Handler::MenuSelected,
-            _ => {
-                log::info!(
-                    "socket {socket_id}: bypass {:?} precisa da maquina do NASC, ainda nao portada",
-                    parsed.command
-                );
+        let event = match parsed.command.as_str() {
+            game::BYPASS_TALK_SELECT => "TALK_SELECTED",
+            game::BYPASS_MENU_SELECT => "MENU_SELECTED",
+            other => {
+                log::info!("socket {socket_id}: bypass {other:?} sem handler no ai.obj");
                 if let Some(mailbox) = self.world.mailbox_of(socket_id) {
                     let _ = mailbox.send(Outbound::Packet(game::action_failed()));
                 }
                 return false;
             }
         };
-        let Some(html) = self.creation.page_for(&npc_name, which) else {
-            log::info!(
-                "socket {socket_id}: {npc_name} nao tem pagina para {:?}",
-                parsed.command
-            );
+        let ask = parsed.int("ask").unwrap_or(0);
+        let reply = parsed.int("reply").unwrap_or(0);
+        let Some(out) = self.run_ai(socket_id, &npc_name, event, ask, reply) else {
+            log::info!("socket {socket_id}: {npc_name} nao tem {event} no ai.obj");
+            if let Some(mailbox) = self.world.mailbox_of(socket_id) {
+                let _ = mailbox.send(Outbound::Packet(game::action_failed()));
+            }
+            return false;
+        };
+        log::info!(
+            "socket {socket_id}: {npc_name}.{event}(ask={ask}, reply={reply}) -> {} passo(s), paginas {:?}, {} opcao(oes), host faltando {:?}",
+            out.steps,
+            out.pages,
+            out.choices.len(),
+            out.unimplemented
+        );
+        let page = out.pages.last().cloned();
+        let Some(html) = page.and_then(|p| self.creation.html(&p)) else {
             if let Some(mailbox) = self.world.mailbox_of(socket_id) {
                 let _ = mailbox.send(Outbound::Packet(game::action_failed()));
             }
@@ -619,6 +657,25 @@ impl Channel {
         let Some(npc) = self.world.npc(object_id) else {
             return false;
         };
+        // Primeiro a maquina do NASC roda o TALKED do bicho. Se o bytecode chegar numa
+        // pagina, e ela que vale. A leitura estatica fica como reserva, e o log diz qual
+        // dos dois respondeu.
+        if let Some(out) = self.run_ai(socket_id, &npc.name, "TALKED", 0, 0) {
+            log::info!(
+                "socket {socket_id}: {}.TALKED -> {} passo(s), paginas {:?}, {} opcao(oes), host faltando {:?}",
+                npc.name,
+                out.steps,
+                out.pages,
+                out.choices.len(),
+                out.unimplemented
+            );
+            if let Some(page) = out.pages.last() {
+                if let Some(html) = self.creation.html(page) {
+                    let _ = mailbox.send(Outbound::Packet(game::npc_html_message(object_id, &html)));
+                    return true;
+                }
+            }
+        }
         let Some(html) = self.creation.greeting_of(&npc.name) else {
             log::info!(
                 "socket {socket_id}: {:?} ({object_id}) nao tem pagina de fala no ai.obj",
@@ -1461,4 +1518,23 @@ fn game_time_minutes() -> i32 {
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0);
     ((seconds * GAME_TICKS_PER_MINUTE / 60) % GAME_DAY_MINUTES) as i32
+}
+
+struct AiHost {
+    items: Vec<aden_proto::cached::ItemRecord>,
+    level: i64,
+}
+
+impl aden_script::nasc::Host for AiHost {
+    fn own_item_count(&self, item: i64) -> i64 {
+        self.items
+            .iter()
+            .filter(|record| i64::from(record.item_type) == item)
+            .map(|record| i64::from(record.amount))
+            .sum()
+    }
+
+    fn level(&self) -> i64 {
+        self.level
+    }
 }

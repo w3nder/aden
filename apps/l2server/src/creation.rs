@@ -1,8 +1,9 @@
 use aden_game::stats::{Attributes, Bonus, Equipped, OrgParam, SLOT_COUNT};
 use aden_proto::game::CharTemplate;
 use aden_script::itemdata::{IT_ACCESSARY, IT_ARMOR, IT_WEAPON, ItemData, Paperdoll};
-use aden_script::ai::{AiScript, Handler};
+use aden_script::ai::AiScript;
 use aden_script::dataset::{DATA_FILES, DataSet, FString};
+use aden_script::nasc;
 use aden_script::npcdata::NpcData;
 use aden_script::npcpos::NpcPos;
 use aden_script::pc_parameter::{BODY_KINDS, BaseCombat, CollisionBox, PcParameter, SPEEDS};
@@ -49,6 +50,7 @@ pub struct Creation {
     pub html_dir: std::path::PathBuf,
     pub data: DataSet,
     pub fstring: FString,
+    pub ai_vm: nasc::Script,
     pub geo: Option<std::sync::Arc<aden_game::geo::Geo>>,
     pub paths: Option<std::sync::Arc<aden_game::path::PathNodes>>,
 }
@@ -160,6 +162,23 @@ impl Creation {
             log::info!(
                 "ai.obj: {} classe(s) em {:.1}s",
                 out.ai.classes.len(),
+                started.elapsed().as_secs_f64()
+            );
+            let started = std::time::Instant::now();
+            let text = aden_script::text::read_utf16(&ai_obj).map_err(|e| e.to_string())?;
+            let lines = text.split(|c| c == '\n' || c == '\0').map(str::to_owned);
+            out.ai_vm = nasc::Script::parse_events(lines, Some(&nasc::DIALOGUE_EVENTS))
+                .map_err(|e| e.to_string())?;
+            let ops: usize = out
+                .ai_vm
+                .classes
+                .values()
+                .map(|c| c.handlers.values().map(|h| h.ops.len()).sum::<usize>())
+                .sum();
+            log::info!(
+                "maquina do NASC: {} classe(s), {ops} instrucao(oes) do caminho de dialogo, {} campo(s) de evento, em {:.1}s",
+                out.ai_vm.classes.len(),
+                out.ai_vm.event_fields.len(),
                 started.elapsed().as_secs_f64()
             );
         }
@@ -348,11 +367,6 @@ impl Creation {
         org
     }
 
-    pub fn page_for(&self, npc_name: &str, which: Handler) -> Option<String> {
-        let npc = self.npcs.get(npc_name)?;
-        let page = self.ai.page_of(&npc.ai_class, which, &npc.ai_params)?;
-        self.html(&page)
-    }
 
     pub fn html(&self, page: &str) -> Option<String> {
         let name = page.trim();

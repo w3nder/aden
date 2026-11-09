@@ -4,9 +4,44 @@ use aden_proto::{frame, gs};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
-const ACCOUNT: &str = "aden_e2e";
+static NEXT_ACCOUNT: AtomicU32 = AtomicU32::new(0);
+
+struct Account {
+    name: String,
+    uid: i32,
+}
+
+fn seed_account() -> Account {
+    let n = NEXT_ACCOUNT.fetch_add(1, Ordering::Relaxed);
+    let account = Account {
+        name: format!("aden_e2e_{n}"),
+        uid: 990_100 + n as i32,
+    };
+    let mut buf = password::from_packet(PASSWORD);
+    password::enc_pwd(GAME_ID, &mut buf);
+    let hex: String = buf.iter().map(|b| format!("{b:02x}")).collect();
+    let name = &account.name;
+    psql(&format!(
+        "DELETE FROM lin2db.user_auth WHERE account = '{name}'"
+    ));
+    psql(&format!(
+        "DELETE FROM lin2db.user_account WHERE account = '{name}'"
+    ));
+    psql(&format!(
+        "INSERT INTO lin2db.user_auth (account, password, quiz1, quiz2, answer1, answer2)
+         VALUES ('{name}', decode('{hex}','hex'), '', '', ''::bytea, ''::bytea)"
+    ));
+    psql(&format!(
+        "INSERT INTO lin2db.user_account (uid, account, pay_stat, login_flag, warn_flag,
+             block_flag, block_flag2, subscription_flag, last_world)
+         VALUES ({}, '{name}', 0, 0, 0, 0, 0, 0, 1)",
+        account.uid
+    ));
+    account
+}
 const PASSWORD: &[u8] = b"segredo123";
 const GAME_ID: u32 = 8;
 
@@ -60,27 +95,6 @@ fn psql(sql: &str) -> String {
         String::from_utf8_lossy(&out.stderr)
     );
     String::from_utf8_lossy(&out.stdout).trim().to_owned()
-}
-
-fn seed_account() {
-    let mut buf = password::from_packet(PASSWORD);
-    password::enc_pwd(GAME_ID, &mut buf);
-    let hex: String = buf.iter().map(|b| format!("{b:02x}")).collect();
-    psql(&format!(
-        "DELETE FROM lin2db.user_auth WHERE account = '{ACCOUNT}'"
-    ));
-    psql(&format!(
-        "DELETE FROM lin2db.user_account WHERE account = '{ACCOUNT}'"
-    ));
-    psql(&format!(
-        "INSERT INTO lin2db.user_auth (account, password, quiz1, quiz2, answer1, answer2)
-         VALUES ('{ACCOUNT}', decode('{hex}','hex'), '', '', ''::bytea, ''::bytea)"
-    ));
-    psql(&format!(
-        "INSERT INTO lin2db.user_account (uid, account, pay_stat, login_flag, warn_flag,
-             block_flag, block_flag2, subscription_flag, last_world)
-         VALUES (990001, '{ACCOUNT}', 0, 0, 0, 0, 0, 0, 1)"
-    ));
 }
 
 fn free_port() -> u16 {
@@ -193,7 +207,7 @@ fn key_of(body: &[u8]) -> SessionKey {
 #[test]
 #[ignore]
 fn full_c4_login_handshake() {
-    seed_account();
+    let account = seed_account();
     let server = start();
     let mut game = FakeGameServer::connect(server.gs_port);
     let mut client = Client::connect(server.port);
@@ -206,7 +220,10 @@ fn full_c4_login_handshake() {
         30810
     );
 
-    client.send(&login::auth_login_request(ACCOUNT.as_bytes(), PASSWORD));
+    client.send(&login::auth_login_request(
+        account.name.as_bytes(),
+        PASSWORD,
+    ));
     let ok = client.read();
     assert_eq!(ok[0], login::S_LOGIN_OK, "body {ok:02x?}");
     assert!(
@@ -254,12 +271,15 @@ fn full_c4_login_handshake() {
 #[test]
 #[ignore]
 fn wrong_password_is_refused_and_a_bad_key_drops_the_link() {
-    seed_account();
+    let account = seed_account();
     let server = start();
 
     let mut client = Client::connect(server.port);
     let _ = client.read_raw();
-    client.send(&login::auth_login_request(ACCOUNT.as_bytes(), b"errada"));
+    client.send(&login::auth_login_request(
+        account.name.as_bytes(),
+        b"errada",
+    ));
     let fail = client.read();
     assert_eq!(fail[0], login::S_LOGIN_FAIL);
     assert_eq!(fail[1], login::LoginFail::UserOrPassWrong as u8);
@@ -273,7 +293,10 @@ fn wrong_password_is_refused_and_a_bad_key_drops_the_link() {
 
     let mut client = Client::connect(server.port);
     let _ = client.read_raw();
-    client.send(&login::auth_login_request(ACCOUNT.as_bytes(), PASSWORD));
+    client.send(&login::auth_login_request(
+        account.name.as_bytes(),
+        PASSWORD,
+    ));
     assert_eq!(client.read()[0], login::S_LOGIN_OK);
     let mut bogus = vec![login::C_REQUEST_SERVER_LIST];
     bogus.extend_from_slice(&1u32.to_le_bytes());
@@ -290,19 +313,24 @@ fn wrong_password_is_refused_and_a_bad_key_drops_the_link() {
 #[test]
 #[ignore]
 fn a_blocked_account_is_kicked() {
-    seed_account();
+    let account = seed_account();
     psql(&format!(
-        "UPDATE lin2db.user_account SET login_flag = 1 WHERE account = '{ACCOUNT}'"
+        "UPDATE lin2db.user_account SET login_flag = 1 WHERE account = '{}'",
+        account.name
     ));
     let server = start();
     let mut client = Client::connect(server.port);
     let _ = client.read_raw();
-    client.send(&login::auth_login_request(ACCOUNT.as_bytes(), PASSWORD));
+    client.send(&login::auth_login_request(
+        account.name.as_bytes(),
+        PASSWORD,
+    ));
     let body = client.read();
     assert_eq!(body[0], login::S_ACCOUNT_KICKED);
     assert_eq!(body[1], 0x11);
     psql(&format!(
-        "UPDATE lin2db.user_account SET login_flag = 0 WHERE account = '{ACCOUNT}'"
+        "UPDATE lin2db.user_account SET login_flag = 0 WHERE account = '{}'",
+        account.name
     ));
 }
 
@@ -387,9 +415,12 @@ fn request_server_login(client: &mut Client, key: SessionKey, server_id: u8) {
     client.send(&body);
 }
 
-fn login_as_account(client: &mut Client) -> SessionKey {
+fn login_as_account(client: &mut Client, account: &Account) -> SessionKey {
     let _ = client.read_raw();
-    client.send(&login::auth_login_request(ACCOUNT.as_bytes(), PASSWORD));
+    client.send(&login::auth_login_request(
+        account.name.as_bytes(),
+        PASSWORD,
+    ));
     let ok = client.read();
     assert_eq!(ok[0], login::S_LOGIN_OK, "body {ok:02x?}");
     key_of(&ok)
@@ -398,15 +429,16 @@ fn login_as_account(client: &mut Client) -> SessionKey {
 #[test]
 #[ignore]
 fn the_game_server_gates_play_ok_and_the_login_key_carries_the_account_id() {
-    seed_account();
+    let account = seed_account();
     let server = start();
     let mut game = FakeGameServer::connect(server.gs_port);
     game.report_load(37, 5000);
 
     let mut client = Client::connect(server.port);
-    let login_key = login_as_account(&mut client);
+    let login_key = login_as_account(&mut client, &account);
     let uid: i64 = psql(&format!(
-        "SELECT uid FROM lin2db.user_account WHERE account = '{ACCOUNT}'"
+        "SELECT uid FROM lin2db.user_account WHERE account = '{}'",
+        account.name
     ))
     .parse()
     .expect("uid");
@@ -431,7 +463,7 @@ fn the_game_server_gates_play_ok_and_the_login_key_carries_the_account_id() {
     assert_eq!(about[0], gs::AUTH_ABOUT_TO_PLAY);
     let mut fields = gs::Fields::after_opcode(&about);
     assert_eq!(fields.d().unwrap() as i64, uid);
-    assert_eq!(fields.str().unwrap(), ACCOUNT.as_bytes());
+    assert_eq!(fields.str().unwrap(), account.name.as_bytes());
     for _ in 0..4 {
         fields.d().expect("the four dwords RegAccount also sends");
     }
@@ -461,11 +493,11 @@ fn the_game_server_gates_play_ok_and_the_login_key_carries_the_account_id() {
 #[test]
 #[ignore]
 fn the_game_server_can_refuse_and_the_reason_reaches_the_client() {
-    seed_account();
+    let account = seed_account();
     let server = start();
     let mut game = FakeGameServer::connect(server.gs_port);
     let mut client = Client::connect(server.port);
-    let login_key = login_as_account(&mut client);
+    let login_key = login_as_account(&mut client, &account);
     let _ = request_server_list(&mut client, login_key);
     request_server_login(&mut client, login_key, 1);
 
@@ -486,10 +518,10 @@ fn the_game_server_can_refuse_and_the_reason_reaches_the_client() {
 #[test]
 #[ignore]
 fn without_a_game_server_the_client_gets_server_down() {
-    seed_account();
+    let account = seed_account();
     let server = start();
     let mut client = Client::connect(server.port);
-    let login_key = login_as_account(&mut client);
+    let login_key = login_as_account(&mut client, &account);
     let list = request_server_list(&mut client, login_key);
     assert_eq!(list[18], 0, "no server connected, so it is offline");
     request_server_login(&mut client, login_key, 1);

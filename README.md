@@ -96,6 +96,21 @@ cliente C4 ──XOR 656────────▶ l2server ◀──▶ cached
 | `comm` | `L2Comm.exe` | 111 funções |
 | `logd` | `L2LogD.exe` | 74 funções |
 
+## Como rodar os testes
+
+```sh
+# rapidos, sem dependencia externa
+cargo test --workspace
+
+# tudo, inclusive os que falam com PostgreSQL e leem os binarios oficiais
+ADEN_SERVER_DIR=../C4L2OFF \
+ADEN_PG_CONTAINER=<container> ADEN_PG_USER=<user> ADEN_PG_DB=lineage PGPASSWORD=<senha> \
+  cargo test --workspace -- --include-ignored
+```
+
+O teste `handoff_e2e` sobe o `authd` e o `l2server` de verdade contra o PostgreSQL de verdade e
+leva um cliente do `Init` do login ate o `CharSelectInfo` do jogo.
+
 ## Como verificar
 
 Cada entrega fecha com teste de paridade sobre o **dado inteiro**: todos os registros do `.txt`,

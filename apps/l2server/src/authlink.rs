@@ -1326,6 +1326,23 @@ impl Channel {
                 )));
             }
             if outcome.hp != 0.0 || outcome.mp != 0.0 {
+                if let Some(mailbox) = channel.world.mailbox_of(socket_id) {
+                    // Ids confirmados no binario: 1066 em CSkillEffect_i_heal::Instant
+                    // 0x7a82a3 e 1068 em CSkillEffect_i_mp::Instant 0x7aad22, os dois
+                    // com formato 'cdddd', ou seja um parametro numerico.
+                    if outcome.hp > 0.0 {
+                        let _ = mailbox.send(Outbound::Packet(game::system_message_with(
+                            game::SYSMSG_HP_RECOVERED,
+                            &[game::SysParam::Number(outcome.hp.round() as i32)],
+                        )));
+                    }
+                    if outcome.mp > 0.0 {
+                        let _ = mailbox.send(Outbound::Packet(game::system_message_with(
+                            game::SYSMSG_MP_RECOVERED,
+                            &[game::SysParam::Number(outcome.mp.round() as i32)],
+                        )));
+                    }
+                }
                 if let Some(after) =
                     channel
                         .world

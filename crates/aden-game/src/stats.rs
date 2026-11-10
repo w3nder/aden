@@ -70,6 +70,7 @@ pub struct OrgParam {
     pub attack_speed: i32,
     pub p_critical: f64,
     pub base_p_attack: i32,
+    pub base_m_attack: i32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -396,10 +397,20 @@ impl Attributes {
             self.modifiers.attack_speed_factor,
             self.modifiers.attack_speed,
         );
+        // CCreature::ValidateOrgPAttack 0x4dc2e0 e ValidateOrgMAttack 0x4dc640 fazem o
+        // mesmo: pegam o valor da arma e, **se der zero**, caem para o parametro base da
+        // classe. Em 0x4dc6f9 isso e explicito, `cmp [chardata + 0x5a4], 0; jne` e so
+        // entao `[chardata + 0x5a4] = [chardata + 0x410]`. Arma de mago no C4 tem dano
+        // magico zero, entao sem esse fallback o M.Atk desaba.
         let org_p_attack = if self.org.p_attack == 0 {
             self.org.base_p_attack
         } else {
             self.org.p_attack
+        };
+        let org_m_attack = if self.org.m_attack == 0 {
+            self.org.base_m_attack
+        } else {
+            self.org.m_attack
         };
         Stats {
             p_attack: p_attack(&self.bonus, org_p_attack, self.modifiers.p_attack),
@@ -409,7 +420,7 @@ impl Attributes {
                 self.modifiers.p_defend_add,
                 self.modifiers.p_defend,
             ),
-            m_attack: m_attack(&self.bonus, self.org.m_attack, self.modifiers.m_attack),
+            m_attack: m_attack(&self.bonus, org_m_attack, self.modifiers.m_attack),
             m_defend: m_defend(
                 &self.bonus,
                 self.org.m_defend,

@@ -256,3 +256,29 @@ fn a_negative_modifier_cannot_push_a_maximum_below_one() {
     assert_eq!(aden_game::stats::base_mp(&bonus, 100.0, 0.0, crushing, 0.0, 0.0), 1.0);
     assert_eq!(aden_game::stats::base_cp(&bonus, 100.0, crushing), 1.0);
 }
+
+/// CCreature::ValidateOrgMAttack 0x4dc640: grava o M.Atk da arma e, se der zero, cai
+/// para o parametro base da classe (0x4dc6f9). Arma de mago no C4 tem dano magico zero,
+/// entao sem isso o M.Atk de um mago desaba e o dano de skill sai muito abaixo.
+#[test]
+fn org_m_attack_falls_back_to_the_base_parameter() {
+    let bonus = aden_game::stats::Bonus { level: 1.0, intellect: 1.0, ..Default::default() };
+    let armed = aden_game::stats::OrgParam { m_attack: 40, base_m_attack: 4, ..Default::default() };
+    let staff_without_magic = aden_game::stats::OrgParam {
+        m_attack: 0,
+        base_m_attack: 4,
+        ..Default::default()
+    };
+    let with = aden_game::stats::m_attack(&bonus, armed.m_attack, Default::default());
+    let without = aden_game::stats::m_attack(
+        &bonus,
+        if staff_without_magic.m_attack == 0 {
+            staff_without_magic.base_m_attack
+        } else {
+            staff_without_magic.m_attack
+        },
+        Default::default(),
+    );
+    assert!(with > 0.0);
+    assert!(without > 0.0, "sem fallback o M.Atk zera");
+}

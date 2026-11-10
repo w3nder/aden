@@ -360,6 +360,7 @@ impl Creation {
             .unwrap_or_default();
         let mut org = OrgParam {
             base_p_attack: base.physical_attack,
+            base_m_attack: base.magic_attack,
             p_defend: base.defend,
             m_defend: base.magic_defend,
             p_critical: f64::from(base.critical),
@@ -383,14 +384,14 @@ impl Creation {
                 _ => {}
             }
         }
+        // O fallback para o base quando a arma da zero fica em Attributes::compute,
+        // igual ao binario: ValidateOrgPAttack e ValidateOrgMAttack gravam o valor da
+        // arma e so trocam por base_* se o resultado for zero.
         if let Some(item) = weapon {
             org.p_attack = item.physical_damage as i32;
             org.m_attack = item.magical_damage as i32;
             org.attack_speed = item.attack_speed;
             org.p_critical = f64::from(item.critical);
-        } else {
-            org.p_attack = base.physical_attack;
-            org.m_attack = base.magic_attack;
         }
         org
     }

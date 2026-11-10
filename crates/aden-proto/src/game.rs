@@ -999,6 +999,27 @@ pub const SYS_NOT_ENOUGH_MP: i32 = 24;
 /// i_death_link.
 pub const SYS_MAGIC_CRITICAL: i32 = 1280;
 
+/// Os tres helpers do servidor dao o formato exato:
+///
+/// ```text
+/// 0x410920 SendSystemMessage(id)              "cdd"    -> id, 0
+/// 0x423fb0 SendSystemMessage_d(id, n)         "cdddd"  -> id, 1, 1, n
+/// 0x439950 SendSystemMessage_S(id, s)         "cdddS"  -> id, 1, 0, s
+/// ```
+///
+/// Ou seja: id, contagem de parametros e, por parametro, um dword de tipo seguido do
+/// valor. Os tipos vistos no binario: 0 texto, 1 numero, 2 id de NPC (usado em
+/// CSkillEffect_i_m_attack::Instant 0x7a92cc, que manda `[creature + 0x28]` com tipo 2).
+pub const SYSMSG_PARAM_TEXT: i32 = 0;
+pub const SYSMSG_PARAM_NUMBER: i32 = 1;
+pub const SYSMSG_PARAM_NPC: i32 = 2;
+
+pub enum SysParam<'a> {
+    Number(i32),
+    Npc(i32),
+    Text(&'a str),
+}
+
 pub fn system_message(id: i32, params: i32) -> Vec<u8> {
     let mut w = Writer::new();
     w.write_c(S_SYSTEM_MESSAGE);
@@ -1006,6 +1027,38 @@ pub fn system_message(id: i32, params: i32) -> Vec<u8> {
     w.write_d(params);
     w.into_bytes()
 }
+
+pub fn system_message_with(id: i32, params: &[SysParam<'_>]) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_SYSTEM_MESSAGE);
+    w.write_d(id);
+    w.write_d(params.len() as i32);
+    for param in params {
+        match param {
+            SysParam::Number(value) => {
+                w.write_d(SYSMSG_PARAM_NUMBER);
+                w.write_d(*value);
+            }
+            SysParam::Npc(value) => {
+                w.write_d(SYSMSG_PARAM_NPC);
+                w.write_d(*value);
+            }
+            SysParam::Text(value) => {
+                w.write_d(SYSMSG_PARAM_TEXT);
+                w.write_s(value);
+            }
+        }
+    }
+    w.into_bytes()
+}
+
+/// Ids confirmados no binario, cada um com a funcao que o manda. Extraidos por
+/// `scripts/l2_sysmsg.py`; a lista completa dos 528 esta em
+/// docs/evidence/l2server/systemmsg.txt.
+pub const SYSMSG_HP_RECOVERED: i32 = 1066;
+pub const SYSMSG_MP_RECOVERED: i32 = 1068;
+pub const SYSMSG_CP_RECOVERED: i32 = 1405;
+pub const SYSMSG_TARGET_RESISTED: i32 = 158;
 
 pub const ITEM_ENTRY_BYTES: usize = 28;
 

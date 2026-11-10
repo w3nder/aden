@@ -1,0 +1,1117 @@
+1115 envio(s) com id constante, 528 id(s) distinto(s)
+
+     24 (0x0018)  SendSystemMessage      0x6b3829  bool CSkillAction2::OnStart()
+     24 (0x0018)  SendSystemMessage      0x771992  
+     24 (0x0018)  SendSystemMessage      0x77205c  
+     24 (0x0018)  SendSystemMessage      0x773052  bool CRecipeInfo::RecipeShopMake(User *pMaker, User *pBuyer)
+     24 (0x0018)  SendSystemMessage      0x773070  bool CRecipeInfo::RecipeShopMake(User *pMaker, User *pBuyer)
+     24 (0x0018)  SendSystemMessage      0x7740fd  
+     27 (0x001b)  SendSystemMessage      0x6b9463  bool CSkillAction2::OnTick()
+     52 (0x0034)  SendSystemMessage_d    0x675f29  bool CMonRacePacket::DelMonRaceTicket( int nCharId, int nServerId, int nCheck,
+    100 (0x0064)  SendSystemMessage      0x6d2e4e  bool NpcShowSystemMessage(NpcSocket* pSocket, const unsigned char *pPacket)
+    109 (0x006d)  SendSystemMessage      0x80e71f  User::UseItem(CItem*)
+    111 (0x006f)  SendSystemMessage      0x7a6846  
+    111 (0x006f)  SendSystemMessage      0x7a7038  
+    111 (0x006f)  SendSystemMessage      0x7a7bb0  CSkillEffect_i_fatal_blow::Instant()
+    111 (0x006f)  SendSystemMessage      0x7af2b2  CSkillEffect_i_backstab::Instant()
+    111 (0x006f)  SendSystemMessage      0x7b4166  CSkillEffect_i_physical_attack_hp_link::Instant()
+    120 (0x0078)  SendSystemMessage      0x889006  
+    129 (0x0081)  SendSystemMessage      0x61a14c  bool CInventory::CheckAddableMulti(int arItemArray[200][2])
+    129 (0x0081)  SendSystemMessage      0x71a901  void CParty::RouteItem(CItem *pItem, User *pPicker)
+    129 (0x0081)  SendSystemMessage      0x71adc9  void CParty::RouteItem(CItem *pItem, User *pPicker)
+    129 (0x0081)  SendSystemMessage      0x71b7af  bool CParty::SweepItem(int nItemClassId, int nCount, User *pPicker)
+    129 (0x0081)  SendSystemMessage      0x71c2f8  bool CParty::SweepItem(int nItemClassId, int nCount, User *pPicker)
+    129 (0x0081)  SendSystemMessage      0x7cf827  void CSkillEffect_i_restoration_random::Instant(CCreature *pSkillUser, CObject
+    130 (0x0082)  SendSystemMessage      0x564e2f  ReplyDepositWarehouseItemsEx(CDBSocket *socket, const unsigned char *packet)
+    135 (0x0087)  SendSystemMessage_S    0x775459  void CReplyChecker::TimerExpired(int id)
+    136 (0x0088)  SendSystemMessage_S    0x7754f2  void CReplyChecker::TimerExpired(int id)
+    142 (0x008e)  SendSystemMessage      0x86202c  
+    142 (0x008e)  SendSystemMessage      0x8623a3  
+    142 (0x008e)  SendSystemMessage      0x87a29b  
+    142 (0x008e)  SendSystemMessage      0x87c32a  
+    142 (0x008e)  SendSystemMessage      0x87cc5f  
+    142 (0x008e)  SendSystemMessage      0x87d5ae  
+    142 (0x008e)  SendSystemMessage      0x898b3c  
+    142 (0x008e)  SendSystemMessage      0x898d10  
+    143 (0x008f)  SendSystemMessage_S    0x87cd56  
+    144 (0x0090)  SendSystemMessage      0x47c853  
+    144 (0x0090)  SendSystemMessage      0x47c8fc  
+    144 (0x0090)  SendSystemMessage      0x47d0a1  
+    144 (0x0090)  SendSystemMessage      0x47d149  
+    144 (0x0090)  SendSystemMessage      0x4fbadb  CCreature::UseItem()
+    144 (0x0090)  SendSystemMessage      0x7d0ff5  CSkillEffect_i_sowing::Instant()
+    144 (0x0090)  SendSystemMessage      0x7d15cd  CSkillEffect_i_sowing::Instant()
+    144 (0x0090)  SendSystemMessage      0x883163  bool RequestVoteSociality(CSocket* pSocket, const unsigned char *packet)
+    145 (0x0091)  SendSystemMessage      0x87f22a  bool GiveNicknamePacket(CSocket* pSocket, const unsigned char *packet)
+    145 (0x0091)  SendSystemMessage      0x889156  
+    145 (0x0091)  SendSystemMessage      0x889838  
+    145 (0x0091)  SendSystemMessage      0x889a3d  
+    145 (0x0091)  SendSystemMessage      0x88bd5e  bool FriendAddRequest(CSocket *socket, const WCHAR *sFriendName)
+    145 (0x0091)  SendSystemMessage      0x88ceaf  bool JoinAlliancePacket(CSocket* pSocket, const unsigned char *packet)
+    145 (0x0091)  SendSystemMessage      0x88d81d  bool AnswerJoinAlliancePacket(CSocket* pSocket, const unsigned char *packet)
+    147 (0x0093)  SendSystemMessage      0x85e89f  
+    147 (0x0093)  SendSystemMessage      0x8869a7  
+    150 (0x0096)  SendSystemMessage      0x860698  bool TradeStartPacket(CSocket* socket, const unsigned char *packet)
+    150 (0x0096)  SendSystemMessage      0x860889  
+    150 (0x0096)  SendSystemMessage      0x860a53  
+    152 (0x0098)  SendSystemMessage      0x85d0e8  bool AskJoinMPCC(CSocket* pSocket, const unsigned char *packet)
+    152 (0x0098)  SendSystemMessage      0x85d321  bool AskJoinMPCC(CSocket* pSocket, const unsigned char *packet)
+    152 (0x0098)  SendSystemMessage      0x85d38b  bool AskJoinMPCC(CSocket* pSocket, const unsigned char *packet)
+    152 (0x0098)  SendSystemMessage      0x85d3f8  bool AskJoinMPCC(CSocket* pSocket, const unsigned char *packet)
+    163 (0x00a3)  SendSystemMessage      0x87051c  bool ItemCrystallizePacket(CSocket* socket, const unsigned char *packet)
+    163 (0x00a3)  SendSystemMessage      0x870558  bool ItemCrystallizePacket(CSocket* socket, const unsigned char *packet)
+    164 (0x00a4)  SendSystemMessage      0x85be60  bool ReplyHandOverPartyMaster(CSocket* socket, const unsigned char *packet)
+    164 (0x00a4)  SendSystemMessage      0x85d56e  bool AskJoinMPCC(CSocket* pSocket, const unsigned char *packet)
+    164 (0x00a4)  SendSystemMessage      0x889505  
+    164 (0x00a4)  SendSystemMessage      0x88a099  
+    164 (0x00a4)  SendSystemMessage      0x88bbcf  bool FriendAddRequest(CSocket *socket, const WCHAR *sFriendName)
+    164 (0x00a4)  SendSystemMessage      0x88c586  bool FriendAddRequest(CSocket *socket, const WCHAR *sFriendName)
+    164 (0x00a4)  SendSystemMessage      0x88d391  bool JoinAlliancePacket(CSocket* pSocket, const unsigned char *packet)
+    184 (0x00b8)  SendSystemMessage      0x55e9ba  static bool ReplyJoinAlliance(CDBSocket *socket, const unsigned char *packet)
+    184 (0x00b8)  SendSystemMessage      0x55f045  static bool ReplyOustAllianceMemberPledge(CDBSocket *socket, const unsigned ch
+    184 (0x00b8)  SendSystemMessage      0x55f5e7  static bool ReplyWithdrawAlliance(CDBSocket *socket, const unsigned char *pack
+    184 (0x00b8)  SendSystemMessage      0x594091  static bool ReplyDismissAlliance(CDBSocket *socket, const unsigned char *packe
+    209 (0x00d1)  SendSystemMessage      0x85b2d0  bool SetPledgeEmblem(CSocket *socket, const unsigned char *packet)
+    209 (0x00d1)  SendSystemMessage      0x86f9f3  bool SetPledgeCrestPacket(CSocket *socket, int nBitmapSize, const unsigned cha
+    212 (0x00d4)  SendSystemMessage      0x55453c  static bool ReplyOustPledgeMemberPacket(CDBSocket *socket, const unsigned char
+    213 (0x00d5)  SendSystemMessage      0x556101  static bool ReplyUpdateUserPledge(CDBSocket *socket, const unsigned char *pack
+    213 (0x00d5)  SendSystemMessage      0x556d40  ReplySetUserNickname(CDBSocket *socket, const unsigned char *packet)
+    214 (0x00d6)  SendSystemMessage      0x556cfc  ReplySetUserNickname(CDBSocket *socket, const unsigned char *packet)
+    224 (0x00e0)  SendSystemMessage_S    0x77553c  void CReplyChecker::TimerExpired(int id)
+    225 (0x00e1)  SendSystemMessage_S    0x7755d5  void CReplyChecker::TimerExpired(int id)
+    229 (0x00e5)  SendSystemMessage      0x86150f  
+    230 (0x00e6)  SendSystemMessage      0x761884  void CreatePledgeByNpc(CNPC *pNPC, User *pUser, const WCHAR *sPledgeName)
+    231 (0x00e7)  SendSystemMessage      0x8890fd  
+    233 (0x00e9)  SendSystemMessage      0x8890a3  
+    234 (0x00ea)  SendSystemMessage      0x87f40c  bool GiveNicknamePacket(CSocket* pSocket, const unsigned char *packet)
+    236 (0x00ec)  SendSystemMessage      0x4b15da  int CheckClanOwner( User * pUser)
+    236 (0x00ec)  SendSystemMessage      0x4bab71  int CCommCli::CheckClanOwner( User * pUser)
+    236 (0x00ec)  SendSystemMessage      0x609d53  void WritePledgeAnnounce::ExecuteInternal()
+    236 (0x00ec)  SendSystemMessage      0x609f2a  void SwitchPledgeAnnounceShowFlag::ExecuteInternal()
+    236 (0x00ec)  SendSystemMessage      0x60a9fc  void WritePledgeAnnounceForm::ExecuteInternal()
+    236 (0x00ec)  SendSystemMessage      0x60cfce  void WritePledgeMailForm::ExecuteInternal()
+    236 (0x00ec)  SendSystemMessage      0x7637ae  void DismissPledgeByNpc(CNPC *pNPC, User *pUser)
+    236 (0x00ec)  SendSystemMessage      0x763a26  void PledgeLevelUpByNpc(CNPC *pNpc, User *pUser, unsigned int nPledgeLevel)
+    236 (0x00ec)  SendSystemMessage      0x76931b  void RevivePledgeByNpc(CNPC *pNPC, User *pUser)
+    236 (0x00ec)  SendSystemMessage      0x874290  bool RequestJoinCastleSiegePacket(CSocket* pSocket, const unsigned char *packe
+    236 (0x00ec)  SendSystemMessage      0x874554  bool RequestConfirmCastleSiegeWaitingListPacket(CSocket* pSocket, const unsign
+    236 (0x00ec)  SendSystemMessage      0x87484d  bool RequestSetCastleSiegeTimePacket(CSocket* pSocket, const unsigned char *pa
+    236 (0x00ec)  SendSystemMessage      0x87ee42  
+    236 (0x00ec)  SendSystemMessage      0x88d56d  bool JoinAlliancePacket(CSocket* pSocket, const unsigned char *packet)
+    236 (0x00ec)  SendSystemMessage      0x88dcf6  bool AnswerJoinAlliancePacket(CSocket* pSocket, const unsigned char *packet)
+    236 (0x00ec)  SendSystemMessage      0x8abec9  void CWareHouseWithdraw::RequestEx()
+    238 (0x00ee)  SendSystemMessage      0x4b1112  void CClanBBSHTML::ClanBBSView( const unsigned char * packet)
+    238 (0x00ee)  SendSystemMessage      0x4b1622  int CheckClanOwner( User * pUser)
+    238 (0x00ee)  SendSystemMessage      0x4b18e4  bool ClanBBS(CSocket* socket, const WCHAR *sCmd)
+    238 (0x00ee)  SendSystemMessage      0x86ea29  
+    238 (0x00ee)  SendSystemMessage      0x884b13  bool StartPledgeWarPacket(CSocket* pSocket, const unsigned char *packet)
+    238 (0x00ee)  SendSystemMessage      0x88534f  bool StopPledgeWarPacket(CSocket* pSocket, const unsigned char *packet)
+    238 (0x00ee)  SendSystemMessage      0x88f5a0  bool RequestUserCommand(CSocket* pSocket, const unsigned char *packet)
+    238 (0x00ee)  SendSystemMessage      0x88f776  bool RequestUserCommand(CSocket* pSocket, const unsigned char *packet)
+    238 (0x00ee)  SendSystemMessage      0x88f956  bool RequestUserCommand(CSocket* pSocket, const unsigned char *packet)
+    239 (0x00ef)  SendSystemMessage      0x86ea7e  
+    261 (0x0105)  SendSystemMessage      0x7619d6  void CreatePledgeByNpc(CNPC *pNPC, User *pUser, const WCHAR *sPledgeName)
+    262 (0x0106)  SendSystemMessage      0x761967  void CreatePledgeByNpc(CNPC *pNPC, User *pUser, const WCHAR *sPledgeName)
+    263 (0x0107)  SendSystemMessage_S    0x763474  void DismissPledgeByNpc(CNPC *pNPC, User *pUser)
+    263 (0x0107)  SendSystemMessage_S    0x888fa1  
+    264 (0x0108)  SendSystemMessage      0x76360a  void DismissPledgeByNpc(CNPC *pNPC, User *pUser)
+    265 (0x0109)  SendSystemMessage      0x559112  static bool ReplyQueryCastleSiegeForDismiss(CDBSocket *socket, const unsigned 
+    266 (0x010a)  SendSystemMessage      0x763687  void DismissPledgeByNpc(CNPC *pNPC, User *pUser)
+    266 (0x010a)  SendSystemMessage      0x763701  void DismissPledgeByNpc(CNPC *pNPC, User *pUser)
+    267 (0x010b)  SendSystemMessage      0x76918a  void RevivePledgeByNpc(CNPC *pNPC, User *pUser)
+    268 (0x010c)  SendSystemMessage      0x86154e  
+    268 (0x010c)  SendSystemMessage      0x8615c0  
+    268 (0x010c)  SendSystemMessage      0x8893a1  
+    269 (0x010d)  SendSystemMessage      0x87eb64  
+    271 (0x010f)  SendSystemMessage      0x87f35e  bool GiveNicknamePacket(CSocket* pSocket, const unsigned char *packet)
+    272 (0x0110)  SendSystemMessage      0x85b225  bool SetPledgeEmblem(CSocket *socket, const unsigned char *packet)
+    272 (0x0110)  SendSystemMessage      0x86f94f  bool SetPledgeCrestPacket(CSocket *socket, int nBitmapSize, const unsigned cha
+    274 (0x0112)  SendSystemMessage      0x433578  bool AtomicPledgeLevelUp::Do(void)
+    274 (0x0112)  SendSystemMessage      0x6dc93b  bool NpcPledgeLevelUp(NpcSocket* pSocket, const unsigned char *pPacket)
+    275 (0x0113)  SendSystemMessage      0x433590  bool AtomicPledgeLevelUp::Do(void)
+    275 (0x0113)  SendSystemMessage      0x6dc953  bool NpcPledgeLevelUp(NpcSocket* pSocket, const unsigned char *pPacket)
+    276 (0x0114)  SendSystemMessage      0x866365  bool RequestAcquireSkill(CSocket* socket, const unsigned char *packet)
+    278 (0x0116)  SendSystemMessage      0x8662c7  bool RequestAcquireSkill(CSocket* socket, const unsigned char *packet)
+    279 (0x0117)  SendSystemMessage      0x55190c  static bool BuyItemsPacket(CDBSocket *socket, const unsigned char *packet)
+    279 (0x0117)  SendSystemMessage      0x56309c  ReplyPackageSendToTarget(CDBSocket *socket, const unsigned char *packet)
+    279 (0x0117)  SendSystemMessage      0x56da01  static bool ReplyManorBuySeed(CDBSocket *socket, const unsigned char *packet)
+    279 (0x0117)  SendSystemMessage      0x56eb71  static bool ReplyManorSellCrop(CDBSocket *socket, const unsigned char *packet)
+    279 (0x0117)  SendSystemMessage      0x6579f4  bool CManor::SellSeed(User * pBuyer, int nCount, const unsigned char *packet)
+    279 (0x0117)  SendSystemMessage      0x7727b7  bool CRecipeInfo::RecipeShopMake(User *pMaker, User *pBuyer)
+    279 (0x0117)  SendSystemMessage      0x77281b  bool CRecipeInfo::RecipeShopMake(User *pMaker, User *pBuyer)
+    279 (0x0117)  SendSystemMessage      0x807bb8  void User::EquipHenna(int nHennaId)
+    279 (0x0117)  SendSystemMessage      0x80ab05  void User::ShowPreview(int nTotalCount, int arItemList[200])
+    279 (0x0117)  SendSystemMessage      0x813c16  void User::UnequipHenna(int nHennaId)
+    279 (0x0117)  SendSystemMessage      0x81741f  void User::RequestPackageSend(const unsigned char *packet)
+    279 (0x0117)  SendSystemMessage      0x847f62  void User::PrivateStoreBuy(const unsigned char* packet)
+    279 (0x0117)  SendSystemMessage      0x849a93  void User::MultiSellChoose(int nGroupId, int nItemChooseId, int nAmount)
+    279 (0x0117)  SendSystemMessage      0x849cab  void User::MultiSellChoose(int nGroupId, int nItemChooseId, int nAmount)
+    279 (0x0117)  SendSystemMessage      0x87e22b  
+    279 (0x0117)  SendSystemMessage      0x8959cf  
+    281 (0x0119)  SendSystemMessage      0x54f4ca  static bool DepositWarehouseItemsPacket(CDBSocket *socket, const unsigned char
+    282 (0x011a)  SendSystemMessage      0x54eca9  static bool LoadWarehouseItemsPacket(CDBSocket *socket, const unsigned char *p
+    282 (0x011a)  SendSystemMessage      0x563b08  ReplyWarehouseItemsEx(CDBSocket *socket, const unsigned char *packet)
+    283 (0x011b)  SendSystemMessage      0x845fb4  User::TimerExpired()
+    284 (0x011c)  SendSystemMessage      0x845fc7  User::TimerExpired()
+    286 (0x011e)  SendSystemMessage      0x441497  double CBattleCamp::GotDamageBy(CCreature* pEnemy, double dDamage)
+    289 (0x0121)  SendSystemMessage      0x828c60  bool User::CanInstallBattleCamp()
+    290 (0x0122)  SendSystemMessage      0x828c18  bool User::CanInstallBattleCamp()
+    294 (0x0126)  SendSystemMessage      0x828d51  bool User::CanInstallBattleCamp()
+    294 (0x0126)  SendSystemMessage      0x828dcf  bool User::CanInstallBattleCamp()
+    296 (0x0128)  SendSystemMessage_d    0x4e2a13  void CCreature::AreaCheckForEveryTick(CGeoZone *pZone, CGeoSector *pSector)
+    297 (0x0129)  SendSystemMessage_d    0x845dc1  User::TimerExpired()
+    303 (0x012f)  SendSystemMessage      0x86cd1e  
+    319 (0x013f)  SendSystemMessage      0x7ac93e  void CSkillEffect_i_unlock::Instant(CCreature *pSkillUser, CObject *pTarget, C
+    320 (0x0140)  SendSystemMessage      0x7ac9cb  void CSkillEffect_i_unlock::Instant(CCreature *pSkillUser, CObject *pTarget, C
+    323 (0x0143)  SendSystemMessage_d    0x7ad22e  void CSkillEffect_i_focus_energy::Instant(CCreature *pSkillUser, CObject *pTar
+    324 (0x0144)  SendSystemMessage      0x7ad270  void CSkillEffect_i_focus_energy::Instant(CCreature *pSkillUser, CObject *pTar
+    328 (0x0148)  SendSystemMessage      0x5e7478  void ModifySendTempMailHtmlBuilder::SendHtml()
+    328 (0x0148)  SendSystemMessage      0x5e8a38  void SendMailHtmlBuilder::SendHtml()
+    337 (0x0151)  SendSystemMessage      0x4fa5b1  CCreature::UseItem()
+    337 (0x0151)  SendSystemMessage      0x4fa5e8  CCreature::UseItem()
+    338 (0x0152)  SendSystemMessage      0x4fa654  CCreature::UseItem()
+    339 (0x0153)  SendSystemMessage      0x4fa699  CCreature::UseItem()
+    340 (0x0154)  SendSystemMessage      0x699b5b  bool CGeneralAction::OnStart()
+    340 (0x0154)  SendSystemMessage      0x82eaff  void User::PrivateStoreListReq(int nBuyerId)
+    340 (0x0154)  SendSystemMessage      0x83e2f7  void User::PrivateStoreBuyBuy(const unsigned char* packet, User * pBuyer)
+    340 (0x0154)  SendSystemMessage      0x8478ee  void User::PrivateStoreBuy(const unsigned char* packet)
+    340 (0x0154)  SendSystemMessage      0x87ce4c  
+    340 (0x0154)  SendSystemMessage      0x87cebd  
+    340 (0x0154)  SendSystemMessage      0x87cf0c  
+    341 (0x0155)  SendSystemMessage      0x8495eb  void User::MultiSellChoose(int nGroupId, int nItemChooseId, int nAmount)
+    341 (0x0155)  SendSystemMessage      0x8953f4  
+    341 (0x0155)  SendSystemMessage      0x895541  
+    342 (0x0156)  SendSystemMessage      0x7adab8  void CSkillEffect_i_soul_shot::Instant(CCreature *pSkillUser, CObject *pTarget
+    343 (0x0157)  SendSystemMessage      0x7ce376  bool CSkillOperateCondition_op_sweeper::CanUse(CCreature *pSkillUser)
+    343 (0x0157)  SendSystemMessage      0x7d3720  CSkillEffect_i_sweeper::Instant()
+    344 (0x0158)  SendSystemMessage      0x826256  User::EquipItem()
+    344 (0x0158)  SendSystemMessage      0x826279  User::EquipItem()
+    344 (0x0158)  SendSystemMessage      0x826c56  User::UnequipItem(CItem*)
+    344 (0x0158)  SendSystemMessage      0x826c81  User::UnequipItem(CItem*)
+    345 (0x0159)  SendSystemMessage      0x8032ac  bool User::SetStopSay(DWORD dwStopSay)
+    346 (0x015a)  SendSystemMessage      0x803310  bool User::SetStopSay(DWORD dwStopSay)
+    347 (0x015b)  SendSystemMessage      0x838ad0  int User::SetPrivateStoreList(const unsigned char* packet)
+    347 (0x015b)  SendSystemMessage      0x839930  int User::SetPrivateStoreList(const unsigned char* packet)
+    347 (0x015b)  SendSystemMessage      0x839e6a  User::SetPrivateStoreBuyList(const unsigned char* packet)
+    347 (0x015b)  SendSystemMessage      0x839ed6  User::SetPrivateStoreBuyList(const unsigned char* packet)
+    347 (0x015b)  SendSystemMessage      0x83afe5  User::SetPrivateStoreBuyList(const unsigned char* packet)
+    347 (0x015b)  SendSystemMessage      0x83bc4f  int User::SetRecipeStoreList(const unsigned char* packet)
+    347 (0x015b)  SendSystemMessage      0x83c16b  int User::SetRecipeStoreList(const unsigned char* packet)
+    348 (0x015c)  SendSystemMessage      0x83893b  int User::SetPrivateStoreList(const unsigned char* packet)
+    348 (0x015c)  SendSystemMessage      0x838b1a  int User::SetPrivateStoreList(const unsigned char* packet)
+    348 (0x015c)  SendSystemMessage      0x839ff3  User::SetPrivateStoreBuyList(const unsigned char* packet)
+    348 (0x015c)  SendSystemMessage      0x83a26d  User::SetPrivateStoreBuyList(const unsigned char* packet)
+    349 (0x015d)  SendSystemMessage      0x82c0b7  void User::RecipeStoreShowInfo(User * pUser, int nRecipeId, int nResult);
+    349 (0x015d)  SendSystemMessage      0x82c56d  void User::RecipeStoreBuy(const unsigned char* packet)
+    349 (0x015d)  SendSystemMessage      0x82eb68  void User::PrivateStoreListReq(int nBuyerId)
+    349 (0x015d)  SendSystemMessage      0x830b46  void User::PrivateStoreListReq(int nBuyerId)
+    349 (0x015d)  SendSystemMessage      0x83e337  void User::PrivateStoreBuyBuy(const unsigned char* packet, User * pBuyer)
+    349 (0x015d)  SendSystemMessage      0x83e41a  void User::PrivateStoreBuyBuy(const unsigned char* packet, User * pBuyer)
+    349 (0x015d)  SendSystemMessage      0x847929  void User::PrivateStoreBuy(const unsigned char* packet)
+    350 (0x015e)  SendSystemMessage      0x82c309  void User::RecipeStoreShowInfo(User * pUser, int nRecipeId, int nResult);
+    350 (0x015e)  SendSystemMessage      0x82c7c5  void User::RecipeStoreBuy(const unsigned char* packet)
+    350 (0x015e)  SendSystemMessage      0x82ebd6  void User::PrivateStoreListReq(int nBuyerId)
+    350 (0x015e)  SendSystemMessage      0x830bb0  void User::PrivateStoreListReq(int nBuyerId)
+    350 (0x015e)  SendSystemMessage      0x83e37b  void User::PrivateStoreBuyBuy(const unsigned char* packet, User * pBuyer)
+    350 (0x015e)  SendSystemMessage      0x847968  void User::PrivateStoreBuy(const unsigned char* packet)
+    351 (0x015f)  SendSystemMessage      0x83fb65  void User::PrivateStoreBuyBuy(const unsigned char* packet, User * pBuyer)
+    351 (0x015f)  SendSystemMessage      0x84888d  void User::PrivateStoreBuy(const unsigned char* packet)
+    353 (0x0161)  SendSystemMessage      0x83e784  void User::PrivateStoreBuyBuy(const unsigned char* packet, User * pBuyer)
+    353 (0x0161)  SendSystemMessage      0x83e7d6  void User::PrivateStoreBuyBuy(const unsigned char* packet, User * pBuyer)
+    353 (0x0161)  SendSystemMessage      0x83e828  void User::PrivateStoreBuyBuy(const unsigned char* packet, User * pBuyer)
+    353 (0x0161)  SendSystemMessage      0x83e87a  void User::PrivateStoreBuyBuy(const unsigned char* packet, User * pBuyer)
+    353 (0x0161)  SendSystemMessage      0x83e8ce  void User::PrivateStoreBuyBuy(const unsigned char* packet, User * pBuyer)
+    353 (0x0161)  SendSystemMessage      0x83e922  void User::PrivateStoreBuyBuy(const unsigned char* packet, User * pBuyer)
+    353 (0x0161)  SendSystemMessage      0x83e977  void User::PrivateStoreBuyBuy(const unsigned char* packet, User * pBuyer)
+    353 (0x0161)  SendSystemMessage      0x83e9cb  void User::PrivateStoreBuyBuy(const unsigned char* packet, User * pBuyer)
+    353 (0x0161)  SendSystemMessage      0x83ea20  void User::PrivateStoreBuyBuy(const unsigned char* packet, User * pBuyer)
+    353 (0x0161)  SendSystemMessage      0x83ea71  void User::PrivateStoreBuyBuy(const unsigned char* packet, User * pBuyer)
+    353 (0x0161)  SendSystemMessage      0x847c1d  void User::PrivateStoreBuy(const unsigned char* packet)
+    353 (0x0161)  SendSystemMessage      0x847c7b  void User::PrivateStoreBuy(const unsigned char* packet)
+    353 (0x0161)  SendSystemMessage      0x847cd9  void User::PrivateStoreBuy(const unsigned char* packet)
+    353 (0x0161)  SendSystemMessage      0x847d37  void User::PrivateStoreBuy(const unsigned char* packet)
+    353 (0x0161)  SendSystemMessage      0x847d8e  void User::PrivateStoreBuy(const unsigned char* packet)
+    353 (0x0161)  SendSystemMessage      0x847de7  void User::PrivateStoreBuy(const unsigned char* packet)
+    353 (0x0161)  SendSystemMessage      0x847e3d  void User::PrivateStoreBuy(const unsigned char* packet)
+    353 (0x0161)  SendSystemMessage      0x847f3c  void User::PrivateStoreBuy(const unsigned char* packet)
+    353 (0x0161)  SendSystemMessage      0x847f78  void User::PrivateStoreBuy(const unsigned char* packet)
+    353 (0x0161)  SendSystemMessage      0x8481bd  void User::PrivateStoreBuy(const unsigned char* packet)
+    357 (0x0165)  SendSystemMessage      0x7d0728  CSkillEffect_i_spoil::Instant()
+    361 (0x0169)  SendSystemMessage      0x6f721e  void CContributeData::Distribute()
+    361 (0x0169)  SendSystemMessage      0x6f8c4b  void CContributeData::Distribute()
+    363 (0x016b)  SendSystemMessage_d    0x80332e  bool User::SetStopSay(DWORD dwStopSay)
+    387 (0x0183)  SendSystemMessage      0x7554b3  CPetitionCli::ShowMessage(User *pUser, WCHAR * pwsMsg)
+    387 (0x0183)  SendSystemMessage      0x757b79  CPetitionCli::ReplyPetitionChatEnd(int nPetitionId, short nErrorCode)
+    387 (0x0183)  SendSystemMessage      0x758ffe  BYTE CPetitionCli::RequestPchatEnd(int nPetitionId, const wchar_t *pwzGMCharNa
+    388 (0x0184)  SendSystemMessage      0x7583d6  CPetitionCli::NotifyUserChat(User *pUser, WCHAR * pwsMsg)
+    388 (0x0184)  SendSystemMessage      0x7586c3  CPetitionCli::NotifyGmChat(User *pGM, WCHAR * pwsMsg)
+    390 (0x0186)  SendSystemMessage      0x75fc58  static bool SubmitPetitionFail4(CPetitionSocket *socket, const unsigned char *
+    393 (0x0189)  SendSystemMessage      0x76037a  static bool CancelPetitionFail3(CPetitionSocket *socket, const unsigned char *
+    394 (0x018a)  SendSystemMessage_S    0x75a992  CPetitionCli::ReplyPetitionChatStart(int nPetitionId, short nErrorCode)
+    404 (0x0194)  SendSystemMessage      0x4fb80f  CCreature::UseItem()
+    404 (0x0194)  SendSystemMessage      0x4fb964  CCreature::UseItem()
+    407 (0x0197)  SendSystemMessage      0x7602ef  static bool CancelPetitionFail3(CPetitionSocket *socket, const unsigned char *
+    419 (0x01a3)  SendSystemMessage_d    0x877d94  
+    420 (0x01a4)  SendSystemMessage      0x877db5  
+    421 (0x01a5)  SendSystemMessage      0x588316  static bool AuthRequestKickAccount(CDBSocket *socket, const unsigned char *pac
+    421 (0x01a5)  SendSystemMessage      0x58849f  static bool AuthRequestKickAccount(CDBSocket *socket, const unsigned char *pac
+    421 (0x01a5)  SendSystemMessage      0x58e361  static bool AuthRequestAboutToPlay(CDBSocket *socket, const unsigned char *pac
+    421 (0x01a5)  SendSystemMessage      0x58e50b  static bool AuthRequestAboutToPlay(CDBSocket *socket, const unsigned char *pac
+    422 (0x01a6)  SendSystemMessage      0x617d51  bool CInventory::CheckAddable(int index)
+    422 (0x01a6)  SendSystemMessage      0x618eb9  bool CInventory::CheckAddable(int nClassId, int nAmount)
+    422 (0x01a6)  SendSystemMessage      0x619fa5  bool CInventory::CheckAddableMulti(int arItemArray[200][2])
+    422 (0x01a6)  SendSystemMessage      0x61a212  bool CInventory::CheckAddableMulti(int arItemArray[200][2])
+    422 (0x01a6)  SendSystemMessage      0x61a3a8  bool CInventory::CheckAddableMulti(int arItemArray[200][2])
+    423 (0x01a7)  SendSystemMessage      0x85e555  
+    423 (0x01a7)  SendSystemMessage      0x86477a  bool ChooseInventoryItem()
+    423 (0x01a7)  SendSystemMessage      0x86496f  bool ChooseInventoryItem()
+    424 (0x01a8)  SendSystemMessage      0x8648b3  bool ChooseInventoryItem()
+    425 (0x01a9)  SendSystemMessage      0x82c797  void User::RecipeStoreBuy(const unsigned char* packet)
+    425 (0x01a9)  SendSystemMessage      0x82c7a9  void User::RecipeStoreBuy(const unsigned char* packet)
+    425 (0x01a9)  SendSystemMessage      0x86919c  bool RequestRecipeBookItemMake(CSocket* pSocket, const unsigned char *packet)
+    425 (0x01a9)  SendSystemMessage      0x8954c8  
+    464 (0x01d0)  SendSystemMessage      0x871fa1  bool SetAllianceCrestPacket(CSocket* pSocket, const unsigned char *packet)
+    464 (0x01d0)  SendSystemMessage      0x871fe4  bool SetAllianceCrestPacket(CSocket* pSocket, const unsigned char *packet)
+    464 (0x01d0)  SendSystemMessage      0x885bbf  bool OustAllianceMemberPacket(CSocket* pSocket, const unsigned char *packet)
+    464 (0x01d0)  SendSystemMessage      0x885c02  bool OustAllianceMemberPacket(CSocket* pSocket, const unsigned char *packet)
+    464 (0x01d0)  SendSystemMessage      0x88d5de  bool JoinAlliancePacket(CSocket* pSocket, const unsigned char *packet)
+    464 (0x01d0)  SendSystemMessage      0x88d622  bool JoinAlliancePacket(CSocket* pSocket, const unsigned char *packet)
+    464 (0x01d0)  SendSystemMessage      0x88ddba  bool AnswerJoinAlliancePacket(CSocket* pSocket, const unsigned char *packet)
+    464 (0x01d0)  SendSystemMessage      0x88de7e  bool AnswerJoinAlliancePacket(CSocket* pSocket, const unsigned char *packet)
+    464 (0x01d0)  SendSystemMessage      0x88e284  bool DismissAlliancePacket(CSocket* pSocket, const unsigned char *packet)
+    464 (0x01d0)  SendSystemMessage      0x88e2c6  bool DismissAlliancePacket(CSocket* pSocket, const unsigned char *packet)
+    465 (0x01d1)  SendSystemMessage      0x871b49  bool WithdrawAlliancePacket(CSocket* pSocket, const unsigned char *packet)
+    465 (0x01d1)  SendSystemMessage      0x871b9f  bool WithdrawAlliancePacket(CSocket* pSocket, const unsigned char *packet)
+    465 (0x01d1)  SendSystemMessage      0x88e4a5  bool AllianceInfoPacket(CSocket* socket, const unsigned char *packet)
+    465 (0x01d1)  SendSystemMessage      0x88e4e7  bool AllianceInfoPacket(CSocket* socket, const unsigned char *packet)
+    466 (0x01d2)  SendSystemMessage      0x88ce0c  bool JoinAlliancePacket(CSocket* pSocket, const unsigned char *packet)
+    467 (0x01d3)  SendSystemMessage      0x88ce5f  bool JoinAlliancePacket(CSocket* pSocket, const unsigned char *packet)
+    469 (0x01d5)  SendSystemMessage      0x88d50a  bool JoinAlliancePacket(CSocket* pSocket, const unsigned char *packet)
+    470 (0x01d6)  SendSystemMessage      0x871bf1  bool WithdrawAlliancePacket(CSocket* pSocket, const unsigned char *packet)
+    471 (0x01d7)  SendSystemMessage      0x871c57  bool WithdrawAlliancePacket(CSocket* pSocket, const unsigned char *packet)
+    472 (0x01d8)  SendSystemMessage      0x885836  bool OustAllianceMemberPacket(CSocket* pSocket, const unsigned char *packet)
+    474 (0x01da)  SendSystemMessage      0x8853fd  bool StopPledgeWarPacket(CSocket* pSocket, const unsigned char *packet)
+    474 (0x01da)  SendSystemMessage      0x885896  bool OustAllianceMemberPacket(CSocket* pSocket, const unsigned char *packet)
+    475 (0x01db)  SendSystemMessage      0x885b4f  bool OustAllianceMemberPacket(CSocket* pSocket, const unsigned char *packet)
+    476 (0x01dc)  SendSystemMessage      0x871f73  bool SetAllianceCrestPacket(CSocket* pSocket, const unsigned char *packet)
+    477 (0x01dd)  SendSystemMessage      0x7753a1  void CReplyChecker::TimerExpired(int id)
+    478 (0x01de)  SendSystemMessage      0x7753f0  void CReplyChecker::TimerExpired(int id)
+    478 (0x01de)  SendSystemMessage      0x77541e  void CReplyChecker::TimerExpired(int id)
+    479 (0x01df)  SendSystemMessage_S    0x555860  static bool ReplyEstablishFriendship(CDBSocket *socket, const unsigned char *p
+    479 (0x01df)  SendSystemMessage_S    0x55592c  static bool ReplyEstablishFriendship(CDBSocket *socket, const unsigned char *p
+    480 (0x01e0)  SendSystemMessage      0x5559e3  static bool ReplyEstablishFriendship(CDBSocket *socket, const unsigned char *p
+    480 (0x01e0)  SendSystemMessage      0x555d50  static bool ReplyBreakFriendship(CDBSocket *socket, const unsigned char *packe
+    481 (0x01e1)  SendSystemMessage_S    0x555d3c  static bool ReplyBreakFriendship(CDBSocket *socket, const unsigned char *packe
+    482 (0x01e2)  SendSystemMessage      0x88bdd6  bool FriendAddRequest(CSocket *socket, const WCHAR *sFriendName)
+    483 (0x01e3)  SendSystemMessage      0x878c91  bool FriendRemove(CSocket* socket, const WCHAR *sFriendName)
+    483 (0x01e3)  SendSystemMessage      0x883325  ReplyL2FriendList(CSocket* socket, const unsigned char *packet)
+    483 (0x01e3)  SendSystemMessage      0x88c04c  bool FriendAddRequest(CSocket *socket, const WCHAR *sFriendName)
+    483 (0x01e3)  SendSystemMessage      0x88c35c  bool FriendAddRequest(CSocket *socket, const WCHAR *sFriendName)
+    483 (0x01e3)  SendSystemMessage      0x89136e  bool FriendList(CSocket* socket)
+    484 (0x01e4)  SendSystemMessage      0x88c181  bool FriendAddRequest(CSocket *socket, const WCHAR *sFriendName)
+    485 (0x01e5)  SendSystemMessage      0x88c990  bool FriendAddReply(CSocket* socket, int nAnswer)
+    486 (0x01e6)  SendSystemMessage      0x878cf6  bool FriendRemove(CSocket* socket, const WCHAR *sFriendName)
+    490 (0x01ea)  SendSystemMessage      0x88f581  bool RequestUserCommand(CSocket* pSocket, const unsigned char *packet)
+    491 (0x01eb)  SendSystemMessage      0x497ce8  bool BuilderCmd_show_alliance_info(CSocket *pSocket, User *pUser, WCHAR *pBuf)
+    491 (0x01eb)  SendSystemMessage      0x88e78b  bool AllianceInfoPacket(CSocket* socket, const unsigned char *packet)
+    492 (0x01ec)  SendSystemMessage_S    0x497cfd  bool BuilderCmd_show_alliance_info(CSocket *pSocket, User *pUser, WCHAR *pBuf)
+    492 (0x01ec)  SendSystemMessage_S    0x88e79b  bool AllianceInfoPacket(CSocket* socket, const unsigned char *packet)
+    495 (0x01ef)  SendSystemMessage_d    0x497d8e  bool BuilderCmd_show_alliance_info(CSocket *pSocket, User *pUser, WCHAR *pBuf)
+    495 (0x01ef)  SendSystemMessage_d    0x88e821  bool AllianceInfoPacket(CSocket* socket, const unsigned char *packet)
+    496 (0x01f0)  SendSystemMessage      0x497d9b  bool BuilderCmd_show_alliance_info(CSocket *pSocket, User *pUser, WCHAR *pBuf)
+    496 (0x01f0)  SendSystemMessage      0x88e82e  bool AllianceInfoPacket(CSocket* socket, const unsigned char *packet)
+    501 (0x01f5)  SendSystemMessage      0x88f73c  bool RequestUserCommand(CSocket* pSocket, const unsigned char *packet)
+    501 (0x01f5)  SendSystemMessage      0x88f91c  bool RequestUserCommand(CSocket* pSocket, const unsigned char *packet)
+    501 (0x01f5)  SendSystemMessage      0x88fabc  bool RequestUserCommand(CSocket* pSocket, const unsigned char *packet)
+    502 (0x01f6)  SendSystemMessage      0x41fb78  void CAlliance::CreateAllianceByNpc(CNPC *pNpc, User *pUser, const WCHAR *sAll
+    503 (0x01f7)  SendSystemMessage_S    0x594f7f  static bool ReplyLoadFriendList(CDBSocket *socket, const unsigned char *packet
+    504 (0x01f8)  SendSystemMessage      0x41fdc3  void CAlliance::CreateAllianceByNpc(CNPC *pNpc, User *pUser, const WCHAR *sAll
+    505 (0x01f9)  SendSystemMessage      0x41fbf7  void CAlliance::CreateAllianceByNpc(CNPC *pNpc, User *pUser, const WCHAR *sAll
+    506 (0x01fa)  SendSystemMessage      0x41fd53  void CAlliance::CreateAllianceByNpc(CNPC *pNpc, User *pUser, const WCHAR *sAll
+    507 (0x01fb)  SendSystemMessage      0x41fce0  void CAlliance::CreateAllianceByNpc(CNPC *pNpc, User *pUser, const WCHAR *sAll
+    509 (0x01fd)  SendSystemMessage      0x55e98e  static bool ReplyJoinAlliance(CDBSocket *socket, const unsigned char *packet)
+    530 (0x0212)  SendSystemMessage      0x4fa762  CCreature::UseItem()
+    530 (0x0212)  SendSystemMessage      0x4fa799  CCreature::UseItem()
+    531 (0x0213)  SendSystemMessage      0x4fa7ea  CCreature::UseItem()
+    532 (0x0214)  SendSystemMessage      0x4fa82f  CCreature::UseItem()
+    533 (0x0215)  SendSystemMessage      0x7adcf2  void CSkillEffect_i_spirit_shot::Instant(CCreature *pSkillUser, CObject *pTarg
+    534 (0x0216)  SendSystemMessage      0x8262aa  User::EquipItem()
+    534 (0x0216)  SendSystemMessage      0x8262cd  User::EquipItem()
+    534 (0x0216)  SendSystemMessage      0x826317  User::EquipItem()
+    534 (0x0216)  SendSystemMessage      0x826340  User::EquipItem()
+    534 (0x0216)  SendSystemMessage      0x826ca9  User::UnequipItem(CItem*)
+    534 (0x0216)  SendSystemMessage      0x826cd4  User::UnequipItem(CItem*)
+    534 (0x0216)  SendSystemMessage      0x826d01  User::UnequipItem(CItem*)
+    534 (0x0216)  SendSystemMessage      0x826d2a  User::UnequipItem(CItem*)
+    542 (0x021e)  SendSystemMessage      0x7caf06  bool CSkillOperateCondition_can_summon::CanUse(CCreature *pSkillUser, CObject 
+    542 (0x021e)  SendSystemMessage      0x7cb34f  bool CSkillOperateCondition_can_summon_pet::CanUse(CCreature *pSkillUser, CObj
+    543 (0x021f)  SendSystemMessage      0x560998  static bool ReplyWithDrawPet(CDBSocket *socket, const unsigned char *packet)
+    543 (0x021f)  SendSystemMessage      0x816b8b  void User::SummonPet(CItem *pPetCollar)
+    544 (0x0220)  SendSystemMessage      0x872725  bool GiveItemToPetPacket(CSocket* socket, const unsigned char *packet)
+    544 (0x0220)  SendSystemMessage      0x872754  bool GiveItemToPetPacket(CSocket* socket, const unsigned char *packet)
+    544 (0x0220)  SendSystemMessage      0x872d21  bool PetGetItem(CSocket* pSocket, const unsigned char *packet)
+    545 (0x0221)  SendSystemMessage      0x618431  bool CInventory::CheckAddable(int index)
+    545 (0x0221)  SendSystemMessage      0x6194a4  bool CInventory::CheckAddable(int nClassId, int nAmount)
+    546 (0x0222)  SendSystemMessage      0x617e7b  bool CInventory::CheckAddable(int index)
+    546 (0x0222)  SendSystemMessage      0x618fe3  bool CInventory::CheckAddable(int nClassId, int nAmount)
+    547 (0x0223)  SendSystemMessage      0x6b6a7b  bool CSkillAction2::OnStart()
+    548 (0x0224)  SendSystemMessage      0x867340  bool ChangePetNamePacket(CSocket* socket, const unsigned char *packet)
+    549 (0x0225)  SendSystemMessage      0x41fafc  void CAlliance::CreateAllianceByNpc(CNPC *pNpc, User *pUser, const WCHAR *sAll
+    550 (0x0226)  SendSystemMessage      0x41fa06  void CAlliance::CreateAllianceByNpc(CNPC *pNpc, User *pUser, const WCHAR *sAll
+    551 (0x0227)  SendSystemMessage      0x76396b  void PledgeLevelUpByNpc(CNPC *pNpc, User *pUser, unsigned int nPledgeLevel)
+    552 (0x0228)  SendSystemMessage      0x85b25d  bool SetPledgeEmblem(CSocket *socket, const unsigned char *packet)
+    552 (0x0228)  SendSystemMessage      0x86f986  bool SetPledgeCrestPacket(CSocket *socket, int nBitmapSize, const unsigned cha
+    553 (0x0229)  SendSystemMessage      0x88d11c  bool JoinAlliancePacket(CSocket* pSocket, const unsigned char *packet)
+    554 (0x022a)  SendSystemMessage      0x76358e  void DismissPledgeByNpc(CNPC *pNPC, User *pUser)
+    555 (0x022b)  SendSystemMessage      0x6ac8bb  void CMoveAction::Start()
+    555 (0x022b)  SendSystemMessage      0x6af217  bool CMoveToTargetAction::OnStart()
+    557 (0x022d)  SendSystemMessage      0x86ff22  bool DestroyItem()
+    558 (0x022e)  SendSystemMessage      0x86d32e  
+    562 (0x0232)  SendSystemMessage      0x87059a  bool ItemCrystallizePacket(CSocket* socket, const unsigned char *packet)
+    563 (0x0233)  SendSystemMessage      0x7acca2  void CSkillEffect_i_delete_hate::Instant(CCreature *pSkillUser, CObject *pTarg
+    563 (0x0233)  SendSystemMessage      0x7afa40  CSkillEffect_i_delete_hate_of_me::Instant()
+    564 (0x0234)  SendSystemMessage      0x7acf90  void CSkillEffect_i_randomize_hate::Instant(CCreature *pSkillUser, CObject *pT
+    565 (0x0235)  SendSystemMessage      0x7ad42e  void CSkillEffect_i_energy_attack::Instant(CCreature *pSkillUser, CObject *pTa
+    565 (0x0235)  SendSystemMessage      0x7ad513  void CSkillEffect_i_energy_attack::Instant(CCreature *pSkillUser, CObject *pTa
+    566 (0x0236)  SendSystemMessage      0x7d2ca5  void CSkillEffect_i_confuse::Instant(CCreature *pSkillUser, CObject *pTarget, 
+    567 (0x0237)  SendSystemMessage      0x7ae6e2  void CSkillEffect_i_run_away::Instant(CCreature *pSkillUser, CObject *pTarget,
+    568 (0x0238)  SendSystemMessage      0x7b0656  CSkillEffect_i_summon_dd_cubic::Instant()
+    568 (0x0238)  SendSystemMessage      0x7b0856  CSkillEffect_i_summon_drain_cubic::Instant()
+    568 (0x0238)  SendSystemMessage      0x7b0a56  CSkillEffect_i_summon_heal_cubic::Instant()
+    568 (0x0238)  SendSystemMessage      0x7b0c56  CSkillEffect_i_summon_poison_cubic::Instant()
+    568 (0x0238)  SendSystemMessage      0x7b0e56  CSkillEffect_i_summon_debuf_cubic::Instant()
+    568 (0x0238)  SendSystemMessage      0x7b1056  CSkillEffect_i_summon_paralyze_cubic::Instant()
+    568 (0x0238)  SendSystemMessage      0x7b1256  CSkillEffect_i_summon_water_dot_cubic::Instant()
+    568 (0x0238)  SendSystemMessage      0x7b1456  CSkillEffect_i_summon_shock_cubic::Instant()
+    574 (0x023e)  SendSystemMessage      0x463cae  bool BuilderCmd_GenerateSummonAction(CSocket *pSocket, User* pUser, WCHAR* pBu
+    574 (0x023e)  SendSystemMessage      0x4fa899  CCreature::UseItem()
+    574 (0x023e)  SendSystemMessage      0x4faac9  CCreature::UseItem()
+    574 (0x023e)  SendSystemMessage      0x7adeef  void CSkillEffect_i_summon_soul_shot::Instant(CCreature *pSkillUser, CObject *
+    574 (0x023e)  SendSystemMessage      0x7ae24c  void CSkillEffect_i_summon_spirit_shot::Instant(CCreature *pSkillUser, CObject
+    574 (0x023e)  SendSystemMessage      0x816d14  void User::DespawnPet(bool bByLeaveWorld)
+    574 (0x023e)  SendSystemMessage      0x837ac3  User::IconAction()
+    574 (0x023e)  SendSystemMessage      0x837e58  User::IconAction()
+    574 (0x023e)  SendSystemMessage      0x837efc  User::IconAction()
+    574 (0x023e)  SendSystemMessage      0x837fbd  User::IconAction()
+    574 (0x023e)  SendSystemMessage      0x838068  User::IconAction()
+    574 (0x023e)  SendSystemMessage      0x83813f  User::IconAction()
+    574 (0x023e)  SendSystemMessage      0x83821a  User::IconAction()
+    574 (0x023e)  SendSystemMessage      0x838316  User::IconAction()
+    574 (0x023e)  SendSystemMessage      0x838414  User::IconAction()
+    574 (0x023e)  SendSystemMessage      0x872b61  bool PetGetItem(CSocket* pSocket, const unsigned char *packet)
+    574 (0x023e)  SendSystemMessage      0x88fc61  bool RequestUserCommand(CSocket* pSocket, const unsigned char *packet)
+    577 (0x0241)  SendSystemMessage      0x7cb39d  bool CSkillOperateCondition_can_summon_pet::CanUse(CCreature *pSkillUser, CObj
+    578 (0x0242)  SendSystemMessage      0x7cb17d  bool CSkillOperateCondition_can_summon_pet::CanUse(CCreature *pSkillUser, CObj
+    579 (0x0243)  SendSystemMessage      0x816d89  void User::DespawnPet(bool bByLeaveWorld)
+    580 (0x0244)  SendSystemMessage      0x7cacf5  bool CSkillOperateCondition_can_summon::CanUse(CCreature *pSkillUser, CObject 
+    580 (0x0244)  SendSystemMessage      0x7cad51  bool CSkillOperateCondition_can_summon::CanUse(CCreature *pSkillUser, CObject 
+    580 (0x0244)  SendSystemMessage      0x7caf54  bool CSkillOperateCondition_can_summon::CanUse(CCreature *pSkillUser, CObject 
+    580 (0x0244)  SendSystemMessage      0x7cb0e5  bool CSkillOperateCondition_can_summon_pet::CanUse(CCreature *pSkillUser, CObj
+    580 (0x0244)  SendSystemMessage      0x7cb141  bool CSkillOperateCondition_can_summon_pet::CanUse(CCreature *pSkillUser, CObj
+    580 (0x0244)  SendSystemMessage      0x7cb3cd  bool CSkillOperateCondition_can_summon_pet::CanUse(CCreature *pSkillUser, CObj
+    581 (0x0245)  SendSystemMessage      0x54ce94  static bool ReplyPetNameChange(CDBSocket *socket, const unsigned char *packet)
+    582 (0x0246)  SendSystemMessage      0x54cea7  static bool ReplyPetNameChange(CDBSocket *socket, const unsigned char *packet)
+    583 (0x0247)  SendSystemMessage      0x54ceba  static bool ReplyPetNameChange(CDBSocket *socket, const unsigned char *packet)
+    584 (0x0248)  SendSystemMessage      0x54cecd  static bool ReplyPetNameChange(CDBSocket *socket, const unsigned char *packet)
+    587 (0x024b)  SendSystemMessage      0x861dd6  
+    587 (0x024b)  SendSystemMessage      0x878a45  
+    589 (0x024d)  SendSystemMessage      0x83817f  User::IconAction()
+    590 (0x024e)  SendSystemMessage      0x872664  bool GiveItemToPetPacket(CSocket* socket, const unsigned char *packet)
+    591 (0x024f)  SendSystemMessage      0x7480b4  void CPet::ChangePetName(const WCHAR *pszName)
+    593 (0x0251)  SendSystemMessage      0x75272d  void CPet::TimerExpired(int id)
+    594 (0x0252)  SendSystemMessage      0x816dc3  void User::DespawnPet(bool bByLeaveWorld)
+    595 (0x0253)  SendSystemMessage      0x752693  void CPet::TimerExpired(int id)
+    595 (0x0253)  SendSystemMessage      0x7526eb  void CPet::TimerExpired(int id)
+    596 (0x0254)  SendSystemMessage      0x752639  void CPet::TimerExpired(int id)
+    597 (0x0255)  SendSystemMessage      0x752448  void CPet::TimerExpired(int id)
+    598 (0x0256)  SendSystemMessage      0x818133  
+    598 (0x0256)  SendSystemMessage      0x818b84  User::Shout()
+    598 (0x0256)  SendSystemMessage      0x819283  void User::Market(WCHAR* str)
+    598 (0x0256)  SendSystemMessage      0x823bae  void User::Harangue(const WCHAR *str)
+    599 (0x0257)  SendSystemMessage      0x8180ac  
+    599 (0x0257)  SendSystemMessage      0x818b01  User::Shout()
+    599 (0x0257)  SendSystemMessage      0x819207  void User::Market(WCHAR* str)
+    599 (0x0257)  SendSystemMessage      0x823b2f  void User::Harangue(const WCHAR *str)
+    599 (0x0257)  SendSystemMessage      0x82d510  User::Tell(int, WCHAR*)
+    600 (0x0258)  SendSystemMessage      0x825912  User::EquipItem()
+    601 (0x0259)  SendSystemMessage_d    0x75f5dd  static bool SubmitPetitionOk4(CPetitionSocket *socket, const unsigned char *pa
+    602 (0x025a)  SendSystemMessage      0x755234  
+    602 (0x025a)  SendSystemMessage      0x755639  void SendSystemMessage(unsigned int nMsgNo);
+    602 (0x025a)  SendSystemMessage      0x7565a0  
+    604 (0x025c)  SendSystemMessage      0x7cad91  bool CSkillOperateCondition_can_summon::CanUse(CCreature *pSkillUser, CObject 
+    604 (0x025c)  SendSystemMessage      0x7cb1da  bool CSkillOperateCondition_can_summon_pet::CanUse(CCreature *pSkillUser, CObj
+    605 (0x025d)  SendSystemMessage      0x88c269  bool FriendAddRequest(CSocket *socket, const WCHAR *sFriendName)
+    606 (0x025e)  SendSystemMessage      0x88c434  bool FriendAddRequest(CSocket *socket, const WCHAR *sFriendName)
+    611 (0x0263)  SendSystemMessage      0x7d4ba2  CSkillEffect_i_distrust::Instant()
+    612 (0x0264)  SendSystemMessage      0x7d0ab8  CSkillEffect_i_spoil::Instant()
+    613 (0x0265)  SendSystemMessage      0x821ab4  void User::SendBlockList()
+    615 (0x0267)  SendSystemMessage      0x57ea58  ReplyAddBlockList(CDBSocket *socket, const unsigned char *packet)
+    616 (0x0268)  SendSystemMessage      0x563436  ReplyDeleteBlockList(CDBSocket *socket, const unsigned char *packet)
+    617 (0x0269)  SendSystemMessage_S    0x57eae0  ReplyAddBlockList(CDBSocket *socket, const unsigned char *packet)
+    617 (0x0269)  SendSystemMessage_S    0x82e144  User::RequestTrade()
+    618 (0x026a)  SendSystemMessage_S    0x56348f  ReplyDeleteBlockList(CDBSocket *socket, const unsigned char *packet)
+    618 (0x026a)  SendSystemMessage_S    0x5e14f2  void DeleteBlockBatchHandler::BuildHtmlInternal()
+    619 (0x026b)  SendSystemMessage_S    0x57eb20  ReplyAddBlockList(CDBSocket *socket, const unsigned char *packet)
+    620 (0x026c)  SendSystemMessage_S    0x82d6db  User::Tell(int, WCHAR*)
+    620 (0x026c)  SendSystemMessage_S    0x82d941  User::Hear()
+    620 (0x026c)  SendSystemMessage_S    0x85d228  bool AskJoinMPCC(CSocket* pSocket, const unsigned char *packet)
+    620 (0x026c)  SendSystemMessage_S    0x87d045  
+    620 (0x026c)  SendSystemMessage_S    0x8892db  
+    620 (0x026c)  SendSystemMessage_S    0x88a22d  
+    620 (0x026c)  SendSystemMessage_S    0x88bf23  bool FriendAddRequest(CSocket *socket, const WCHAR *sFriendName)
+    620 (0x026c)  SendSystemMessage_S    0x88d082  bool JoinAlliancePacket(CSocket* pSocket, const unsigned char *packet)
+    638 (0x027e)  SendSystemMessage      0x557eb1  static bool ReplyQueryCastleSiegeForRegister(CDBSocket *socket, const unsigned
+    639 (0x027f)  SendSystemMessage      0x557e93  static bool ReplyQueryCastleSiegeForRegister(CDBSocket *socket, const unsigned
+    640 (0x0280)  SendSystemMessage      0x557a6b  static bool ReplyConfirmCastleDefence(CDBSocket *socket, const unsigned char *
+    641 (0x0281)  SendSystemMessage      0x557a5c  static bool ReplyConfirmCastleDefence(CDBSocket *socket, const unsigned char *
+    642 (0x0282)  SendSystemMessage      0x874106  bool RequestJoinCastleSiegePacket(CSocket* pSocket, const unsigned char *packe
+    643 (0x0283)  SendSystemMessage      0x874121  bool RequestJoinCastleSiegePacket(CSocket* pSocket, const unsigned char *packe
+    644 (0x0284)  SendSystemMessage      0x87414e  bool RequestJoinCastleSiegePacket(CSocket* pSocket, const unsigned char *packe
+    645 (0x0285)  SendSystemMessage      0x873eaf  bool RequestJoinCastleSiegePacket(CSocket* pSocket, const unsigned char *packe
+    646 (0x0286)  SendSystemMessage      0x874529  bool RequestConfirmCastleSiegeWaitingListPacket(CSocket* pSocket, const unsign
+    647 (0x0287)  SendSystemMessage      0x874822  bool RequestSetCastleSiegeTimePacket(CSocket* pSocket, const unsigned char *pa
+    648 (0x0288)  SendSystemMessage      0x8740b2  bool RequestJoinCastleSiegePacket(CSocket* pSocket, const unsigned char *packe
+    649 (0x0289)  SendSystemMessage      0x8740d3  bool RequestJoinCastleSiegePacket(CSocket* pSocket, const unsigned char *packe
+    650 (0x028a)  SendSystemMessage      0x7cadec  bool CSkillOperateCondition_can_summon::CanUse(CCreature *pSkillUser, CObject 
+    650 (0x028a)  SendSystemMessage      0x7caeca  bool CSkillOperateCondition_can_summon::CanUse(CCreature *pSkillUser, CObject 
+    650 (0x028a)  SendSystemMessage      0x7cb235  bool CSkillOperateCondition_can_summon_pet::CanUse(CCreature *pSkillUser, CObj
+    650 (0x028a)  SendSystemMessage      0x7cb313  bool CSkillOperateCondition_can_summon_pet::CanUse(CCreature *pSkillUser, CObj
+    653 (0x028d)  SendSystemMessage      0x837791  int User::DropCastleGuard(CItem* pItem, unsigned int nAmount)
+    654 (0x028e)  SendSystemMessage      0x828400  User::GetItem()
+    654 (0x028e)  SendSystemMessage      0x8c162a  CWorld::TryPickItem()
+    655 (0x028f)  SendSystemMessage      0x83712c  int User::DropCastleGuard(CItem* pItem, unsigned int nAmount)
+    655 (0x028f)  SendSystemMessage      0x837180  int User::DropCastleGuard(CItem* pItem, unsigned int nAmount)
+    655 (0x028f)  SendSystemMessage      0x837757  int User::DropCastleGuard(CItem* pItem, unsigned int nAmount)
+    656 (0x0290)  SendSystemMessage      0x837404  int User::DropCastleGuard(CItem* pItem, unsigned int nAmount)
+    656 (0x0290)  SendSystemMessage      0x8376d0  int User::DropCastleGuard(CItem* pItem, unsigned int nAmount)
+    657 (0x0291)  SendSystemMessage      0x83755e  int User::DropCastleGuard(CItem* pItem, unsigned int nAmount)
+    658 (0x0292)  SendSystemMessage      0x8283c9  User::GetItem()
+    658 (0x0292)  SendSystemMessage      0x8c1674  CWorld::TryPickItem()
+    659 (0x0293)  SendSystemMessage      0x8744d3  bool RequestConfirmCastleSiegeWaitingListPacket(CSocket* pSocket, const unsign
+    660 (0x0294)  SendSystemMessage      0x874006  bool RequestJoinCastleSiegePacket(CSocket* pSocket, const unsigned char *packe
+    661 (0x0295)  SendSystemMessage      0x7d06e3  CSkillEffect_i_spoil::Instant()
+    662 (0x0296)  SendSystemMessage      0x88bfc2  bool FriendAddRequest(CSocket *socket, const WCHAR *sFriendName)
+    673 (0x02a1)  SendSystemMessage      0x41126b  void CAgitHTML::AgitBidRequest(int nId, int nPrice)
+    673 (0x02a1)  SendSystemMessage      0x412439  CAgit* CAgitHTML::GetPledgeAgit(int nOption, bool bShowError)
+    673 (0x02a1)  SendSystemMessage      0x41cd43  void CAgitHTML::AgitBid2(int nId, int nPrice, int nLastBid)
+    673 (0x02a1)  SendSystemMessage      0x41e607  void CAgitHTML::AgitBidReply(int nId, int nPrice, int nSuccess, int nAgitBidFa
+    673 (0x02a1)  SendSystemMessage      0x41ea5d  void CAgitHTML::AgitBidCancelReply(int nAgitId, int nPledgeId, int nReturn)
+    673 (0x02a1)  SendSystemMessage      0x43b2e9  bool CAuctionAgit::CanAttend( int nPledgeId, User * pUser)
+    673 (0x02a1)  SendSystemMessage      0x43b3b3  bool CAuctionAgit::CanAttend( int nPledgeId, User * pUser)
+    674 (0x02a2)  SendSystemMessage      0x4124a5  CAgit* CAgitHTML::GetPledgeAgit(int nOption, bool bShowError)
+    675 (0x02a3)  SendSystemMessage      0x412d52  void CAgitHTML::SaleCancelRequest()
+    675 (0x02a3)  SendSystemMessage      0x41dfb3  void CAgitHTML::SaleCancelReply(int nAgitId, int nLastCancel)
+    676 (0x02a4)  SendSystemMessage      0x43b4b3  bool CAuctionAgit::CanAttend( int nPledgeId, User * pUser)
+    677 (0x02a5)  SendSystemMessage      0x4112d5  void CAgitHTML::AgitBidRequest(int nId, int nPrice)
+    677 (0x02a5)  SendSystemMessage      0x412ac1  void CAgitHTML::SellActionRequest(int nPrice, int nDay, WCHAR * sComment)
+    677 (0x02a5)  SendSystemMessage      0x419291  void CAgitHTML::AgitSale3(int nPrice, int nDay, WCHAR * sComment)
+    677 (0x02a5)  SendSystemMessage      0x41cdaf  void CAgitHTML::AgitBid2(int nId, int nPrice, int nLastBid)
+    677 (0x02a5)  SendSystemMessage      0x41ce02  void CAgitHTML::AgitBid2(int nId, int nPrice, int nLastBid)
+    677 (0x02a5)  SendSystemMessage      0x41e677  void CAgitHTML::AgitBidReply(int nId, int nPrice, int nSuccess, int nAgitBidFa
+    679 (0x02a7)  SendSystemMessage      0x41eac8  void CAgitHTML::AgitBidCancelReply(int nAgitId, int nPledgeId, int nReturn)
+    680 (0x02a8)  SendSystemMessage      0x410dfe  void CAgitHTML::AgitBid1Request(int nAgitId, int nPledgeId )
+    680 (0x02a8)  SendSystemMessage      0x410e60  void CAgitHTML::AgitBid1Request(int nAgitId, int nPledgeId )
+    680 (0x02a8)  SendSystemMessage      0x410ee0  void CAgitHTML::AgitBid1Request(int nAgitId, int nPledgeId )
+    680 (0x02a8)  SendSystemMessage      0x41111f  void CAgitHTML::AgitBidRequest(int nId, int nPrice)
+    680 (0x02a8)  SendSystemMessage      0x411181  void CAgitHTML::AgitBidRequest(int nId, int nPrice)
+    680 (0x02a8)  SendSystemMessage      0x411202  void CAgitHTML::AgitBidRequest(int nId, int nPrice)
+    680 (0x02a8)  SendSystemMessage      0x411521  void CAgitHTML::AgitBidCancelRequest(int nAgitId, int nAuctionId, int nPledgeI
+    680 (0x02a8)  SendSystemMessage      0x411580  void CAgitHTML::AgitBidCancelRequest(int nAgitId, int nAuctionId, int nPledgeI
+    680 (0x02a8)  SendSystemMessage      0x41165e  void CAgitHTML::AgitBidCancelRequest(int nAgitId, int nAuctionId, int nPledgeI
+    680 (0x02a8)  SendSystemMessage      0x4126c5  void CAgitHTML::AgitSale1Request()
+    680 (0x02a8)  SendSystemMessage      0x412728  void CAgitHTML::AgitSale1Request()
+    680 (0x02a8)  SendSystemMessage      0x412923  void CAgitHTML::SellActionRequest(int nPrice, int nDay, WCHAR * sComment)
+    680 (0x02a8)  SendSystemMessage      0x412985  void CAgitHTML::SellActionRequest(int nPrice, int nDay, WCHAR * sComment)
+    680 (0x02a8)  SendSystemMessage      0x412c26  void CAgitHTML::SaleCancelRequest()
+    680 (0x02a8)  SendSystemMessage      0x412c88  void CAgitHTML::SaleCancelRequest()
+    680 (0x02a8)  SendSystemMessage      0x41316d  void CAgitHTML::AgitInit()
+    680 (0x02a8)  SendSystemMessage      0x4139c3  void CAgitHTML::AgitMaid()
+    680 (0x02a8)  SendSystemMessage      0x413a21  void CAgitHTML::AgitMaid()
+    680 (0x02a8)  SendSystemMessage      0x413fad  void CAgitHTML::AgitDealer()
+    680 (0x02a8)  SendSystemMessage      0x4167b6  void CAgitHTML::BidderList(int nId, int nPage, int nLast)
+    680 (0x02a8)  SendSystemMessage      0x416813  void CAgitHTML::BidderList(int nId, int nPage, int nLast)
+    680 (0x02a8)  SendSystemMessage      0x416896  void CAgitHTML::BidderList(int nId, int nPage, int nLast)
+    680 (0x02a8)  SendSystemMessage      0x417911  void CAgitHTML::AgitInfo(int nLast)
+    680 (0x02a8)  SendSystemMessage      0x417972  void CAgitHTML::AgitInfo(int nLast)
+    680 (0x02a8)  SendSystemMessage      0x4179ef  void CAgitHTML::AgitInfo(int nLast)
+    680 (0x02a8)  SendSystemMessage      0x417e7e  CAgitHTML::AgitSale1Reply(int nAgitId, int nPledgeId, int nPledgeAdena)
+    680 (0x02a8)  SendSystemMessage      0x417edc  CAgitHTML::AgitSale1Reply(int nAgitId, int nPledgeId, int nPledgeAdena)
+    680 (0x02a8)  SendSystemMessage      0x4182e8  void CAgitHTML::AgitSale2()
+    680 (0x02a8)  SendSystemMessage      0x418347  void CAgitHTML::AgitSale2()
+    680 (0x02a8)  SendSystemMessage      0x418769  void CAgitHTML::AgitSale3(int nPrice, int nDay, WCHAR * sComment)
+    680 (0x02a8)  SendSystemMessage      0x4187c6  void CAgitHTML::AgitSale3(int nPrice, int nDay, WCHAR * sComment)
+    680 (0x02a8)  SendSystemMessage      0x419578  void CAgitHTML::SaleCancel()
+    680 (0x02a8)  SendSystemMessage      0x4195d7  void CAgitHTML::SaleCancel()
+    680 (0x02a8)  SendSystemMessage      0x419964  void CAgitHTML::AuctionList(int nPage)
+    680 (0x02a8)  SendSystemMessage      0x41a8cf  void CAgitHTML::AgitAuctionInfo(int nId)
+    680 (0x02a8)  SendSystemMessage      0x41a94e  void CAgitHTML::AgitAuctionInfo(int nId)
+    680 (0x02a8)  SendSystemMessage      0x41b164  void CAgitHTML::AgitSaleInfo(int nId, int nLast)
+    680 (0x02a8)  SendSystemMessage      0x41b1c4  void CAgitHTML::AgitSaleInfo(int nId, int nLast)
+    680 (0x02a8)  SendSystemMessage      0x41b23f  void CAgitHTML::AgitSaleInfo(int nId, int nLast)
+    680 (0x02a8)  SendSystemMessage      0x41b973  void CAgitHTML::AgitBidInfo(int nId)
+    680 (0x02a8)  SendSystemMessage      0x41b9d3  void CAgitHTML::AgitBidInfo(int nId)
+    680 (0x02a8)  SendSystemMessage      0x41ba4e  void CAgitHTML::AgitBidInfo(int nId)
+    680 (0x02a8)  SendSystemMessage      0x41c2b1  void CAgitHTML::AgitBid1Rebid(nAgitId, nPledgeId, nPledgeAdena, int nMinBid)
+    680 (0x02a8)  SendSystemMessage      0x41c30f  void CAgitHTML::AgitBid1Rebid(nAgitId, nPledgeId, nPledgeAdena, int nMinBid)
+    680 (0x02a8)  SendSystemMessage      0x41c374  void CAgitHTML::AgitBid1Rebid(nAgitId, nPledgeId, nPledgeAdena, int nMinBid)
+    680 (0x02a8)  SendSystemMessage      0x41c704  void CAgitHTML::AgitBid1Reply(int nAgitId, int nPledgeId, int nPledgeAdena)
+    680 (0x02a8)  SendSystemMessage      0x41c763  void CAgitHTML::AgitBid1Reply(int nAgitId, int nPledgeId, int nPledgeAdena)
+    680 (0x02a8)  SendSystemMessage      0x41c7e4  void CAgitHTML::AgitBid1Reply(int nAgitId, int nPledgeId, int nPledgeAdena)
+    680 (0x02a8)  SendSystemMessage      0x41cbf6  void CAgitHTML::AgitBid2(int nId, int nPrice, int nLastBid)
+    680 (0x02a8)  SendSystemMessage      0x41cc56  void CAgitHTML::AgitBid2(int nId, int nPrice, int nLastBid)
+    680 (0x02a8)  SendSystemMessage      0x41ccd9  void CAgitHTML::AgitBid2(int nId, int nPrice, int nLastBid)
+    680 (0x02a8)  SendSystemMessage      0x41d2c1  void CAgitHTML::AgitBidCancel(int nAgitId)
+    680 (0x02a8)  SendSystemMessage      0x41d322  void CAgitHTML::AgitBidCancel(int nAgitId)
+    680 (0x02a8)  SendSystemMessage      0x41d39e  void CAgitHTML::AgitBidCancel(int nAgitId)
+    680 (0x02a8)  SendSystemMessage      0x41d931  void CAgitHTML::AgitMaidInfo()
+    680 (0x02a8)  SendSystemMessage      0x41d98e  void CAgitHTML::AgitMaidInfo()
+    680 (0x02a8)  SendSystemMessage      0x41db88  void CAgitHTML::SellActionReply(int nAuctionId, int nPrice, int nDay, WCHAR * 
+    680 (0x02a8)  SendSystemMessage      0x41dbe6  void CAgitHTML::SellActionReply(int nAuctionId, int nPrice, int nDay, WCHAR * 
+    680 (0x02a8)  SendSystemMessage      0x41de88  void CAgitHTML::SaleCancelReply(int nAgitId, int nLastCancel)
+    680 (0x02a8)  SendSystemMessage      0x41dee7  void CAgitHTML::SaleCancelReply(int nAgitId, int nLastCancel)
+    680 (0x02a8)  SendSystemMessage      0x41e11d  void CAgitHTML::AuctionMine()
+    680 (0x02a8)  SendSystemMessage      0x41e17e  void CAgitHTML::AuctionMine()
+    680 (0x02a8)  SendSystemMessage      0x41e4a5  void CAgitHTML::AgitBidReply(int nId, int nPrice, int nSuccess, int nAgitBidFa
+    680 (0x02a8)  SendSystemMessage      0x41e506  void CAgitHTML::AgitBidReply(int nId, int nPrice, int nSuccess, int nAgitBidFa
+    680 (0x02a8)  SendSystemMessage      0x41e58d  void CAgitHTML::AgitBidReply(int nId, int nPrice, int nSuccess, int nAgitBidFa
+    680 (0x02a8)  SendSystemMessage      0x41e900  void CAgitHTML::AgitBidCancelReply(int nAgitId, int nPledgeId, int nReturn)
+    680 (0x02a8)  SendSystemMessage      0x41e966  void CAgitHTML::AgitBidCancelReply(int nAgitId, int nPledgeId, int nReturn)
+    680 (0x02a8)  SendSystemMessage      0x41e9e6  void CAgitHTML::AgitBidCancelReply(int nAgitId, int nPledgeId, int nReturn)
+    680 (0x02a8)  SendSystemMessage      0x43b1f6  bool CAuctionAgit::CanAttend( int nPledgeId, User * pUser)
+    680 (0x02a8)  SendSystemMessage      0x43b29e  bool CAuctionAgit::CanAttend( int nPledgeId, User * pUser)
+    680 (0x02a8)  SendSystemMessage      0x43b349  bool CAuctionAgit::CanAttend( int nPledgeId, User * pUser)
+    680 (0x02a8)  SendSystemMessage      0x43b419  bool CAuctionAgit::CanAttend( int nPledgeId, User * pUser)
+    680 (0x02a8)  SendSystemMessage      0x43b4cc  bool CAuctionAgit::CanAttend( int nPledgeId, User * pUser)
+    680 (0x02a8)  SendSystemMessage      0x43b571  bool CAuctionAgit::CanAttend( int nPledgeId, User * pUser)
+    681 (0x02a9)  SendSystemMessage      0x4122e3  CAgit* CAgitHTML::GetPledgeAgit(int nOption, bool bShowError)
+    681 (0x02a9)  SendSystemMessage      0x41234a  CAgit* CAgitHTML::GetPledgeAgit(int nOption, bool bShowError)
+    681 (0x02a9)  SendSystemMessage      0x4123cb  CAgit* CAgitHTML::GetPledgeAgit(int nOption, bool bShowError)
+    683 (0x02ab)  SendSystemMessage      0x7ce73f  bool CSkillOperateCondition_op_sweeper::CanUse(CCreature *pSkillUser)
+    683 (0x02ab)  SendSystemMessage      0x7ce824  bool CSkillOperateCondition_op_sweeper::CanUse(CCreature *pSkillUser)
+    683 (0x02ab)  SendSystemMessage      0x7ce8b6  bool CSkillOperateCondition_op_sweeper::CanUse(CCreature *pSkillUser)
+    684 (0x02ac)  SendSystemMessage      0x8371ce  int User::DropCastleGuard(CItem* pItem, unsigned int nAmount)
+    687 (0x02af)  SendSystemMessage      0x6a3801  void CCreatureController::DoPendingAction(int nRecursiveCount)
+    687 (0x02af)  SendSystemMessage      0x6a44b7  void CCreatureController::DoFirstAction()
+    687 (0x02af)  SendSystemMessage      0x8603ef  
+    687 (0x02af)  SendSystemMessage      0x86ca92  
+    687 (0x02af)  SendSystemMessage      0x86d05d  
+    687 (0x02af)  SendSystemMessage      0x879d10  
+    688 (0x02b0)  SendSystemMessage      0x873fb5  bool RequestJoinCastleSiegePacket(CSocket* pSocket, const unsigned char *packe
+    689 (0x02b1)  SendSystemMessage      0x873fc4  bool RequestJoinCastleSiegePacket(CSocket* pSocket, const unsigned char *packe
+    690 (0x02b2)  SendSystemMessage      0x874091  bool RequestJoinCastleSiegePacket(CSocket* pSocket, const unsigned char *packe
+    692 (0x02b4)  SendSystemMessage      0x4e48aa  CCreature::Action()
+    692 (0x02b4)  SendSystemMessage      0x6a3896  void CCreatureController::DoPendingAction(int nRecursiveCount)
+    692 (0x02b4)  SendSystemMessage      0x6a453e  void CCreatureController::DoFirstAction()
+    693 (0x02b5)  SendSystemMessage      0x54ecbf  static bool LoadWarehouseItemsPacket(CDBSocket *socket, const unsigned char *p
+    695 (0x02b7)  SendSystemMessage      0x54ce81  static bool ReplyPetNameChange(CDBSocket *socket, const unsigned char *packet)
+    696 (0x02b8)  SendSystemMessage      0x8462fc  User::TimerExpired()
+    697 (0x02b9)  SendSystemMessage      0x839f63  User::SetPrivateStoreBuyList(const unsigned char* packet)
+    698 (0x02ba)  SendSystemMessage      0x83a9e8  User::SetPrivateStoreBuyList(const unsigned char* packet)
+    699 (0x02bb)  SendSystemMessage      0x82f9ae  void User::PrivateStoreBuyListReq(int nBuyerId)
+    700 (0x02bc)  SendSystemMessage      0x82fa1d  void User::PrivateStoreBuyListReq(int nBuyerId)
+    701 (0x02bd)  SendSystemMessage      0x8491e3  void User::MultiSellChoose(int nGroupId, int nItemChooseId, int nAmount)
+    701 (0x02bd)  SendSystemMessage      0x84926f  void User::MultiSellChoose(int nGroupId, int nItemChooseId, int nAmount)
+    701 (0x02bd)  SendSystemMessage      0x8492be  void User::MultiSellChoose(int nGroupId, int nItemChooseId, int nAmount)
+    701 (0x02bd)  SendSystemMessage      0x849a18  void User::MultiSellChoose(int nGroupId, int nItemChooseId, int nAmount)
+    702 (0x02be)  SendSystemMessage      0x75935c  void CPetitionCli::AcceptUserPchat(int nPetitionId, BYTE byError)
+    702 (0x02be)  SendSystemMessage      0x87bf08  bool GMListPacket(CSocket* pSocket, const unsigned char *packet)
+    703 (0x02bf)  SendSystemMessage      0x87bcd2  bool GMListPacket(CSocket* pSocket, const unsigned char *packet)
+    703 (0x02bf)  SendSystemMessage      0x87bef9  bool GMListPacket(CSocket* pSocket, const unsigned char *packet)
+    705 (0x02c1)  SendSystemMessage      0x881c8e  bool RequestBlockPacket(CSocket* pSocket, const unsigned char *packet)
+    706 (0x02c2)  SendSystemMessage      0x881d16  bool RequestBlockPacket(CSocket* pSocket, const unsigned char *packet)
+    707 (0x02c3)  SendSystemMessage      0x8962ac  
+    708 (0x02c4)  SendSystemMessage      0x896697  
+    708 (0x02c4)  SendSystemMessage      0x8967d4  
+    708 (0x02c4)  SendSystemMessage      0x8967f9  
+    708 (0x02c4)  SendSystemMessage      0x896821  
+    708 (0x02c4)  SendSystemMessage      0x896852  
+    708 (0x02c4)  SendSystemMessage      0x8969c1  
+    708 (0x02c4)  SendSystemMessage      0x896afe  
+    708 (0x02c4)  SendSystemMessage      0x896b23  
+    708 (0x02c4)  SendSystemMessage      0x896b4b  
+    708 (0x02c4)  SendSystemMessage      0x896b7c  
+    709 (0x02c5)  SendSystemMessage      0x896e36  
+    709 (0x02c5)  SendSystemMessage      0x8970d5  
+    710 (0x02c6)  SendSystemMessage      0x896e63  
+    710 (0x02c6)  SendSystemMessage      0x897102  
+    715 (0x02cb)  SendSystemMessage      0x4d0339  void CControlTower::SetStatus(ControlTowerStatusEnum eStat)
+    716 (0x02cc)  SendSystemMessage      0x7a3ce6  bool CSkillOperateCondition_op_resurrection::CanUse(CCreature *pSkillUser, COb
+    716 (0x02cc)  SendSystemMessage      0x7a3d03  bool CSkillOperateCondition_op_resurrection::CanUse(CCreature *pSkillUser, COb
+    717 (0x02cd)  SendSystemMessage      0x7a3c66  bool CSkillOperateCondition_op_resurrection::CanUse(CCreature *pSkillUser, COb
+    717 (0x02cd)  SendSystemMessage      0x7a3c83  bool CSkillOperateCondition_op_resurrection::CanUse(CCreature *pSkillUser, COb
+    719 (0x02cf)  SendSystemMessage      0x77286e  bool CRecipeInfo::RecipeShopMake(User *pMaker, User *pBuyer)
+    719 (0x02cf)  SendSystemMessage      0x77287f  bool CRecipeInfo::RecipeShopMake(User *pMaker, User *pBuyer)
+    719 (0x02cf)  SendSystemMessage      0x7737cb  
+    720 (0x02d0)  SendSystemMessage      0x83a2a9  User::SetPrivateStoreBuyList(const unsigned char* packet)
+    721 (0x02d1)  SendSystemMessage      0x41fa80  void CAlliance::CreateAllianceByNpc(CNPC *pNpc, User *pUser, const WCHAR *sAll
+    722 (0x02d2)  SendSystemMessage      0x88e1c4  bool DismissAlliancePacket(CSocket* pSocket, const unsigned char *packet)
+    723 (0x02d3)  SendSystemMessage      0x88d198  bool JoinAlliancePacket(CSocket* pSocket, const unsigned char *packet)
+    724 (0x02d4)  SendSystemMessage      0x871cbc  bool WithdrawAlliancePacket(CSocket* pSocket, const unsigned char *packet)
+    724 (0x02d4)  SendSystemMessage      0x871cff  bool WithdrawAlliancePacket(CSocket* pSocket, const unsigned char *packet)
+    725 (0x02d5)  SendSystemMessage      0x88592f  bool OustAllianceMemberPacket(CSocket* pSocket, const unsigned char *packet)
+    725 (0x02d5)  SendSystemMessage      0x8859b6  bool OustAllianceMemberPacket(CSocket* pSocket, const unsigned char *packet)
+    725 (0x02d5)  SendSystemMessage      0x885a77  bool OustAllianceMemberPacket(CSocket* pSocket, const unsigned char *packet)
+    726 (0x02d6)  SendSystemMessage      0x50dea6  CCreature::TimerExpired()
+    727 (0x02d7)  SendSystemMessage      0x50deb2  CCreature::TimerExpired()
+    728 (0x02d8)  SendSystemMessage      0x76350e  void DismissPledgeByNpc(CNPC *pNPC, User *pUser)
+    729 (0x02d9)  SendSystemMessage      0x86d341  
+    738 (0x02e2)  SendSystemMessage      0x76030b  static bool CancelPetitionFail3(CPetitionSocket *socket, const unsigned char *
+    745 (0x02e9)  SendSystemMessage      0x757535  bool CPetitionCli::LeftChat(User *pUserGm, WCHAR * pwsTarget)
+    746 (0x02ea)  SendSystemMessage      0x7575bf  bool CPetitionCli::LeftChat(User *pUserGm, WCHAR * pwsTarget)
+    748 (0x02ec)  SendSystemMessage      0x6b751f  bool CSkillAction2::OnTick()
+    751 (0x02ef)  SendSystemMessage      0x88d9f1  bool AnswerJoinAlliancePacket(CSocket* pSocket, const unsigned char *packet)
+    751 (0x02ef)  SendSystemMessage      0x88da80  bool AnswerJoinAlliancePacket(CSocket* pSocket, const unsigned char *packet)
+    751 (0x02ef)  SendSystemMessage      0x88db5d  bool AnswerJoinAlliancePacket(CSocket* pSocket, const unsigned char *packet)
+    752 (0x02f0)  SendSystemMessage      0x590bec  static bool ReplyCreatePledge(CDBSocket *socket, const unsigned char *packet)
+    752 (0x02f0)  SendSystemMessage      0x5913bd  static bool ReplyCreatePledge(CDBSocket *socket, const unsigned char *packet)
+    752 (0x02f0)  SendSystemMessage      0x593819  static bool ReplyCreateAllianceByNpc(CDBSocket *socket, const unsigned char *p
+    755 (0x02f3)  SendSystemMessage_d    0x877f7c  
+    756 (0x02f4)  SendSystemMessage      0x877f94  
+    760 (0x02f8)  SendSystemMessage_S    0x88948a  
+    761 (0x02f9)  SendSystemMessage_S    0x88d2eb  bool JoinAlliancePacket(CSocket* pSocket, const unsigned char *packet)
+    763 (0x02fb)  SendSystemMessage      0x879129  bool RequestPackageSend(CSocket* pSocket, const unsigned char *packet)
+    764 (0x02fc)  SendSystemMessage_d    0x8779f6  bool CUserSocket::CheckLoginTime()
+    774 (0x0306)  SendSystemMessage      0x4e224d  
+    774 (0x0306)  SendSystemMessage      0x4e274c  void CCreature::AreaCheckForEveryTick(CGeoZone *pZone, CGeoSector *pSector)
+    775 (0x0307)  SendSystemMessage      0x4e22d2  
+    775 (0x0307)  SendSystemMessage      0x80dba4  void User::SendLogout()
+    775 (0x0307)  SendSystemMessage      0x8136e5  void User::ObserverEnd()
+    780 (0x030c)  SendSystemMessage      0x436c4d  bool AtomicStartObserver::Do(void)
+    780 (0x030c)  SendSystemMessage      0x8959a0  
+    781 (0x030d)  SendSystemMessage      0x80607a  bool User::PacketAcceptable(int nPacketNo)
+    781 (0x030d)  SendSystemMessage      0x8060db  bool User::PacketAcceptable(int nPacketNo)
+    782 (0x030e)  SendSystemMessage      0x436b0a  bool AtomicStartObserver::Do(void)
+    782 (0x030e)  SendSystemMessage      0x436b77  bool AtomicStartObserver::Do(void)
+    782 (0x030e)  SendSystemMessage      0x89587d  
+    782 (0x030e)  SendSystemMessage      0x8958a4  
+    794 (0x031a)  SendSystemMessage      0x85b2fc  bool SetPledgeEmblem(CSocket *socket, const unsigned char *packet)
+    794 (0x031a)  SendSystemMessage      0x86fa1e  bool SetPledgeCrestPacket(CSocket *socket, int nBitmapSize, const unsigned cha
+    794 (0x031a)  SendSystemMessage      0x87f4fa  bool GiveNicknamePacket(CSocket* pSocket, const unsigned char *packet)
+    794 (0x031a)  SendSystemMessage      0x884b5f  bool StartPledgeWarPacket(CSocket* pSocket, const unsigned char *packet)
+    794 (0x031a)  SendSystemMessage      0x88539b  bool StopPledgeWarPacket(CSocket* pSocket, const unsigned char *packet)
+    794 (0x031a)  SendSystemMessage      0x889633  
+    794 (0x031a)  SendSystemMessage      0x8a9516  void CWareHouseWithdraw::SendListEx(WareHouseClass whType)
+    795 (0x031b)  SendSystemMessage      0x876114  bool RequestManagePledgePower(CSocket* pSocket, const unsigned char *packet)
+    796 (0x031c)  SendSystemMessage_d    0x845f29  User::TimerExpired()
+    799 (0x031f)  SendSystemMessage      0x845ecb  User::TimerExpired()
+    800 (0x0320)  SendSystemMessage      0x87418f  bool RequestJoinCastleSiegePacket(CSocket* pSocket, const unsigned char *packe
+    801 (0x0321)  SendSystemMessage      0x8741d1  bool RequestJoinCastleSiegePacket(CSocket* pSocket, const unsigned char *packe
+    827 (0x033b)  SendSystemMessage      0x881c16  bool RequestBlockPacket(CSocket* pSocket, const unsigned char *packet)
+    829 (0x033d)  SendSystemMessage      0x8830b6  bool RequestVoteSociality(CSocket* pSocket, const unsigned char *packet)
+    831 (0x033f)  SendSystemMessage_S    0x844808  bool User::VoteSociality(int nTargetUserServerId)
+    833 (0x0341)  SendSystemMessage      0x844a08  bool User::VoteSociality(int nTargetUserServerId)
+    833 (0x0341)  SendSystemMessage      0x883150  bool RequestVoteSociality(CSocket* pSocket, const unsigned char *packet)
+    835 (0x0343)  SendSystemMessage      0x4fb6f0  CCreature::UseItem()
+    840 (0x0348)  SendSystemMessage      0x4fb8ff  CCreature::UseItem()
+    841 (0x0349)  SendSystemMessage      0x4fb872  CCreature::UseItem()
+    847 (0x034f)  SendSystemMessage      0x874211  bool RequestJoinCastleSiegePacket(CSocket* pSocket, const unsigned char *packe
+    849 (0x0351)  SendSystemMessage_d    0x840123  void User::DeleteRecipeBook(int nRecipeId)
+    852 (0x0354)  SendSystemMessage      0x83bca7  int User::SetRecipeStoreList(const unsigned char* packet)
+    852 (0x0354)  SendSystemMessage      0x83bceb  int User::SetRecipeStoreList(const unsigned char* packet)
+    852 (0x0354)  SendSystemMessage      0x83c15a  int User::SetRecipeStoreList(const unsigned char* packet)
+    853 (0x0355)  SendSystemMessage      0x868a99  bool RequestRecipeBookOpen(CSocket* pSocket, const unsigned char *packet)
+    853 (0x0355)  SendSystemMessage      0x868cee  bool RequestRecipeBookItemDelete(CSocket* pSocket, const unsigned char *packet
+    853 (0x0355)  SendSystemMessage      0x868f40  bool RequestRecipeBookItemInfo(CSocket* pSocket, const unsigned char *packet)
+    853 (0x0355)  SendSystemMessage      0x8691c8  bool RequestRecipeBookItemMake(CSocket* pSocket, const unsigned char *packet)
+    860 (0x035c)  SendSystemMessage      0x828e48  bool User::CanInstallBattleCamp()
+    861 (0x035d)  SendSystemMessage      0x4c0016  static bool CommManMemoPacket(CCommSocket *socket, const unsigned char *packet
+    861 (0x035d)  SendSystemMessage      0x56d1a1  static bool ReplyManMemo(CDBSocket *socket, const unsigned char *packet)
+    863 (0x035f)  SendSystemMessage      0x7b2211  void CSkillEffect_i_transmit_m_power::Instant(CCreature *pSkillUser, CObject *
+    864 (0x0360)  SendSystemMessage      0x7b21f2  void CSkillEffect_i_transmit_m_power::Instant(CCreature *pSkillUser, CObject *
+    865 (0x0361)  SendSystemMessage      0x7b21d3  void CSkillEffect_i_transmit_m_power::Instant(CCreature *pSkillUser, CObject *
+    866 (0x0362)  SendSystemMessage      0x7b225a  void CSkillEffect_i_transmit_m_power::Instant(CCreature *pSkillUser, CObject *
+    867 (0x0363)  SendSystemMessage      0x7b1e54  void CSkillEffect_i_remove_m_power::Instant(CCreature *pSkillUser, CObject *pT
+    868 (0x0364)  SendSystemMessage      0x7b2086  void CSkillEffect_i_transmit_m_power::Instant(CCreature *pSkillUser, CObject *
+    869 (0x0365)  SendSystemMessage      0x7b2067  void CSkillEffect_i_transmit_m_power::Instant(CCreature *pSkillUser, CObject *
+    870 (0x0366)  SendSystemMessage      0x7b2048  void CSkillEffect_i_transmit_m_power::Instant(CCreature *pSkillUser, CObject *
+    871 (0x0367)  SendSystemMessage      0x4fbaab  CCreature::UseItem()
+    871 (0x0367)  SendSystemMessage      0x7d0fa4  CSkillEffect_i_sowing::Instant()
+    871 (0x0367)  SendSystemMessage      0x7d1585  CSkillEffect_i_sowing::Instant()
+    872 (0x0368)  SendSystemMessage      0x4fbac5  CCreature::UseItem()
+    874 (0x036a)  SendSystemMessage      0x563171  ReplyPackageSendToTarget(CDBSocket *socket, const unsigned char *packet)
+    875 (0x036b)  SendSystemMessage      0x56312c  ReplyPackageSendToTarget(CDBSocket *socket, const unsigned char *packet)
+    876 (0x036c)  SendSystemMessage      0x5630e4  ReplyPackageSendToTarget(CDBSocket *socket, const unsigned char *packet)
+    877 (0x036d)  SendSystemMessage      0x56bf27  static bool ReplyEquipHenna(CDBSocket *socket, const unsigned char *packet)
+    878 (0x036e)  SendSystemMessage      0x56ce35  static bool ReplyUnequipHenna(CDBSocket *socket, const unsigned char *packet)
+    879 (0x036f)  SendSystemMessage      0x6572b0  bool CManor::SellSeed(User * pBuyer, int nCount, const unsigned char *packet)
+    879 (0x036f)  SendSystemMessage      0x6601b8  bool CManor::ProcureCrop(User * pSeller, int nItemServerId, int nItemClassId, 
+    879 (0x036f)  SendSystemMessage      0x6615e7  bool CManorPacketHandler::ProcureCropList(CSocket* pSocket, const unsigned cha
+    881 (0x0371)  SendSystemMessage      0x77a2c9  void CResidence::SetNextCropInfo(const unsigned char *pPacket)
+    881 (0x0371)  SendSystemMessage      0x77a42a  void CResidence::SetNextCropInfo(const unsigned char *pPacket)
+    881 (0x0371)  SendSystemMessage      0x77a63d  void CResidence::SetNextCropInfo(const unsigned char *pPacket)
+    881 (0x0371)  SendSystemMessage      0x77a921  void CResidence::SetNextCropInfo(const unsigned char *pPacket)
+    882 (0x0372)  SendSystemMessage      0x6e19f3  bool NpcSetNextSeedInfo(NpcSocket* pSocket, const unsigned char *pPacket)
+    883 (0x0373)  SendSystemMessage      0x6e1915  bool NpcSetNextSeedInfo(NpcSocket* pSocket, const unsigned char *pPacket)
+    883 (0x0373)  SendSystemMessage      0x6e1ad1  bool NpcSetNextSeedInfo(NpcSocket* pSocket, const unsigned char *pPacket)
+    883 (0x0373)  SendSystemMessage      0x6e2142  bool NpcSetNextProcureInfo(NpcSocket* pSocket, const unsigned char *pPacket)
+    883 (0x0373)  SendSystemMessage      0x77acc8  void CResidence::SetNextSeedInfo(const unsigned char *pPacket)
+    883 (0x0373)  SendSystemMessage      0x77ae23  void CResidence::SetNextSeedInfo(const unsigned char *pPacket)
+    883 (0x0373)  SendSystemMessage      0x77b11a  void CResidence::SetNextSeedInfo(const unsigned char *pPacket)
+    885 (0x0375)  SendSystemMessage      0x6e2220  bool NpcSetNextProcureInfo(NpcSocket* pSocket, const unsigned char *pPacket)
+    886 (0x0376)  SendSystemMessage      0x6e22fe  bool NpcSetNextProcureInfo(NpcSocket* pSocket, const unsigned char *pPacket)
+    887 (0x0377)  SendSystemMessage      0x6e23dc  bool NpcSetNextProcureInfo(NpcSocket* pSocket, const unsigned char *pPacket)
+    889 (0x0379)  SendSystemMessage      0x7d135a  CSkillEffect_i_sowing::Instant()
+    890 (0x037a)  SendSystemMessage      0x7d113a  CSkillEffect_i_sowing::Instant()
+    890 (0x037a)  SendSystemMessage      0x7d1533  CSkillEffect_i_sowing::Instant()
+    891 (0x037b)  SendSystemMessage      0x7cddae  bool CSkillOperateCondition_op_harvest::CanUse(CCreature *pSkillUser)
+    891 (0x037b)  SendSystemMessage      0x7cde6c  bool CSkillOperateCondition_op_harvest::CanUse(CCreature *pSkillUser)
+    891 (0x037b)  SendSystemMessage      0x7cded7  bool CSkillOperateCondition_op_harvest::CanUse(CCreature *pSkillUser)
+    891 (0x037b)  SendSystemMessage      0x7cdf08  bool CSkillOperateCondition_op_harvest::CanUse(CCreature *pSkillUser)
+    891 (0x037b)  SendSystemMessage      0x7d3a40  CSkillEffect_i_harvesting::Instant()
+    891 (0x037b)  SendSystemMessage      0x7d3ae5  CSkillEffect_i_harvesting::Instant()
+    891 (0x037b)  SendSystemMessage      0x7d3b33  CSkillEffect_i_harvesting::Instant()
+    891 (0x037b)  SendSystemMessage      0x7d3b63  CSkillEffect_i_harvesting::Instant()
+    892 (0x037c)  SendSystemMessage      0x7d3be4  CSkillEffect_i_harvesting::Instant()
+    893 (0x037d)  SendSystemMessage      0x7d4162  CSkillEffect_i_harvesting::Instant()
+    894 (0x037e)  SendSystemMessage_d    0x83c3ac  int User::SetRecipeStoreList(const unsigned char* packet)
+    895 (0x037f)  SendSystemMessage      0x83bb96  int User::SetRecipeStoreList(const unsigned char* packet)
+    896 (0x0380)  SendSystemMessage      0x83bc3e  int User::SetRecipeStoreList(const unsigned char* packet)
+    898 (0x0382)  SendSystemMessage      0x8449f5  bool User::VoteSociality(int nTargetUserServerId)
+    898 (0x0382)  SendSystemMessage      0x88313d  bool RequestVoteSociality(CSocket* pSocket, const unsigned char *packet)
+    899 (0x0383)  SendSystemMessage      0x807b6c  void User::EquipHenna(int nHennaId)
+    900 (0x0384)  SendSystemMessage      0x807c00  void User::EquipHenna(int nHennaId)
+    901 (0x0385)  SendSystemMessage      0x808698  void User::SendHennaUnequipInfo(int nHennaId)
+    901 (0x0385)  SendSystemMessage      0x808a38  void User::SendHennaUnequipInfo(int nHennaId)
+    902 (0x0386)  SendSystemMessage      0x87aa9d  
+    903 (0x0387)  SendSystemMessage      0x866fed  bool PetitionPacket(CSocket* pSocket, const unsigned char *packet)
+    932 (0x03a4)  SendSystemMessage      0x8180e6  
+    932 (0x03a4)  SendSystemMessage      0x818b39  User::Shout()
+    932 (0x03a4)  SendSystemMessage      0x819240  void User::Market(WCHAR* str)
+    932 (0x03a4)  SendSystemMessage      0x823b6a  void User::Harangue(const WCHAR *str)
+    935 (0x03a7)  SendSystemMessage      0x655b5c  void CManor::CalcNextManor()
+    937 (0x03a9)  SendSystemMessage      0x699b3c  bool CGeneralAction::OnStart()
+    937 (0x03a9)  SendSystemMessage      0x82c082  void User::RecipeStoreShowInfo(User * pUser, int nRecipeId, int nResult);
+    937 (0x03a9)  SendSystemMessage      0x82c537  void User::RecipeStoreBuy(const unsigned char* packet)
+    937 (0x03a9)  SendSystemMessage      0x830ae2  void User::PrivateStoreListReq(int nBuyerId)
+    938 (0x03aa)  SendSystemMessage      0x4b6ea9  bool CCommCli::CheckCommSvr(User *pUser, bool bCheck)
+    938 (0x03aa)  SendSystemMessage      0x4b6efa  bool CCommCli::CheckCommSvr(User *pUser, bool bCheck)
+    939 (0x03ab)  SendSystemMessage      0x82e0dc  User::RequestTrade()
+    940 (0x03ac)  SendSystemMessage_S    0x82d67f  User::Tell(int, WCHAR*)
+    940 (0x03ac)  SendSystemMessage_S    0x85d15c  bool AskJoinMPCC(CSocket* pSocket, const unsigned char *packet)
+    940 (0x03ac)  SendSystemMessage_S    0x87cf79  
+    940 (0x03ac)  SendSystemMessage_S    0x8891ee  
+    940 (0x03ac)  SendSystemMessage_S    0x88a14c  
+    940 (0x03ac)  SendSystemMessage_S    0x88be5b  bool FriendAddRequest(CSocket *socket, const WCHAR *sFriendName)
+    940 (0x03ac)  SendSystemMessage_S    0x88cf9d  bool JoinAlliancePacket(CSocket* pSocket, const unsigned char *packet)
+    958 (0x03be)  SendSystemMessage      0x86d09b  
+    958 (0x03be)  SendSystemMessage      0x86fd43  bool DestroyItem()
+    961 (0x03c1)  SendSystemMessage      0x881de7  bool RequestBlockPacket(CSocket* pSocket, const unsigned char *packet)
+    961 (0x03c1)  SendSystemMessage      0x886b01  
+    961 (0x03c1)  SendSystemMessage      0x888ef4  
+    961 (0x03c1)  SendSystemMessage      0x889d56  
+    961 (0x03c1)  SendSystemMessage      0x88cd24  bool JoinAlliancePacket(CSocket* pSocket, const unsigned char *packet)
+    962 (0x03c2)  SendSystemMessage      0x881e10  bool RequestBlockPacket(CSocket* pSocket, const unsigned char *packet)
+    972 (0x03cc)  SendSystemMessage      0x4fa444  CCreature::UseItem()
+    972 (0x03cc)  SendSystemMessage      0x4fa47e  CCreature::UseItem()
+    972 (0x03cc)  SendSystemMessage      0x6bc11f  CNPC::EquipItem()
+   1004 (0x03ec)  SendSystemMessage      0x41dcff  void CAgitHTML::SellActionReply(int nAuctionId, int nPrice, int nDay, WCHAR * 
+   1005 (0x03ed)  SendSystemMessage      0x41dd0f  void CAgitHTML::SellActionReply(int nAuctionId, int nPrice, int nDay, WCHAR * 
+   1005 (0x03ed)  SendSystemMessage      0x41e780  void CAgitHTML::AgitBidReply(int nId, int nPrice, int nSuccess, int nAgitBidFa
+   1005 (0x03ed)  SendSystemMessage      0x41e790  void CAgitHTML::AgitBidReply(int nId, int nPrice, int nSuccess, int nAgitBidFa
+   1006 (0x03ee)  SendSystemMessage      0x41e751  void CAgitHTML::AgitBidReply(int nId, int nPrice, int nSuccess, int nAgitBidFa
+   1030 (0x0406)  SendSystemMessage      0x88f502  bool RequestUserCommand(CSocket* pSocket, const unsigned char *packet)
+   1031 (0x0407)  SendSystemMessage      0x88f574  bool RequestUserCommand(CSocket* pSocket, const unsigned char *packet)
+   1032 (0x0408)  SendSystemMessage      0x88f565  bool RequestUserCommand(CSocket* pSocket, const unsigned char *packet)
+   1033 (0x0409)  SendSystemMessage      0x88f556  bool RequestUserCommand(CSocket* pSocket, const unsigned char *packet)
+   1034 (0x040a)  SendSystemMessage      0x88f547  bool RequestUserCommand(CSocket* pSocket, const unsigned char *packet)
+   1035 (0x040b)  SendSystemMessage      0x88f538  bool RequestUserCommand(CSocket* pSocket, const unsigned char *packet)
+   1036 (0x040c)  SendSystemMessage      0x6577da  bool CManor::SellSeed(User * pBuyer, int nCount, const unsigned char *packet)
+   1036 (0x040c)  SendSystemMessage      0x6603d7  bool CManor::ProcureCrop(User * pSeller, int nItemServerId, int nItemClassId, 
+   1036 (0x040c)  SendSystemMessage      0x86d1b9  
+   1036 (0x040c)  SendSystemMessage      0x87a9da  
+   1036 (0x040c)  SendSystemMessage      0x87e005  
+   1036 (0x040c)  SendSystemMessage      0x8a5e66  void CWareHouseDeposit::RequestEx()
+   1036 (0x040c)  SendSystemMessage      0x8a7694  void CWareHouseDeposit::Request()
+   1036 (0x040c)  SendSystemMessage      0x8ab7f4  void CWareHouseWithdraw::Request()
+   1036 (0x040c)  SendSystemMessage      0x8ac439  void CWareHouseWithdraw::RequestEx()
+   1041 (0x0411)  SendSystemMessage_d    0x655d7b  void CManor::SayNeedSeedMoney(User * pUser)
+   1042 (0x0412)  SendSystemMessage_d    0x655ebb  void CManor::SayNeedMoney(User * pUser)
+   1050 (0x041a)  SendSystemMessage      0x4b1160  void CClanBBSHTML::ClanBBSView( const unsigned char * packet)
+   1050 (0x041a)  SendSystemMessage      0x4b155d  int CheckClanOwner( User * pUser)
+   1050 (0x041a)  SendSystemMessage      0x4baaf8  int CCommCli::CheckClanOwner( User * pUser)
+   1053 (0x041d)  SendSystemMessage      0x7a3d22  bool CSkillOperateCondition_op_resurrection::CanUse(CCreature *pSkillUser, COb
+   1053 (0x041d)  SendSystemMessage      0x7a3d3f  bool CSkillOperateCondition_op_resurrection::CanUse(CCreature *pSkillUser, COb
+   1056 (0x0420)  SendSystemMessage      0x6d98c8  bool NpcMoveMoneyToResidenceBank(NpcSocket* pSocket, const unsigned char *pPac
+   1058 (0x0422)  SendSystemMessage_d    0x6581b8  void CManor::TransferManorData()
+   1059 (0x0423)  SendSystemMessage_d    0x6581ce  void CManor::TransferManorData()
+   1060 (0x0424)  SendSystemMessage_d    0x65819f  void CManor::TransferManorData()
+   1061 (0x0425)  SendSystemMessage      0x4fb7e7  CCreature::UseItem()
+   1065 (0x0429)  SendSystemMessage      0x8606cf  bool TradeStartPacket(CSocket* socket, const unsigned char *packet)
+   1065 (0x0429)  SendSystemMessage      0x862083  
+   1065 (0x0429)  SendSystemMessage      0x8623f9  
+   1065 (0x0429)  SendSystemMessage      0x86d0d6  
+   1065 (0x0429)  SendSystemMessage      0x86fd7f  bool DestroyItem()
+   1065 (0x0429)  SendSystemMessage      0x879060  bool RequestPackageSend(CSocket* pSocket, const unsigned char *packet)
+   1065 (0x0429)  SendSystemMessage      0x87a2ff  
+   1065 (0x0429)  SendSystemMessage      0x87c389  
+   1065 (0x0429)  SendSystemMessage      0x87cae1  
+   1065 (0x0429)  SendSystemMessage      0x87cbf5  
+   1065 (0x0429)  SendSystemMessage      0x87d612  
+   1065 (0x0429)  SendSystemMessage      0x896659  
+   1065 (0x0429)  SendSystemMessage      0x896983  
+   1065 (0x0429)  SendSystemMessage      0x896ce9  
+   1065 (0x0429)  SendSystemMessage      0x896f85  
+   1065 (0x0429)  SendSystemMessage      0x897252  
+   1065 (0x0429)  SendSystemMessage      0x89747a  
+   1065 (0x0429)  SendSystemMessage      0x8976e5  
+   1065 (0x0429)  SendSystemMessage      0x89794b  
+   1071 (0x042f)  SendSystemMessage      0x86e59d  
+   1071 (0x042f)  SendSystemMessage      0x86e647  
+   1071 (0x042f)  SendSystemMessage      0x86e6d6  
+   1071 (0x042f)  SendSystemMessage      0x86e78f  
+   1071 (0x042f)  SendSystemMessage      0x893833  
+   1071 (0x042f)  SendSystemMessage      0x8939b6  
+   1071 (0x042f)  SendSystemMessage      0x893aab  
+   1071 (0x042f)  SendSystemMessage      0x893c08  
+   1075 (0x0433)  SendSystemMessage      0x41e76c  void CAgitHTML::AgitBidReply(int nId, int nPrice, int nSuccess, int nAgitBidFa
+   1114 (0x045a)  SendSystemMessage      0x873e78  bool RequestJoinCastleSiegePacket(CSocket* pSocket, const unsigned char *packe
+   1116 (0x045c)  SendSystemMessage      0x86eacc  
+   1116 (0x045c)  SendSystemMessage      0x86eb27  
+   1116 (0x045c)  SendSystemMessage      0x86eb7d  
+   1117 (0x045d)  SendSystemMessage      0x87ece3  
+   1117 (0x045d)  SendSystemMessage      0x87ed68  
+   1124 (0x0464)  SendSystemMessage      0x771958  
+   1124 (0x0464)  SendSystemMessage      0x822128  void User::SendRecipeBookList(int nCommonRecipe)
+   1124 (0x0464)  SendSystemMessage      0x82b174  void User::SendRecipeInfo(int nRecipeId, int nResult)
+   1125 (0x0465)  SendSystemMessage      0x82cecc  bool User::RequestRecipeShopManageList(int nShopType)
+   1125 (0x0465)  SendSystemMessage      0x868a14  bool RequestRecipeBookOpen(CSocket* pSocket, const unsigned char *packet)
+   1125 (0x0465)  SendSystemMessage      0x868c54  bool RequestRecipeBookItemDelete(CSocket* pSocket, const unsigned char *packet
+   1125 (0x0465)  SendSystemMessage      0x868eb4  bool RequestRecipeBookItemInfo(CSocket* pSocket, const unsigned char *packet)
+   1125 (0x0465)  SendSystemMessage      0x869118  bool RequestRecipeBookItemMake(CSocket* pSocket, const unsigned char *packet)
+   1125 (0x0465)  SendSystemMessage      0x874cc4  bool RequestRecipeShopManageList(CSocket* pSocket, const unsigned char *packet
+   1125 (0x0465)  SendSystemMessage      0x8750ac  bool RequestRecipeShopSetMsg(CSocket* pSocket, const unsigned char *packet)
+   1125 (0x0465)  SendSystemMessage      0x87539c  bool RequestRecipeShopSetList(CSocket* pSocket, const unsigned char *packet)
+   1125 (0x0465)  SendSystemMessage      0x8822ac  bool RequestRecipeShopItemInfo(CSocket* pSocket, const unsigned char *packet)
+   1125 (0x0465)  SendSystemMessage      0x882780  bool RequestRecipeShopItemMake(CSocket* pSocket, const unsigned char *packet)
+   1125 (0x0465)  SendSystemMessage      0x882c1c  bool RequestRecipeShopSellList(CSocket* pSocket, const unsigned char *packet)
+   1128 (0x0468)  SendSystemMessage      0x6a5c81  ASYNCHRONOUS_SERIALIZE_IMPL1(CCreatureController, PrivateStore, int, nMode)
+   1129 (0x0469)  SendSystemMessage      0x6af31f  bool CMoveToTargetAction::OnStart()
+   1139 (0x0473)  SendSystemMessage      0x7ce605  bool CSkillOperateCondition_op_sweeper::CanUse(CCreature *pSkillUser)
+   1139 (0x0473)  SendSystemMessage      0x7ce68f  bool CSkillOperateCondition_op_sweeper::CanUse(CCreature *pSkillUser)
+   1143 (0x0477)  SendSystemMessage      0x50e09a  CCreature::TimerExpired()
+   1144 (0x0478)  SendSystemMessage      0x758268  CPetitionCli::NotifyUserChat(User *pUser, WCHAR * pwsMsg)
+   1144 (0x0478)  SendSystemMessage      0x758870  CPetitionCli::NotifyGmChat(User *pGM, WCHAR * pwsMsg)
+   1158 (0x0486)  SendSystemMessage      0x83564b  void User::GetOff(bool bIsForce)
+   1194 (0x04aa)  SendSystemMessage      0x837238  int User::DropCastleGuard(CItem* pItem, unsigned int nAmount)
+   1195 (0x04ab)  SendSystemMessage      0x83729d  int User::DropCastleGuard(CItem* pItem, unsigned int nAmount)
+   1195 (0x04ab)  SendSystemMessage      0x837715  int User::DropCastleGuard(CItem* pItem, unsigned int nAmount)
+   1196 (0x04ac)  SendSystemMessage      0x7a4804  bool CSkillOperateCondition_op_energy_max::CanUse(CCreature *pSkillUser, CObje
+   1202 (0x04b2)  SendSystemMessage_S    0x88f724  bool RequestUserCommand(CSocket* pSocket, const unsigned char *packet)
+   1202 (0x04b2)  SendSystemMessage_S    0x88f904  bool RequestUserCommand(CSocket* pSocket, const unsigned char *packet)
+   1202 (0x04b2)  SendSystemMessage_S    0x88faa4  bool RequestUserCommand(CSocket* pSocket, const unsigned char *packet)
+   1205 (0x04b5)  SendSystemMessage      0x5e531d  void ArchiveMailHtmlBuilder::SendHtml()
+   1227 (0x04cb)  SendSystemMessage_d    0x5e550e  void UnreadMailCountMsgSender::SendHtml()
+   1228 (0x04cc)  SendSystemMessage_S    0x5e740d  void ModifySendTempMailHtmlBuilder::SendHtml()
+   1228 (0x04cc)  SendSystemMessage_S    0x5e89cd  void SendMailHtmlBuilder::SendHtml()
+   1229 (0x04cd)  SendSystemMessage      0x5e739d  void ModifySendTempMailHtmlBuilder::SendHtml()
+   1229 (0x04cd)  SendSystemMessage      0x5e895d  void SendMailHtmlBuilder::SendHtml()
+   1229 (0x04cd)  SendSystemMessage      0x5eb7d7  void SendPledgeMailHandler::SendHtml()
+   1230 (0x04ce)  SendSystemMessage      0x5e73c3  void ModifySendTempMailHtmlBuilder::SendHtml()
+   1230 (0x04ce)  SendSystemMessage      0x5e8983  void SendMailHtmlBuilder::SendHtml()
+   1231 (0x04cf)  SendSystemMessage      0x5e6970  void SendMailHtmlBuilder::SendMsg()
+   1231 (0x04cf)  SendSystemMessage      0x5e6e00  void ModifySendTempMailHtmlBuilder::SendMsg()
+   1231 (0x04cf)  SendSystemMessage      0x5eaca5  void SendPledgeMailHandler::SendMsg()
+   1232 (0x04d0)  SendSystemMessage      0x5e7497  void ModifySendTempMailHtmlBuilder::SendHtml()
+   1232 (0x04d0)  SendSystemMessage      0x5e8a57  void SendMailHtmlBuilder::SendHtml()
+   1232 (0x04d0)  SendSystemMessage      0x5eb7b8  void SendPledgeMailHandler::SendHtml()
+   1233 (0x04d1)  SendSystemMessage      0x5e6aa8  void SendMailHtmlBuilder::SendMsg()
+   1233 (0x04d1)  SendSystemMessage      0x5e6f38  void ModifySendTempMailHtmlBuilder::SendMsg()
+   1233 (0x04d1)  SendSystemMessage      0x5ead78  void SendPledgeMailHandler::SendMsg()
+   1234 (0x04d2)  SendSystemMessage      0x5e3309  void SaveMailHtmlBuilder::SendHtml()
+   1238 (0x04d6)  SendSystemMessage      0x5e3365  void SaveMailHtmlBuilder::SendHtml()
+   1244 (0x04dc)  SendSystemMessage      0x8780a3  
+   1245 (0x04dd)  SendSystemMessage_d    0x878078  
+   1247 (0x04df)  SendSystemMessage      0x7cc75d  bool CSkillOperateCondition_consume_body::CanUse(CCreature *pSkillUser)
+   1248 (0x04e0)  SendSystemMessage      0x836033  void User::EatStrider(int n)
+   1249 (0x04e1)  SendSystemMessage      0x833f58  void User::RideWyvern( int WyvernClassID, int nLevel )
+   1255 (0x04e7)  SendSystemMessage      0x75a9ef  CPetitionCli::ReplyPetitionChatStart(int nPetitionId, short nErrorCode)
+   1255 (0x04e7)  SendSystemMessage      0x75b543  BYTE CPetitionCli::RequestPchatStart(int nPetitionId, const wchar_t *pwzGMChar
+   1280 (0x0500)  SendSystemMessage      0x7a885b  
+   1280 (0x0500)  SendSystemMessage      0x7a90a2  CSkillEffect_i_m_attack::Instant()
+   1280 (0x0500)  SendSystemMessage      0x7a990b  CSkillEffect_i_m_attack_by_hp::Instant()
+   1280 (0x0500)  SendSystemMessage      0x7aa17c  CSkillEffect_i_m_attack_by_dist::Instant()
+   1280 (0x0500)  SendSystemMessage      0x7aff06  CSkillEffect_i_death_link::Instant()
+   1280 (0x0500)  SendSystemMessage      0x7b277f  void CSkillEffect_i_m_attack_over_hit::Instant(CCreature *pSkillUser, CObject 
+   1285 (0x0505)  SendSystemMessage      0x87e39b  
+   1301 (0x0515)  SendSystemMessage      0x893338  
+   1302 (0x0516)  SendSystemMessage      0x89340c  
+   1303 (0x0517)  SendSystemMessage      0x893311  
+   1303 (0x0517)  SendSystemMessage      0x8933e5  
+   1328 (0x0530)  SendSystemMessage      0x7a3ca5  bool CSkillOperateCondition_op_resurrection::CanUse(CCreature *pSkillUser, COb
+   1328 (0x0530)  SendSystemMessage      0x7a3cc2  bool CSkillOperateCondition_op_resurrection::CanUse(CCreature *pSkillUser, COb
+   1329 (0x0531)  SendSystemMessage      0x82d0db  bool User::RequestRecipeShopManageList(int nShopType)
+   1329 (0x0531)  SendSystemMessage      0x837df0  User::IconAction()
+   1329 (0x0531)  SendSystemMessage      0x870aa0  bool PrivateStoreManage(CSocket* socket, const unsigned char *packet)
+   1329 (0x0531)  SendSystemMessage      0x870e30  bool PrivateStoreListSet(CSocket* socket, const unsigned char *packet)
+   1329 (0x0531)  SendSystemMessage      0x873099  bool PrivateStoreBuyManage(CSocket* pSocket, const unsigned char *packet)
+   1329 (0x0531)  SendSystemMessage      0x873427  bool PrivateStoreBuyListSet(CSocket* pSocket, const unsigned char *packet)
+   1329 (0x0531)  SendSystemMessage      0x874eab  bool RequestRecipeShopManageList(CSocket* pSocket, const unsigned char *packet
+   1329 (0x0531)  SendSystemMessage      0x875541  bool RequestRecipeShopSetList(CSocket* pSocket, const unsigned char *packet)
+   1331 (0x0533)  SendSystemMessage      0x46a5c9  bool BuilderCmd_ps_start (CSocket *pSocket, User* pUser, WCHAR* pBuf)
+   1332 (0x0534)  SendSystemMessage      0x86cbb1  
+   1332 (0x0534)  SendSystemMessage      0x8722c1  bool PetUseItemPacket(CSocket* socket, const unsigned char *packet)
+   1367 (0x0557)  SendSystemMessage      0x6515b1  bool TimeAttackBoard::AddRecord(int nRoomNo, SSQPart::type nPartType, int nPar
+   1368 (0x0558)  SendSystemMessage      0x80a835  void User::ShowPreview(int nTotalCount, int arItemList[200])
+   1368 (0x0558)  SendSystemMessage      0x80a882  void User::ShowPreview(int nTotalCount, int arItemList[200])
+   1368 (0x0558)  SendSystemMessage      0x80a8cf  void User::ShowPreview(int nTotalCount, int arItemList[200])
+   1368 (0x0558)  SendSystemMessage      0x80a91c  void User::ShowPreview(int nTotalCount, int arItemList[200])
+   1368 (0x0558)  SendSystemMessage      0x80a969  void User::ShowPreview(int nTotalCount, int arItemList[200])
+   1368 (0x0558)  SendSystemMessage      0x80a9b6  void User::ShowPreview(int nTotalCount, int arItemList[200])
+   1368 (0x0558)  SendSystemMessage      0x80aa03  void User::ShowPreview(int nTotalCount, int arItemList[200])
+   1368 (0x0558)  SendSystemMessage      0x80aa50  void User::ShowPreview(int nTotalCount, int arItemList[200])
+   1370 (0x055a)  SendSystemMessage_S    0x5e7459  void ModifySendTempMailHtmlBuilder::SendHtml()
+   1370 (0x055a)  SendSystemMessage_S    0x5e8a19  void SendMailHtmlBuilder::SendHtml()
+   1385 (0x0569)  SendSystemMessage      0x8356b1  void User::GetOff(bool bIsForce)
+   1386 (0x056a)  SendSystemMessage      0x46a899  bool BuilderCmd_char_stop (CSocket *pSocket, User* pUser, WCHAR* pBuf)
+   1386 (0x056a)  SendSystemMessage      0x495489  bool BuilderCmd_party_stop (CSocket *pSocket, User* pUser, WCHAR* pBuf)
+   1399 (0x0577)  SendSystemMessage      0x85bc22  bool ReplyHandOverPartyMaster(CSocket* socket, const unsigned char *packet)
+   1400 (0x0578)  SendSystemMessage      0x85bd9c  bool ReplyHandOverPartyMaster(CSocket* socket, const unsigned char *packet)
+   1401 (0x0579)  SendSystemMessage      0x85bdfc  bool ReplyHandOverPartyMaster(CSocket* socket, const unsigned char *packet)
+   1402 (0x057a)  SendSystemMessage      0x85bf19  bool ReplyHandOverPartyMaster(CSocket* socket, const unsigned char *packet)
+   1403 (0x057b)  SendSystemMessage      0x85bf7f  bool ReplyHandOverPartyMaster(CSocket* socket, const unsigned char *packet)
+   1404 (0x057c)  SendSystemMessage      0x82c6f0  void User::RecipeStoreBuy(const unsigned char* packet)
+   1410 (0x0582)  SendSystemMessage      0x588375  static bool AuthRequestKickAccount(CDBSocket *socket, const unsigned char *pac
+   1412 (0x0584)  SendSystemMessage_d    0x877d85  
+   1437 (0x059d)  SendSystemMessage      0x4fb730  CCreature::UseItem()
+   1439 (0x059f)  SendSystemMessage      0x79f694  void CSkillEnchant::SkillEnchant(User *pUser, CUserSocket *pUserSocket, int nS
+   1443 (0x05a3)  SendSystemMessage      0x79e0b1  bool CSkillEnchantChecker::CheckLearnable(CUserSocket *pUserSocket, const Skil
+   1444 (0x05a4)  SendSystemMessage      0x79e0e9  bool CSkillEnchantChecker::CheckLearnable(CUserSocket *pUserSocket, const Skil
+   1447 (0x05a7)  SendSystemMessage      0x6a45f6  void CCreatureController::DoFirstAction()
+   1448 (0x05a8)  SendSystemMessage      0x6a4684  void CCreatureController::DoFirstAction()
+   1449 (0x05a9)  SendSystemMessage      0x5bfab6  ASYNCHRONOUS_SERIALIZE_IMPL1(CFishingController, AsyncTimerExpired, int, id)
+   1450 (0x05aa)  SendSystemMessage      0x5bf7c3  ASYNCHRONOUS_SERIALIZE_IMPL1(CFishingController, AsyncTimerExpired, int, id)
+   1451 (0x05ab)  SendSystemMessage      0x5bed1d  ASYNCHRONOUS_SERIALIZE_IMPL1(CFishingController, DoPumpingAndReeling, bool, bI
+   1451 (0x05ab)  SendSystemMessage      0x5bf929  ASYNCHRONOUS_SERIALIZE_IMPL1(CFishingController, AsyncTimerExpired, int, id)
+   1452 (0x05ac)  SendSystemMessage      0x5bf6cf  ASYNCHRONOUS_SERIALIZE_IMPL1(CFishingController, AsyncTimerExpired, int, id)
+   1453 (0x05ad)  SendSystemMessage      0x5bfcaa  bool CFishingController::CheckFishingCondition()
+   1454 (0x05ae)  SendSystemMessage      0x5bfd15  bool CFishingController::CheckFishingCondition()
+   1455 (0x05af)  SendSystemMessage      0x5bfd65  bool CFishingController::CheckFishingCondition()
+   1456 (0x05b0)  SendSystemMessage      0x5bfdb7  bool CFishingController::CheckFishingCondition()
+   1457 (0x05b1)  SendSystemMessage      0x5bffe1  bool CFishingController::CheckFishingCondition()
+   1457 (0x05b1)  SendSystemMessage      0x5c0073  bool CFishingController::CheckFishingCondition()
+   1457 (0x05b1)  SendSystemMessage      0x5c00d2  bool CFishingController::CheckFishingCondition()
+   1458 (0x05b2)  SendSystemMessage      0x5c0a9a  bool CFishingController::CheckFishingCondition()
+   1459 (0x05b3)  SendSystemMessage      0x5c0826  bool CFishingController::CheckFishingCondition()
+   1460 (0x05b4)  SendSystemMessage      0x5be93a  bool CFishingController::EndFishing()
+   1462 (0x05b6)  SendSystemMessage      0x5bc2c9  bool CFishingController::CheckFishingPumpingCondition()
+   1463 (0x05b7)  SendSystemMessage      0x5bc459  bool CFishingController::CheckFishingReelingCondition()
+   1464 (0x05b8)  SendSystemMessage      0x5beaef  ASYNCHRONOUS_SERIALIZE_IMPL1(CFishingController, DoPumpingAndReeling, bool, bI
+   1469 (0x05bd)  SendSystemMessage      0x5bf1ea  ASYNCHRONOUS_SERIALIZE_IMPL1(CFishingController, DoPumpingAndReeling, bool, bI
+   1470 (0x05be)  SendSystemMessage      0x80e5d5  User::UseItem(CItem*)
+   1470 (0x05be)  SendSystemMessage      0x86042c  
+   1470 (0x05be)  SendSystemMessage      0x86d114  
+   1470 (0x05be)  SendSystemMessage      0x86fdc2  bool DestroyItem()
+   1470 (0x05be)  SendSystemMessage      0x879d4e  
+   1471 (0x05bf)  SendSystemMessage      0x861070  
+   1471 (0x05bf)  SendSystemMessage      0x86d6e4  
+   1471 (0x05bf)  SendSystemMessage      0x8708b4  bool PrivateStoreManage(CSocket* socket, const unsigned char *packet)
+   1471 (0x05bf)  SendSystemMessage      0x872ee7  bool PrivateStoreBuyManage(CSocket* pSocket, const unsigned char *packet)
+   1471 (0x05bf)  SendSystemMessage      0x87cb4e  
+   1472 (0x05c0)  SendSystemMessage      0x6a12ef  bool CAttackAction::OnStart()
+   1479 (0x05c7)  SendSystemMessage      0x4fadf7  CCreature::UseItem()
+   1493 (0x05d5)  SendSystemMessage      0x6fe649  bool COlympiadField::SummonUser()
+   1493 (0x05d5)  SendSystemMessage      0x6fe871  bool COlympiadField::SummonUser()
+   1493 (0x05d5)  SendSystemMessage      0x7001e9  void COlympiadField::StatusPrepareMatch()
+   1493 (0x05d5)  SendSystemMessage      0x700204  void COlympiadField::StatusPrepareMatch()
+   1494 (0x05d6)  SendSystemMessage      0x6fe6fb  bool COlympiadField::SummonUser()
+   1494 (0x05d6)  SendSystemMessage      0x6fe923  bool COlympiadField::SummonUser()
+   1500 (0x05dc)  SendSystemMessage      0x6fe7f7  bool COlympiadField::SummonUser()
+   1500 (0x05dc)  SendSystemMessage      0x6fea1f  bool COlympiadField::SummonUser()
+   1500 (0x05dc)  SendSystemMessage      0x70cc7a  bool COlympiadEntry::AddEntry(int nUserServerId, bool bClassFree)
+   1501 (0x05dd)  SendSystemMessage      0x70cce4  bool COlympiadEntry::AddEntry(int nUserServerId, bool bClassFree)
+   1502 (0x05de)  SendSystemMessage      0x70d1f7  bool COlympiadEntry::AddEntry(int nUserServerId, bool bClassFree)
+   1503 (0x05df)  SendSystemMessage      0x70e963  void COlympiadFuncHandler::AddOlympiad()
+   1504 (0x05e0)  SendSystemMessage      0x70eb33  void COlympiadFuncHandler::AddClassFreeOlympiad()
+   1505 (0x05e1)  SendSystemMessage      0x70a9f0  void COlympiadFuncHandler::RemoveOlympiad()
+   1506 (0x05e2)  SendSystemMessage      0x70aa48  void COlympiadFuncHandler::RemoveOlympiad()
+   1507 (0x05e3)  SendSystemMessage      0x879e4a  
+   1508 (0x05e4)  SendSystemMessage      0x4f9e76  CCreature::UseItem()
+   1509 (0x05e5)  SendSystemMessage      0x87b181  
+   1509 (0x05e5)  SendSystemMessage      0x88f21b  bool RequestUserCommand(CSocket* pSocket, const unsigned char *packet)
+   1509 (0x05e5)  SendSystemMessage      0x88f2e5  bool RequestUserCommand(CSocket* pSocket, const unsigned char *packet)
+   1512 (0x05e8)  SendSystemMessage      0x7a3e47  bool CSkillOperateCondition_op_resurrection::CanUse(CCreature *pSkillUser, COb
+   1513 (0x05e9)  SendSystemMessage      0x7ab761  CSkillEffect_i_resurrection::Instant()
+   1514 (0x05ea)  SendSystemMessage      0x7a3e8d  bool CSkillOperateCondition_op_resurrection::CanUse(CCreature *pSkillUser, COb
+   1514 (0x05ea)  SendSystemMessage      0x7a3eaa  bool CSkillOperateCondition_op_resurrection::CanUse(CCreature *pSkillUser, COb
+   1514 (0x05ea)  SendSystemMessage      0x7ab6ec  CSkillEffect_i_resurrection::Instant()
+   1515 (0x05eb)  SendSystemMessage      0x7a3e2a  bool CSkillOperateCondition_op_resurrection::CanUse(CCreature *pSkillUser, COb
+   1515 (0x05eb)  SendSystemMessage      0x7ab69f  CSkillEffect_i_resurrection::Instant()
+   1516 (0x05ec)  SendSystemMessage      0x4fba5c  CCreature::UseItem()
+   1516 (0x05ec)  SendSystemMessage      0x7d0f3d  CSkillEffect_i_sowing::Instant()
+   1517 (0x05ed)  SendSystemMessage      0x62908e  CItem::EnchantItem(...)
+   1518 (0x05ee)  SendSystemMessage      0x825959  User::EquipItem()
+   1519 (0x05ef)  SendSystemMessage      0x7519a7  bool CPet::Die(CCreature* pEnemy)
+   1520 (0x05f0)  SendSystemMessage      0x74d349  bool CSummon::Die(CCreature* pEnemy)
+   1521 (0x05f1)  SendSystemMessage      0x6dc631  bool NpcKillMe(NpcSocket* pSocket, const unsigned char *pPacket)
+   1522 (0x05f2)  SendSystemMessage      0x50e4a7  CCreature::TimerExpired()
+   1523 (0x05f3)  SendSystemMessage      0x86332e  
+   1556 (0x0614)  SendSystemMessage      0x5f45e0  void SetPledgeAnnounceHtmlHandler::SendHtml()
+   1562 (0x061a)  SendSystemMessage_S    0x5a66e3  void DxDeclareWar::DoServerJob()
+   1563 (0x061b)  SendSystemMessage_S    0x884ea8  bool StartPledgeWarPacket(CSocket* pSocket, const unsigned char *packet)
+   1563 (0x061b)  SendSystemMessage      0x884f73  bool StartPledgeWarPacket(CSocket* pSocket, const unsigned char *packet)
+   1564 (0x061c)  SendSystemMessage      0x885177  bool StartPledgeWarPacket(CSocket* pSocket, const unsigned char *packet)
+   1565 (0x061d)  SendSystemMessage      0x884bc1  bool StartPledgeWarPacket(CSocket* pSocket, const unsigned char *packet)
+   1567 (0x061f)  SendSystemMessage_S    0x5a6d13  void DxCancelWar::DoServerJob()
+   1569 (0x0621)  SendSystemMessage      0x884d1e  bool StartPledgeWarPacket(CSocket* pSocket, const unsigned char *packet)
+   1570 (0x0622)  SendSystemMessage      0x884fd4  bool StartPledgeWarPacket(CSocket* pSocket, const unsigned char *packet)
+   1571 (0x0623)  SendSystemMessage      0x88f650  bool RequestUserCommand(CSocket* pSocket, const unsigned char *packet)
+   1572 (0x0624)  SendSystemMessage      0x88f826  bool RequestUserCommand(CSocket* pSocket, const unsigned char *packet)
+   1573 (0x0625)  SendSystemMessage      0x88f60b  bool RequestUserCommand(CSocket* pSocket, const unsigned char *packet)
+   1574 (0x0626)  SendSystemMessage      0x88f7e1  bool RequestUserCommand(CSocket* pSocket, const unsigned char *packet)
+   1575 (0x0627)  SendSystemMessage      0x68ddc6  void CMultiPartyCommandChannelManager::Open(CUserSP openUser)
+   1578 (0x062a)  SendSystemMessage      0x8259a1  User::EquipItem()
+   1580 (0x062c)  SendSystemMessage      0x68dd66  void CMultiPartyCommandChannelManager::Open(CUserSP openUser)
+   1584 (0x0630)  SendSystemMessage_S    0x6899ca  void CMultiPartyCommandChannelManager::Oust(CUserSP channelOwner, CUserSP targ
+   1587 (0x0633)  SendSystemMessage_S    0x68a2de  void CMultiPartyCommandChannelManager::WithdrawInternal(CParty* withdrawedPart
+   1592 (0x0638)  SendSystemMessage      0x85d45e  bool AskJoinMPCC(CSocket* pSocket, const unsigned char *packet)
+   1593 (0x0639)  SendSystemMessage      0x85d6a0  bool AskJoinMPCC(CSocket* pSocket, const unsigned char *packet)
+   1594 (0x063a)  SendSystemMessage_S    0x85d505  bool AskJoinMPCC(CSocket* pSocket, const unsigned char *packet)
+   1599 (0x063f)  SendSystemMessage      0x8958c5  
+   1604 (0x0644)  SendSystemMessage      0x4f115d  CCreature::SkillAction()
+   1608 (0x0648)  SendSystemMessage      0x6612b2  bool CManorPacketHandler::ProcureCropList(CSocket* pSocket, const unsigned cha
+   1609 (0x0649)  SendSystemMessage      0x884caf  bool StartPledgeWarPacket(CSocket* pSocket, const unsigned char *packet)
+   1610 (0x064a)  SendSystemMessage      0x884c29  bool StartPledgeWarPacket(CSocket* pSocket, const unsigned char *packet)
+   1612 (0x064c)  SendSystemMessage      0x88f9d3  bool RequestUserCommand(CSocket* pSocket, const unsigned char *packet)
+   1613 (0x064d)  SendSystemMessage      0x88f9c1  bool RequestUserCommand(CSocket* pSocket, const unsigned char *packet)
+   1614 (0x064e)  SendSystemMessage      0x68d7a3  void CMultiPartyCommandChannelManager::Open(CUserSP openUser)
+   1617 (0x0651)  SendSystemMessage      0x68c91b  void CMultiPartyCommandChannelManager::Command(CUserSP commander, WCHAR* msg)
+   1617 (0x0651)  SendSystemMessage      0x68cc02  void CMultiPartyCommandChannelManager::InterPartyMasterChat(CUserSP partyMaste
+   1638 (0x0666)  SendSystemMessage      0x5bf225  ASYNCHRONOUS_SERIALIZE_IMPL1(CFishingController, DoPumpingAndReeling, bool, bI
+   1648 (0x0670)  SendSystemMessage      0x4e2273  
+   1648 (0x0670)  SendSystemMessage      0x4e2772  void CCreature::AreaCheckForEveryTick(CGeoZone *pZone, CGeoSector *pSector)
+   1649 (0x0671)  SendSystemMessage      0x4e22f0  
+   1649 (0x0671)  SendSystemMessage      0x80dbc2  void User::SendLogout()
+   1649 (0x0671)  SendSystemMessage      0x813703  void User::ObserverEnd()
+   1651 (0x0673)  SendSystemMessage      0x70cc09  bool COlympiadEntry::AddEntry(int nUserServerId, bool bClassFree)
+   1667 (0x0683)  SendSystemMessage      0x7b74f8  
+   1668 (0x0684)  SendSystemMessage      0x7b7525  
+   1670 (0x0686)  SendSystemMessage_d    0x5bec9f  ASYNCHRONOUS_SERIALIZE_IMPL1(CFishingController, DoPumpingAndReeling, bool, bI
+   1670 (0x0686)  SendSystemMessage_d    0x5becc5  ASYNCHRONOUS_SERIALIZE_IMPL1(CFishingController, DoPumpingAndReeling, bool, bI
+   1674 (0x068a)  SendSystemMessage      0x88fd80  bool RequestUserCommand(CSocket* pSocket, const unsigned char *packet)
+   1675 (0x068b)  SendSystemMessage      0x659f4a  bool CManorPacketHandler::SetSeed(CSocket* pSocket, const unsigned char *packe
+   1675 (0x068b)  SendSystemMessage      0x65a962  bool CManorPacketHandler::SetCrop(CSocket* pSocket, const unsigned char *packe
+   1676 (0x068c)  SendSystemMessage      0x85a4ae  bool AutoSoulshotEXPacket(CSocket* socket, const unsigned char *packet)
+   1677 (0x068d)  SendSystemMessage      0x8854f0  bool StopPledgeWarPacket(CSocket* pSocket, const unsigned char *packet)
+   1678 (0x068e)  SendSystemMessage_S    0x88548c  bool StopPledgeWarPacket(CSocket* pSocket, const unsigned char *packet)
+   1680 (0x0690)  SendSystemMessage_S    0x85da6a  bool AcceptJoinMPCC(CSocket* pSocket, const unsigned char *packet)
+   1681 (0x0691)  SendSystemMessage_S    0x775365  void CReplyChecker::TimerExpired(int id)
+   1684 (0x0694)  SendSystemMessage      0x885122  bool StartPledgeWarPacket(CSocket* pSocket, const unsigned char *packet)
+   1685 (0x0695)  SendSystemMessage      0x815dfb  bool User::CanEquip(CItem* item)
+   1686 (0x0696)  SendSystemMessage      0x59b343  bool CDoor::GotDamageBy(CCreature* pEnemy)
+   1687 (0x0697)  SendSystemMessage      0x845853  User::TimerExpired()
+   1687 (0x0697)  SendSystemMessage      0x845a19  User::TimerExpired()
+   1688 (0x0698)  SendSystemMessage      0x86cc3b  
+   1688 (0x0698)  SendSystemMessage      0x86cc73  
+   1689 (0x0699)  SendSystemMessage      0x70cfa6  bool COlympiadEntry::AddEntry(int nUserServerId, bool bClassFree)
+   1690 (0x069a)  SendSystemMessage      0x70cf4f  bool COlympiadEntry::AddEntry(int nUserServerId, bool bClassFree)
+   1691 (0x069b)  SendSystemMessage      0x6fe798  bool COlympiadField::SummonUser()
+   1691 (0x069b)  SendSystemMessage      0x6fe9c0  bool COlympiadField::SummonUser()
+   1693 (0x069d)  SendSystemMessage      0x70313b  void COlympiadField::AddObserver(int nUserServerId)
+   1694 (0x069e)  SendSystemMessage      0x76c832  void CPledge::SendWarReport(CUserSocket *pSocket)
+   1694 (0x069e)  SendSystemMessage      0x88fb22  bool RequestUserCommand(CSocket* pSocket, const unsigned char *packet)
+   1694 (0x069e)  SendSystemMessage      0x88fb34  bool RequestUserCommand(CSocket* pSocket, const unsigned char *packet)
+   1696 (0x06a0)  SendSystemMessage_d    0x878279  
+   1697 (0x06a1)  SendSystemMessage_d    0x57a2fb  static bool GetLoginAnnouncePacket(CDBSocket *socket, const unsigned char *pac
+   1697 (0x06a1)  SendSystemMessage_d    0x87824d  
+   1698 (0x06a2)  SendSystemMessage_d    0x57a257  static bool GetLoginAnnouncePacket(CDBSocket *socket, const unsigned char *pac
+   1698 (0x06a2)  SendSystemMessage_d    0x878215  

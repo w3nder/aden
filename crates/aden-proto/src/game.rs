@@ -988,6 +988,17 @@ pub fn status_update(object_id: i32, pairs: &[(i32, i32)]) -> Vec<u8> {
     w.into_bytes()
 }
 
+/// Confirmado no binario, nao chutado. CSkillAction2::OnStart (L2Server.exe
+/// 0x6b28f0..0x6b7008) compara em 0x6b3678 o MP corrente `[chardata + 0x190]` contra o
+/// custo `[skillinfo + 0x68][+0x20]`; quando o MP e menor, 0x6b36aa liga a flag que em
+/// 0x6b381d manda `SendSystemMessage(0x18)` pelo helper de 0x410920.
+pub const SYS_NOT_ENOUGH_MP: i32 = 24;
+
+/// CSkillEffect_i_m_attack::Instant manda esta em 0x7a9096 quando o critico magico
+/// passa, junto com i_m_attack_by_hp, i_m_attack_by_dist, i_m_attack_over_hit e
+/// i_death_link.
+pub const SYS_MAGIC_CRITICAL: i32 = 1280;
+
 pub fn system_message(id: i32, params: i32) -> Vec<u8> {
     let mut w = Writer::new();
     w.write_c(S_SYSTEM_MESSAGE);

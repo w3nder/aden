@@ -20,6 +20,17 @@ pub const ATTACK_TIME_CONSTANT: f64 = 500.0;
 /// resistencia ao elemento e de um alvo que nao e jogador.
 pub const ATTRIBUTE_NEUTRAL: f64 = 1.0;
 pub const PVP_RATE_NEUTRAL: f64 = 1.0;
+/// As taxas de cura do lancador ([caster + 0xbe0]) e do alvo ([alvo + 0x978]) vem de
+/// atributos que eu ainda nao portei; neutras elas valem 1.0.
+pub const HEAL_RATE_NEUTRAL: f64 = 1.0;
+
+#[derive(Debug, Clone, Default)]
+struct Outcome {
+    damage: f64,
+    hp: f64,
+    mp: f64,
+    skipped: Vec<String>,
+}
 pub const NO_SPEED_ATTACK_TIME: f64 = 1.8;
 pub const NPC_VIEW_RANGE: i32 = 3072;
 
@@ -1155,34 +1166,57 @@ impl Channel {
         let Some((char_id, computed, _, _)) = self.attacker_of(socket_id) else {
             return;
         };
+        let on_self = matches!(skill.target_type.as_str(), "self" | "my_party" | "none");
         let object_id = self.world.target_of(socket_id);
-        if object_id == 0 {
+        if !on_self && object_id == 0 {
             log::info!("socket {socket_id}: {:?} sem alvo", skill.name);
             let _ = mailbox.send(Outbound::Packet(game::action_failed()));
             return;
         }
-        let Some(npc) = self.world.npc(object_id) else {
-            let _ = mailbox.send(Outbound::Packet(game::action_failed()));
-            return;
-        };
-        let Some(template) = self.creation.npcs.get(&npc.name).cloned() else {
-            return;
-        };
-        if !template.can_be_attacked || !npc.alive() {
-            let _ = mailbox.send(Outbound::Packet(game::action_failed()));
-            return;
+        if let Some(v) = self.world.vitals_of(socket_id) {
+            if f64::from(skill.mp_consume2) > v.mp {
+                log::info!(
+                    "socket {socket_id}: {:?} pede {} de mp e tem {:.0}",
+                    skill.name,
+                    skill.mp_consume2,
+                    v.mp
+                );
+                let _ = mailbox.send(Outbound::Packet(game::system_message(
+                    game::SYS_NOT_ENOUGH_MP,
+                    0,
+                )));
+                let _ = mailbox.send(Outbound::Packet(game::action_failed()));
+                return;
+            }
         }
-        let from = self.position_of(socket_id).unwrap_or([npc.x, npc.y, npc.z]);
-        let distance = (f64::from(from[0] - npc.x).powi(2) + f64::from(from[1] - npc.y).powi(2))
+        let from = self.position_of(socket_id).unwrap_or([0, 0, 0]);
+        let mut target_npc = None;
+        let mut distance = 0.0f64;
+        if !on_self {
+            let Some(npc) = self.world.npc(object_id) else {
+                let _ = mailbox.send(Outbound::Packet(game::action_failed()));
+                return;
+            };
+            let Some(template) = self.creation.npcs.get(&npc.name).cloned() else {
+                return;
+            };
+            if !template.can_be_attacked || !npc.alive() {
+                let _ = mailbox.send(Outbound::Packet(game::action_failed()));
+                return;
+            }
+            distance = (f64::from(from[0] - npc.x).powi(2)
+                + f64::from(from[1] - npc.y).powi(2))
             .sqrt();
-        if distance > f64::from(skill.cast_range) {
-            log::info!(
-                "socket {socket_id}: {:?} alcanca {} e o alvo esta a {distance:.0}",
-                skill.name,
-                skill.cast_range
-            );
-            let _ = mailbox.send(Outbound::Packet(game::action_failed()));
-            return;
+            if distance > f64::from(skill.cast_range) {
+                log::info!(
+                    "socket {socket_id}: {:?} alcanca {} e o alvo esta a {distance:.0}",
+                    skill.name,
+                    skill.cast_range
+                );
+                let _ = mailbox.send(Outbound::Packet(game::action_failed()));
+                return;
+            }
+            target_npc = Some(template);
         }
         let (hit_time, reuse_delay) = self.cast_time(&skill, computed.m_use_speed);
         log::info!(
@@ -1206,44 +1240,75 @@ impl Channel {
             game::GAUGE_BLUE,
             hit_time,
         )));
-        let power = skill
-            .effect("i_m_attack")
-            .and_then(|e| e.number(0))
-            .unwrap_or(0.0);
-        if power == 0.0 {
-            log::info!(
-                "socket {socket_id}: {:?} tem efeito {:?}, que eu ainda nao apliquei",
-                skill.name,
-                skill.effects.iter().map(|e| e.name.clone()).collect::<Vec<_>>()
-            );
-            return;
+        if skill.mp_consume2 > 0 {
+            if self
+                .world
+                .change_vitals(socket_id, 0.0, -f64::from(skill.mp_consume2), 0.0)
+                .is_some()
+            {
+                self.send_vitals(socket_id);
+            }
         }
-        let base = aden_game::magic::damage(
-            computed.m_attack,
-            template.base_magic_defend,
-            power,
-            ATTRIBUTE_NEUTRAL,
-        );
-        let damage = aden_game::magic::apply(
-            base,
-            aden_game::magic::Resist::None,
-            false,
-            PVP_RATE_NEUTRAL,
-        );
-        log::info!(
-            "socket {socket_id}: {:?} M.Atk {:.0} contra M.Def {:.0} power {power} = {damage:.0}",
-            skill.name,
-            computed.m_attack,
-            template.base_magic_defend
-        );
-        let hit = combat::Hit {
-            damage: damage.round() as i32,
-            critical: false,
-            shield: false,
-            miss: false,
-        };
+
+        let vitals = self.world.vitals_of(socket_id).unwrap_or_default();
+        let mut outcome = Outcome::default();
+        for effect in &skill.effects {
+            let power = effect.number(0).unwrap_or(0.0);
+            match effect.name.as_str() {
+                "i_m_attack" => {
+                    let m_def = target_npc
+                        .as_ref()
+                        .map(|t| t.base_magic_defend)
+                        .unwrap_or(0.0);
+                    let base = aden_game::magic::damage(
+                        computed.m_attack,
+                        m_def,
+                        power,
+                        ATTRIBUTE_NEUTRAL,
+                    );
+                    outcome.damage += aden_game::magic::apply(
+                        base,
+                        aden_game::magic::Resist::None,
+                        false,
+                        PVP_RATE_NEUTRAL,
+                    );
+                    log::info!(
+                        "socket {socket_id}: i_m_attack M.Atk {:.0} contra M.Def {m_def:.0} power {power} = {:.0}",
+                        computed.m_attack,
+                        outcome.damage
+                    );
+                }
+                "i_heal" => {
+                    outcome.hp += aden_game::magic::heal(
+                        computed.m_attack,
+                        0.0,
+                        power,
+                        HEAL_RATE_NEUTRAL,
+                        HEAL_RATE_NEUTRAL,
+                    );
+                }
+                "i_hp" | "i_hp_self" => outcome.hp += aden_game::magic::flat(power),
+                "i_mp" | "i_mp_self" => outcome.mp += aden_game::magic::flat(power),
+                "i_hp_per_max" => {
+                    outcome.hp += aden_game::magic::per_max(power, vitals.max_hp)
+                }
+                "i_mp_per_max" => {
+                    outcome.mp += aden_game::magic::per_max(power, vitals.max_mp)
+                }
+                other => outcome.skipped.push(other.to_owned()),
+            }
+        }
+        if !outcome.skipped.is_empty() {
+            log::info!(
+                "socket {socket_id}: {:?} tem efeito(s) {:?} que eu ainda nao apliquei",
+                skill.name,
+                outcome.skipped
+            );
+        }
+
         let channel = Arc::clone(self);
         let wait = std::time::Duration::from_millis(u64::try_from(hit_time).unwrap_or(0));
+        let name = skill.name.clone();
         tokio::spawn(async move {
             tokio::time::sleep(wait).await;
             if let Some(mailbox) = channel.world.mailbox_of(socket_id) {
@@ -1251,10 +1316,40 @@ impl Channel {
                     char_id,
                     skill_id,
                     skill_level,
-                    object_id,
+                    if on_self { char_id } else { object_id },
                 )));
             }
-            channel.land(socket_id, object_id, char_id, hit);
+            if outcome.hp != 0.0 || outcome.mp != 0.0 {
+                if let Some(after) =
+                    channel
+                        .world
+                        .change_vitals(socket_id, outcome.hp, outcome.mp, 0.0)
+                {
+                    log::info!(
+                        "socket {socket_id}: {name:?} deu {:+.0} hp e {:+.0} mp, agora {:.0}/{:.0} hp e {:.0}/{:.0} mp",
+                        outcome.hp,
+                        outcome.mp,
+                        after.hp,
+                        after.max_hp,
+                        after.mp,
+                        after.max_mp
+                    );
+                }
+                channel.send_vitals(socket_id);
+            }
+            if outcome.damage > 0.0 && !on_self {
+                channel.land(
+                    socket_id,
+                    object_id,
+                    char_id,
+                    combat::Hit {
+                        damage: outcome.damage.round() as i32,
+                        critical: false,
+                        shield: false,
+                        miss: false,
+                    },
+                );
+            }
         });
     }
 
@@ -1995,6 +2090,71 @@ impl Channel {
     /// O rabo da sequencia de entrada no mundo: mensagem de boas vindas, GameGuard e os
     /// pacotes de estado. Isto era parte do send_user_info, e por isso subir de nivel
     /// reenviava a boas vindas e duas listas VAZIAS. Agora e chamado uma vez, na entrada.
+    /// O maximo de HP, MP e CP nao e formula: o binario nao tem ValidateMaxHP porque o
+    /// valor sai da tabela de PC_parameter por classe e nivel. O corrente vem do banco,
+    /// e quando o banco traz zero (personagem novo) entra cheio.
+    pub fn seed_vitals(&self, socket_id: i32) {
+        let Some(c) = self
+            .world
+            .selected_block(socket_id)
+            .and_then(|b| cached::read_loaded_character(&b).ok())
+        else {
+            return;
+        };
+        let level = self.world.level_of(socket_id).unwrap_or(c.level);
+        let max_hp = self
+            .creation
+            .params
+            .hp_at(c.class_id, level)
+            .unwrap_or(c.max_hp);
+        let max_mp = self
+            .creation
+            .params
+            .mp_at(c.class_id, level)
+            .unwrap_or(c.max_mp);
+        let max_cp = self.creation.params.cp_at(c.class_id, level).unwrap_or(0.0);
+        let vitals = aden_game::world::Vitals {
+            hp: if c.hp > 0.0 { c.hp } else { max_hp },
+            max_hp,
+            mp: if c.mp > 0.0 { c.mp } else { max_mp },
+            max_mp,
+            cp: max_cp,
+            max_cp,
+        };
+        log::info!(
+            "socket {socket_id}: vitais {:.0}/{:.0} hp, {:.0}/{:.0} mp, {:.0}/{:.0} cp (classe {} nivel {level})",
+            vitals.hp,
+            vitals.max_hp,
+            vitals.mp,
+            vitals.max_mp,
+            vitals.cp,
+            vitals.max_cp,
+            c.class_id
+        );
+        self.world.seed_vitals(socket_id, vitals);
+    }
+
+    pub fn send_vitals(&self, socket_id: i32) {
+        let Some(mailbox) = self.world.mailbox_of(socket_id) else {
+            return;
+        };
+        let Some(char_id) = self.world.selected_char_id(socket_id) else {
+            return;
+        };
+        let Some(v) = self.world.vitals_of(socket_id) else {
+            return;
+        };
+        let _ = mailbox.send(Outbound::Packet(game::status_update(
+            char_id,
+            &[
+                (game::STATUS_CUR_HP, v.hp as i32),
+                (game::STATUS_MAX_HP, v.max_hp as i32),
+                (game::STATUS_CUR_MP, v.mp as i32),
+                (game::STATUS_MAX_MP, v.max_mp as i32),
+            ],
+        )));
+    }
+
     pub fn send_enter_world_tail(&self, socket_id: i32) {
         let Some(block) = self.world.selected_block(socket_id) else {
             return;
@@ -2002,6 +2162,7 @@ impl Channel {
         let Ok(c) = cached::read_loaded_character(&block) else {
             return;
         };
+        self.seed_vitals(socket_id);
         let Some(mailbox) = self.world.mailbox_of(socket_id) else {
             return;
         };

@@ -67,6 +67,33 @@ pub struct Lobby {
     pub items: Vec<aden_proto::cached::ItemRecord>,
     pub skills: Vec<aden_proto::cached::SkillRecord>,
     pub shortcuts: Vec<aden_proto::cached::ShortcutRecord>,
+    pub vitals: Option<Vitals>,
+}
+
+/// HP, MP e CP correntes do jogador. O maximo nao e formula: nao existe ValidateMaxHP no
+/// binario porque o valor sai da tabela de PC_parameter por classe e nivel, que e o que
+/// PcParameter::hp_at, mp_at e cp_at leem. O corrente fica aqui porque o servidor e a
+/// autoridade dele; o banco guarda hp e mp no SaveCharacterPacket.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Vitals {
+    pub hp: f64,
+    pub max_hp: f64,
+    pub mp: f64,
+    pub max_mp: f64,
+    pub cp: f64,
+    pub max_cp: f64,
+}
+
+impl Vitals {
+    pub fn alive(&self) -> bool {
+        self.hp > 0.0
+    }
+
+    pub fn clamp(&mut self) {
+        self.hp = self.hp.clamp(0.0, self.max_hp);
+        self.mp = self.mp.clamp(0.0, self.max_mp);
+        self.cp = self.cp.clamp(0.0, self.max_cp);
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -332,6 +359,43 @@ impl World {
     /// e CInventory::GetAdenaDBID (0x613580), que varre o inventario procurando o tipo
     /// 0x39 (57, cravado no binario). Como o oficial mantem uma pilha por tipo
     /// justamente por causa desses buscadores, casar por tipo da o mesmo resultado.
+    pub fn seed_vitals(&self, socket_id: i32, vitals: Vitals) {
+        let mut lobby = self.lobby.lock().expect("lobby");
+        let line = lobby.entry(socket_id).or_default();
+        let mut seeded = vitals;
+        seeded.clamp();
+        line.vitals = Some(seeded);
+    }
+
+    pub fn vitals_of(&self, socket_id: i32) -> Option<Vitals> {
+        self.lobby.lock().expect("lobby").get(&socket_id)?.vitals
+    }
+
+    /// Aplica uma variacao e devolve o estado depois. CP absorve dano antes do HP, que e
+    /// o que CP e no C4; cura vai direto no HP.
+    pub fn change_vitals(
+        &self,
+        socket_id: i32,
+        hp: f64,
+        mp: f64,
+        cp: f64,
+    ) -> Option<Vitals> {
+        let mut lobby = self.lobby.lock().expect("lobby");
+        let line = lobby.get_mut(&socket_id)?;
+        let current = line.vitals.as_mut()?;
+        if hp < 0.0 && current.cp > 0.0 {
+            let absorbed = current.cp.min(-hp);
+            current.cp -= absorbed;
+            current.hp += hp + absorbed;
+        } else {
+            current.hp += hp;
+        }
+        current.mp += mp;
+        current.cp += cp;
+        current.clamp();
+        Some(*current)
+    }
+
     pub fn stack_onto(
         &self,
         socket_id: i32,

@@ -202,3 +202,30 @@ fn walking_to_the_official_distance_lands_inside_the_accepted_one() {
     }
     panic!("nunca alcancou: parou a {:.1}", distance(me));
 }
+
+/// As tres regens de CCreature: HP 0x4dbd90, MP 0x4dbf60, CP 0x4dbbd0. A de CP e a mais
+/// curta de proposito no binario: sem modificador e sem fator de modo de movimento.
+#[test]
+fn regen_follows_level_times_stat_times_org() {
+    let bonus = aden_game::stats::Bonus {
+        level: 1.08,
+        constitution: 1.12,
+        mentality: 1.17,
+        ..Default::default()
+    };
+    let modifier = aden_game::stats::Modifier { per: 1.0, diff: 0.0 };
+    let hp = aden_game::stats::hp_regen(&bonus, 3.0, modifier, 1.0);
+    assert!((hp - 1.12 * 1.08 * 3.0).abs() < 1e-12, "hp regen deu {hp}");
+    let mp = aden_game::stats::mp_regen(&bonus, 2.0, modifier, 1.0);
+    assert!((mp - 1.17 * 1.08 * 2.0).abs() < 1e-12, "mp regen deu {mp}");
+    let cp = aden_game::stats::cp_regen(&bonus, 5.0);
+    assert!((cp - 1.12 * 1.08 * 5.0).abs() < 1e-12, "cp regen deu {cp}");
+}
+
+#[test]
+fn the_move_mode_bonus_multiplies_after_the_modifier() {
+    let bonus = aden_game::stats::Bonus { level: 1.0, constitution: 1.0, ..Default::default() };
+    let modifier = aden_game::stats::Modifier { per: 2.0, diff: 10.0 };
+    let hp = aden_game::stats::hp_regen(&bonus, 1.0, modifier, 3.0);
+    assert!((hp - (1.0 * 2.0 + 10.0) * 3.0).abs() < 1e-12, "deu {hp}");
+}

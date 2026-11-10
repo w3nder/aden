@@ -220,6 +220,38 @@ pub fn m_use_speed(bonus: &Bonus, grade_penalty: f64, modifier: Modifier) -> f64
     bonus.wit * scale * modifier.per + modifier.diff
 }
 
+/// CCreature::ValidateHPRegen 0x4dbd90..0x4dbf1d, que escreve em [chardata + 0x4f0].
+///
+/// ```text
+/// xmm6 = bonusDeNivel * [chardata + 0x4d8]      ; org HP regen
+/// xmm0 = bonusDeCon * xmm6
+/// xmm0 = xmm0 * [creature + 0x708] + [creature + 0x710]
+/// xmm0 *= [creature + 0xb88]                    ; bonus de regen por modo de movimento
+/// ```
+///
+/// O fator de modo de movimento vem de CPCParamDB::GetRegenMoveModeBonus (0x745690):
+/// parado, sentado e correndo regeneram diferente.
+pub fn hp_regen(bonus: &Bonus, org: f64, modifier: Modifier, move_mode: f64) -> f64 {
+    let base = bonus.constitution * (bonus.level * org);
+    (base * modifier.per + modifier.diff) * move_mode
+}
+
+/// CCreature::ValidateMPRegen 0x4dbf60..0x4dc0ed, em [chardata + 0x4f8]. Identica a de
+/// HP trocando org por [chardata + 0x4e0], o bonus de CON pelo de MEN ([chardata+0x658]
+/// no lugar de [chardata+0x660]) e os modificadores por [creature + 0x718] e
+/// [creature + 0x720], com o fator em [creature + 0xb90].
+pub fn mp_regen(bonus: &Bonus, org: f64, modifier: Modifier, move_mode: f64) -> f64 {
+    let base = bonus.mentality * (bonus.level * org);
+    (base * modifier.per + modifier.diff) * move_mode
+}
+
+/// CCreature::ValidateCPRegen 0x4dbbd0..0x4dbd45, em [chardata + 0x500]. E a mais curta
+/// das tres: nao tem modificador nem fator de modo de movimento, so
+/// `bonusDeNivel * bonusDeCon * [chardata + 0x4e8]`.
+pub fn cp_regen(bonus: &Bonus, org: f64) -> f64 {
+    bonus.constitution * (bonus.level * org)
+}
+
 pub fn cast_grade_penalty(equipment: &[Option<Equipped>], max_grade: i32) -> f64 {
     let mut scale = 1.0;
     for item in equipment.iter().take(SLOT_COUNT).flatten() {

@@ -89,3 +89,104 @@ mod tests {
         assert_eq!(damage(100.0, 0.0, 12.0, 1.0), 0.0);
     }
 }
+
+/// CSkillEffect_i_heal::Instant, L2Server.exe 0x7a7f70..0x7a8411. Traduzido pelo
+/// `l2_formula.py`, que devolveu:
+///
+/// ```text
+/// eax = (sqrt(campo_5c0 + campo_5c0 * campo_370) + campo_10 + correcao * campo_be0)
+///       * campo_978
+/// ```
+///
+/// `campo_5c0` e M.Atk e `campo_10` e o power do efeito, os mesmos campos de
+/// i_m_attack. A correcao sai de duas curvas em cima do power, lidas em
+/// 0x7a8119..0x7a81e1:
+///
+/// ```text
+/// A = -4e-05*x^4 + 0.007*x^3 - 0.1923*x^2 + 3.6064*x - 1.0966
+/// B = 0.0116*x^2 + 0.6371*x + 6.4512
+/// correcao = max(0, B - max(0, A - M.Atk) / 5)
+/// ```
+pub const HEAL_CURVE_A: [f64; 5] = [-4e-05, 0.007, -0.1923, 3.6064, -1.0966];
+pub const HEAL_CURVE_B: [f64; 3] = [0.0116, 0.6371, 6.4512];
+pub const HEAL_CORRECTION_DIVISOR: f64 = 5.0;
+
+fn heal_curve_a(power: f64) -> f64 {
+    let [q, c, s, l, k] = HEAL_CURVE_A;
+    q * power.powi(4) + c * power.powi(3) + s * power * power + l * power + k
+}
+
+fn heal_curve_b(power: f64) -> f64 {
+    let [s, l, k] = HEAL_CURVE_B;
+    s * power * power + l * power + k
+}
+
+pub fn heal_correction(power: f64, m_atk: f64) -> f64 {
+    let over = (heal_curve_a(power) - m_atk).max(0.0);
+    (heal_curve_b(power) - over / HEAL_CORRECTION_DIVISOR).max(0.0)
+}
+
+/// `bonus` e `[chardata + 0x370]`, aplicado so quando `[chardata + 0x368]` esta ligado;
+/// `caster_rate` e `[caster + 0xbe0]` e `target_rate` e `[alvo + 0x978]`. Quem chama
+/// passa 1.0 nos que ainda nao tem origem portada.
+pub fn heal(m_atk: f64, bonus: f64, power: f64, caster_rate: f64, target_rate: f64) -> f64 {
+    let attack = m_atk + m_atk * bonus;
+    (attack.sqrt() + power + heal_correction(power, m_atk) * caster_rate) * target_rate
+}
+
+/// CSkillEffect_i_mp::Instant 0x7aaa80 e CSkillEffect_i_hp::Instant 0x7aa770: o valor e
+/// o proprio power do efeito, sem curva. O i_mp usa `power * -1.0` num dos ramos, que e
+/// a mensagem de consumo; a restauracao e o power direto.
+pub fn flat(power: f64) -> f64 {
+    power
+}
+
+/// CSkillEffect_i_hp_per_max::Instant 0x7ab970, traduzida como:
+///
+/// ```text
+/// campo_188 = (campo_10 / 100.0) * campo_4c0 + campo_188     ; hp += power% do max
+/// campo_188 = campo_4c0                                      ; e nunca passa do max
+/// ```
+///
+/// `campo_188` e HP corrente e `campo_4c0` e HP maximo, os mesmos offsets que o
+/// SaveCharacterPacket usa. i_mp_per_max 0x7abb80 e identica em 0x190 e 0x4c8.
+pub const PER_MAX_SCALE: f64 = 100.0;
+
+pub fn per_max(power: f64, maximum: f64) -> f64 {
+    (power / PER_MAX_SCALE) * maximum
+}
+
+#[cfg(test)]
+mod effect_tests {
+    use super::*;
+
+    #[test]
+    fn a_strong_caster_needs_no_heal_correction() {
+        // M.Atk muito acima da curva A: o max(0, A - M.Atk) zera e sobra B inteiro.
+        let correction = heal_correction(10.0, 100000.0);
+        assert!((correction - heal_curve_b(10.0)).abs() < 1e-12);
+    }
+
+    /// Os dois `max(0, ...)` do binario (0x7a81c7 e 0x7a81e1) garantem que a correcao
+    /// nunca sai negativa, nem quando a curva A passa de cinco vezes a curva B. Com
+    /// power 55 e M.Atk zero isso acontece e o resultado grampeia em zero.
+    #[test]
+    fn the_correction_never_goes_negative() {
+        assert_eq!(heal_correction(55.0, 0.0), 0.0);
+        for power in 0..200 {
+            let value = heal_correction(f64::from(power), 0.0);
+            assert!(value >= 0.0, "power {power} deu {value}");
+        }
+    }
+
+    #[test]
+    fn per_max_is_a_percentage_of_the_maximum() {
+        assert!((per_max(25.0, 800.0) - 200.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn heal_is_root_of_magic_attack_plus_power() {
+        let value = heal(400.0, 0.0, 0.0, 0.0, 1.0);
+        assert!((value - 20.0).abs() < 1e-12, "deu {value}");
+    }
+}

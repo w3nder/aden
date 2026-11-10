@@ -190,3 +190,105 @@ mod effect_tests {
         assert!((value - 20.0).abs() < 1e-12, "deu {value}");
     }
 }
+
+/// CCreature::GetAttributeBonus(CCreature* pOpponent), L2Server.exe
+/// 0x4e01f0..0x4e0436. Era um dos dois bonus de dano que eu vinha mandando como 1.0 sem
+/// saber o que eram.
+///
+/// ```text
+/// xmm6 = 1.0
+/// eax = [lancador + 0x588][0x56c]          ; atributo de ataque do lancador
+/// if 1 <= eax <= 9: xmm6 = [alvo + 0x1228 + 8*eax]
+/// para cada atributo i ativo em [lancador + 0x1200 + i], pulando 0x1b e 0x1c:
+///     xmm6 *= [alvo + 0x1228 + 8*i]
+/// ```
+///
+/// Ou seja: o bonus e o produto das resistencias **do alvo** aos atributos ativos do
+/// lancador. A tabela mora em `[alvo + 0x1228]`, oito bytes por entrada, indexada pelo
+/// id do atributo.
+///
+/// E em CSkillEffect_i_m_attack::Instant 0x7a8f1b o fator final e esse bonus
+/// multiplicado por `[alvo + 0x1228 + 8*[skillinfo + 0xd8]]`, a resistencia ao atributo
+/// **da skill** (o `attribute = attr_wind` do skilldata, cujo id sai do manual_pch:
+/// attr_wind = 11, attr_fire = 12, attr_none fora da faixa).
+///
+/// A tabela nao vem do npcdata: ela e populada por skills passivas de resistencia no
+/// alvo. Mob sem skill de resistencia tem a tabela em 1.0, e e por isso que o valor
+/// neutro estava certo para o gremlin.
+pub const ATTRIBUTE_TABLE_LEN: usize = 0x22;
+pub const ATTRIBUTE_NONE: i32 = 0;
+pub const ATTRIBUTE_SKIP: [i32; 2] = [0x1b, 0x1c];
+
+/// Resistencia do alvo a um atributo. Fora da faixa, ou sem tabela, vale 1.0, que e o
+/// que o binario deixa em xmm6 quando o indice nao passa no teste de faixa.
+pub fn resist_of(table: &[f64], attribute: i32) -> f64 {
+    if attribute <= ATTRIBUTE_NONE {
+        return 1.0;
+    }
+    usize::try_from(attribute)
+        .ok()
+        .filter(|i| *i < ATTRIBUTE_TABLE_LEN)
+        .and_then(|i| table.get(i).copied())
+        .unwrap_or(1.0)
+}
+
+pub fn attribute_bonus(target_resist: &[f64], caster_attributes: &[i32]) -> f64 {
+    let mut out = 1.0;
+    for attribute in caster_attributes {
+        if ATTRIBUTE_SKIP.contains(attribute) {
+            continue;
+        }
+        out *= resist_of(target_resist, *attribute);
+    }
+    out
+}
+
+/// O fator que entra no dano de i_m_attack: o bonus dos atributos do lancador vezes a
+/// resistencia ao atributo da skill.
+pub fn attribute_factor(
+    target_resist: &[f64],
+    caster_attributes: &[i32],
+    skill_attribute: i32,
+) -> f64 {
+    attribute_bonus(target_resist, caster_attributes) * resist_of(target_resist, skill_attribute)
+}
+
+#[cfg(test)]
+mod attribute_tests {
+    use super::*;
+
+    const WIND: i32 = 11;
+    const FIRE: i32 = 12;
+
+    fn table() -> Vec<f64> {
+        let mut out = vec![1.0; ATTRIBUTE_TABLE_LEN];
+        out[WIND as usize] = 0.5;
+        out[FIRE as usize] = 2.0;
+        out
+    }
+
+    #[test]
+    fn a_mob_without_resist_skills_is_neutral() {
+        let empty = vec![1.0; ATTRIBUTE_TABLE_LEN];
+        assert_eq!(attribute_factor(&empty, &[], WIND), 1.0);
+    }
+
+    #[test]
+    fn the_skill_attribute_picks_the_targets_resistance() {
+        assert_eq!(attribute_factor(&table(), &[], WIND), 0.5);
+        assert_eq!(attribute_factor(&table(), &[], FIRE), 2.0);
+    }
+
+    #[test]
+    fn attr_none_and_out_of_range_stay_neutral() {
+        assert_eq!(resist_of(&table(), ATTRIBUTE_NONE), 1.0);
+        assert_eq!(resist_of(&table(), 999), 1.0);
+        assert_eq!(resist_of(&table(), -1), 1.0);
+    }
+
+    #[test]
+    fn the_caster_attributes_multiply_on_top_and_the_skipped_ones_do_not() {
+        let factor = attribute_factor(&table(), &[WIND, 0x1b, 0x1c], FIRE);
+        assert_eq!(factor, 0.5 * 2.0);
+    }
+}

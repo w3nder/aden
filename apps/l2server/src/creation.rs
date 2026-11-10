@@ -51,6 +51,9 @@ pub struct Creation {
     pub data: DataSet,
     pub fstring: FString,
     pub ai_vm: nasc::Script,
+    /// Todo o `[nome] = id` do manual_pch.txt: ids de classe para as secoes do
+    /// skillacquire e ids de atributo para o `attribute = attr_wind` do skilldata.
+    pub names: std::collections::HashMap<String, i32>,
     pub skills: aden_script::SkillData,
     pub acquire: aden_script::SkillAcquire,
     pub geo: Option<std::sync::Arc<aden_game::geo::Geo>>,
@@ -105,6 +108,7 @@ impl Creation {
         out.spawns = spawns;
         out.skills = skills;
         out.acquire = acquire;
+        out.names = class_ids;
         out.html_dir = script_dir
             .parent()
             .map(|p| p.join("html"))
@@ -485,4 +489,15 @@ fn class_name_table(script_dir: &Path) -> Result<std::collections::HashMap<Strin
         return Err(format!("{}: nenhum nome de classe", path.display()));
     }
     Ok(out)
+}
+
+impl Creation {
+    /// `attribute = attr_wind` no skilldata vira o id 11 pelo manual_pch. `attr_none` e
+    /// qualquer nome ausente caem em ATTRIBUTE_NONE, que o dano trata como neutro.
+    pub fn attribute_id(&self, name: &str) -> i32 {
+        self.names
+            .get(name)
+            .copied()
+            .unwrap_or(aden_game::magic::ATTRIBUTE_NONE)
+    }
 }

@@ -229,3 +229,30 @@ fn the_move_mode_bonus_multiplies_after_the_modifier() {
     let hp = aden_game::stats::hp_regen(&bonus, 1.0, modifier, 3.0);
     assert!((hp - (1.0 * 2.0 + 10.0) * 3.0).abs() < 1e-12, "deu {hp}");
 }
+
+/// As tres ValidateBase*: HP 0x4db600, MP 0x4db850, CP 0x4dba50. Todas terminam com um
+/// piso de 1.0, e a de MP soma antes o bonus de MP das armaduras.
+#[test]
+fn the_base_vitals_follow_bonus_times_org_plus_add() {
+    let bonus = aden_game::stats::Bonus {
+        constitution: 1.12,
+        mentality: 1.17,
+        ..Default::default()
+    };
+    let modifier = aden_game::stats::Modifier { per: 1.0, diff: 0.0 };
+    let hp = aden_game::stats::base_hp(&bonus, 100.0, 20.0, modifier, 7.0);
+    assert!((hp - (1.12 * 120.0 + 7.0)).abs() < 1e-12, "hp deu {hp}");
+    let mp = aden_game::stats::base_mp(&bonus, 80.0, 0.0, modifier, 0.0, 15.0);
+    assert!((mp - (15.0 + 1.17 * 80.0)).abs() < 1e-12, "mp deu {mp}");
+    let cp = aden_game::stats::base_cp(&bonus, 50.0, modifier);
+    assert!((cp - 1.12 * 50.0).abs() < 1e-12, "cp deu {cp}");
+}
+
+#[test]
+fn a_negative_modifier_cannot_push_a_maximum_below_one() {
+    let bonus = aden_game::stats::Bonus { constitution: 1.0, mentality: 1.0, ..Default::default() };
+    let crushing = aden_game::stats::Modifier { per: 1.0, diff: -10_000.0 };
+    assert_eq!(aden_game::stats::base_hp(&bonus, 100.0, 0.0, crushing, 0.0), 1.0);
+    assert_eq!(aden_game::stats::base_mp(&bonus, 100.0, 0.0, crushing, 0.0, 0.0), 1.0);
+    assert_eq!(aden_game::stats::base_cp(&bonus, 100.0, crushing), 1.0);
+}

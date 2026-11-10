@@ -14,11 +14,8 @@ pub const MELEE_RANGE: i32 = 40;
 pub const CHASE_STEP_LIMIT: u32 = 60;
 pub const RUN_SPEED_INDEX: usize = 1;
 pub const ATTACK_TIME_CONSTANT: f64 = 500.0;
-/// O fator de atributo sai de uma tabela de resistencia no alvo ([alvo + indice*8 +
-/// 0x1228] em 0x7a8f41) que eu ainda nao portei, e a taxa de PvP sai da configuracao
-/// ([config + 0xa70]). Ate la os dois ficam neutros, o que e o caso de um alvo sem
-/// resistencia ao elemento e de um alvo que nao e jogador.
-pub const ATTRIBUTE_NEUTRAL: f64 = 1.0;
+/// A taxa de dano magico em PvP sai da configuracao ([config + 0xa70], lida em
+/// 0x7a90ed). Neutra ela vale 1.0, que e o caso de alvo que nao e jogador.
 pub const PVP_RATE_NEUTRAL: f64 = 1.0;
 /// As taxas de cura do lancador ([caster + 0xbe0]) e do alvo ([alvo + 0x978]) vem de
 /// atributos que eu ainda nao portei; neutras elas valem 1.0.
@@ -1260,11 +1257,20 @@ impl Channel {
                         .as_ref()
                         .map(|t| t.base_magic_defend)
                         .unwrap_or(0.0);
+                    // A tabela de resistencia do alvo ([alvo + 0x1228]) e populada por
+                    // skills passivas de resistencia. Mob sem nenhuma tem tudo em 1.0,
+                    // e e esse o caso de todo npcdata do C4, que nao traz o campo.
+                    let resist = [1.0f64; aden_game::magic::ATTRIBUTE_TABLE_LEN];
+                    let attribute = aden_game::magic::attribute_factor(
+                        &resist,
+                        &[],
+                        self.creation.attribute_id(&skill.attribute),
+                    );
                     let base = aden_game::magic::damage(
                         computed.m_attack,
                         m_def,
                         power,
-                        ATTRIBUTE_NEUTRAL,
+                        attribute,
                     );
                     outcome.damage += aden_game::magic::apply(
                         base,

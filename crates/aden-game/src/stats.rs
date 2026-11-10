@@ -220,6 +220,50 @@ pub fn m_use_speed(bonus: &Bonus, grade_penalty: f64, modifier: Modifier) -> f64
     bonus.wit * scale * modifier.per + modifier.diff
 }
 
+/// O piso de 1.0 que as tres ValidateBase* aplicam no fim: nenhum maximo fica abaixo de
+/// um, mesmo com modificador negativo.
+pub const BASE_VITAL_FLOOR: f64 = 1.0;
+
+/// CCreature::ValidateBaseHP 0x4db600..0x4db826, traduzida pelo `l2_formula.py`:
+///
+/// ```text
+/// campo_4c0 = (vcall_660() * (campo_4a8 + campo_6b0)) * campo_7b0 + campo_7a8
+/// campo_4c0 = campo_2c58 + campo_4c0
+/// se campo_4c0 < 1.0 entao campo_4c0 = 1.0
+/// ```
+///
+/// `campo_4c0` e o HP maximo (o mesmo campo que o SaveCharacterPacket manda),
+/// `campo_4a8` e o HP base que a tabela de PC_parameter alimenta, `campo_6b0` e o
+/// acrescimo, `campo_7b0` e `campo_7a8` sao o par per/diff de modificador e
+/// `campo_2c58` e o bonus que vem do equipamento. `vcall_660()` e o bonus de CON, o
+/// mesmo virtual que as regens de HP e CP chamam.
+pub fn base_hp(bonus: &Bonus, org: f64, add: f64, modifier: Modifier, item: f64) -> f64 {
+    let value = (bonus.constitution * (org + add)) * modifier.per + modifier.diff;
+    (item + value).max(BASE_VITAL_FLOOR)
+}
+
+/// CCreature::ValidateBaseMP 0x4db850..0x4dba05. Igual a de HP trocando o bonus de CON
+/// pelo de MEN (`vcall_658()`) e somando antes `vcall_358()`, que e o bonus de MP das
+/// armaduras equipadas (CCreature::EquipedArmorsMpBonus 0x4e35d0).
+pub fn base_mp(
+    bonus: &Bonus,
+    org: f64,
+    add: f64,
+    modifier: Modifier,
+    item: f64,
+    armor_mp: f64,
+) -> f64 {
+    let value =
+        armor_mp + ((bonus.mentality * (org + add)) * modifier.per + modifier.diff);
+    (item + value).max(BASE_VITAL_FLOOR)
+}
+
+/// CCreature::ValidateBaseCP 0x4dba50..0x4dbb87. A mais curta das tres: so
+/// `bonusDeCon * org * per + diff`, sem acrescimo e sem bonus de equipamento.
+pub fn base_cp(bonus: &Bonus, org: f64, modifier: Modifier) -> f64 {
+    ((bonus.constitution * org) * modifier.per + modifier.diff).max(BASE_VITAL_FLOOR)
+}
+
 /// CCreature::ValidateHPRegen 0x4dbd90..0x4dbf1d, que escreve em [chardata + 0x4f0].
 ///
 /// ```text

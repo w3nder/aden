@@ -15,6 +15,21 @@ impl Effect {
     pub fn number(&self, at: usize) -> Option<f64> {
         self.args.get(at)?.parse().ok()
     }
+
+    /// Os efeitos `i_*` tem o valor como primeiro argumento (`{i_m_attack;12}`), mas os
+    /// `p_*` tem um escopo antes dele: `{p_physical_attack;{all};8;per}`. Depois do
+    /// parse de chaves os argumentos ficam `["all", "8", "per"]`, ou seja o valor e o
+    /// segundo e o tipo de mudanca e o terceiro. Usar `number(0)` num `p_*` pega o
+    /// escopo e devolve zero.
+    pub fn pump(&self) -> Option<(f64, &str)> {
+        let value = self.number(1)?;
+        let kind = self.args.get(2)?.as_str();
+        Some((value, kind))
+    }
+
+    pub fn scope(&self) -> &str {
+        self.args.first().map(String::as_str).unwrap_or("")
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -38,6 +53,10 @@ pub struct Skill {
     pub target_type: String,
     pub affect_scope: String,
     pub effect_point: i32,
+    pub abnormal_time: i32,
+    pub abnormal_level: i32,
+    pub abnormal_type: String,
+    pub debuff: i32,
     pub effects: Vec<Effect>,
 }
 
@@ -138,6 +157,10 @@ impl SkillData {
                     "target_type" => skill.target_type = value.to_owned(),
                     "affect_scope" => skill.affect_scope = value.to_owned(),
                     "effect_point" => skill.effect_point = value.parse().unwrap_or(0),
+                    "abnormal_time" => skill.abnormal_time = value.parse().unwrap_or(0),
+                    "abnormal_lv" => skill.abnormal_level = value.parse().unwrap_or(0),
+                    "abnormal_type" => skill.abnormal_type = value.to_owned(),
+                    "debuff" => skill.debuff = value.parse().unwrap_or(0),
                     "effect" => skill.effects = parse_effects(value),
                     _ => {}
                 }
@@ -195,5 +218,30 @@ mod tests {
         assert_eq!(effects.len(), 2);
         assert_eq!(effects[1].name, "i_hp_drain");
         assert_eq!(effects[1].args, vec!["30", "80"]);
+    }
+}
+
+#[cfg(test)]
+mod buff_tests {
+    use super::*;
+
+    /// `s_might1`: skill 1068, operate_type A2, `{{p_physical_attack;{all};8;per}}`,
+    /// abnormal_time 7400 segundos, abnormal_type pa_up.
+    #[test]
+    fn a_buff_effect_has_the_scope_before_the_value() {
+        let line = "skill_begin\tskill_name = [s_might1]\tskill_id = 1068\tlevel = 1\t\
+                    operate_type = A2\teffect = {{p_physical_attack;{all};8;per}}\t\
+                    abnormal_time = 7400\tabnormal_lv = 1\tabnormal_type = pa_up\t\
+                    debuff = 0\tskill_end";
+        let data = SkillData::parse(line);
+        let skill = data.of_name("s_might1").expect("skill");
+        assert_eq!(skill.abnormal_time, 7400);
+        assert_eq!(skill.abnormal_type, "pa_up");
+        assert_eq!(skill.debuff, 0);
+        let effect = skill.effect("p_physical_attack").expect("effect");
+        assert_eq!(effect.scope(), "all");
+        assert_eq!(effect.pump(), Some((8.0, "per")));
+        // O engano que isso evita: number(0) le o escopo, nao o valor.
+        assert_eq!(effect.number(0), None);
     }
 }

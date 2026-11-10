@@ -91,6 +91,10 @@ pub struct Modifiers {
     pub p_critical: Modifier,
     pub p_use_speed_factor: f64,
     pub m_use_speed: Modifier,
+    /// Par 0x770 / 0x778 do CCreature, que CSkillEffect_p_magic_critical_rate::Pump
+    /// (0x7c58e0) empurra. Entra na chance de critico magico de
+    /// CSkillEffect_i_m_attack::Instant em 0x7a904e.
+    pub m_critical_rate: Modifier,
 }
 
 impl Default for Modifiers {
@@ -112,6 +116,7 @@ impl Default for Modifiers {
             p_critical: Modifier::default(),
             p_use_speed_factor: 1.0,
             m_use_speed: Modifier::default(),
+            m_critical_rate: Modifier::default(),
         }
     }
 }
@@ -136,6 +141,7 @@ pub struct Stats {
     pub p_critical: f64,
     pub p_use_speed: f64,
     pub m_use_speed: f64,
+    pub m_critical_rate: Modifier,
 }
 
 pub fn p_attack(bonus: &Bonus, org: i32, modifier: Modifier) -> f64 {
@@ -459,6 +465,7 @@ impl Attributes {
                 cast_grade_penalty(&self.equipment, self.max_grade),
                 self.modifiers.m_use_speed,
             ),
+            m_critical_rate: self.modifiers.m_critical_rate,
         }
     }
 }

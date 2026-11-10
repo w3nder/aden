@@ -1031,13 +1031,21 @@ impl Channel {
         let c = cached::read_loaded_character(&block).ok()?;
         let class = self.creation.of_class(c.class_id);
         let raw_stats = class.map(|k| k.stats).unwrap_or_default();
-        let attributes = self.creation.attributes_of(
+        let mut attributes = self.creation.attributes_of(
             c.class_id,
             c.gender,
             c.level,
             &raw_stats,
             &c.equip_type,
         );
+        // Os buffs ativos entram como Pump nos pares per/diff, igual ao binario: cada
+        // efeito p_* chama o mesmo Pump apontado para o seu par (0x7b8440 para P.Atk).
+        let skipped = aden_game::buff::fold(&mut attributes.modifiers, &self.world.buffs_of(socket_id));
+        if !skipped.is_empty() {
+            log::info!(
+                "socket {socket_id}: buff em {skipped:?} nao tem par no motor de atributos ainda"
+            );
+        }
         let weapon = c
             .equip_type
             .iter()
@@ -1215,6 +1223,7 @@ impl Channel {
             }
             target_npc = Some(template);
         }
+        let caster_level = self.world.level_of(socket_id).unwrap_or(1);
         let (hit_time, reuse_delay) = self.cast_time(&skill, computed.m_use_speed);
         log::info!(
             "socket {socket_id}: lanca {:?} ({skill_id}/{skill_level}) em {object_id} a {distance:.0}, cast {hit_time}ms reuso {reuse_delay}ms, mp_consume2 {}",
@@ -1272,11 +1281,33 @@ impl Channel {
                         power,
                         attribute,
                     );
+                    // Chance de critico magico de 0x7a904e: nivel * 0.5 * per + diff,
+                    // onde o par per/diff e 0x770/0x778, o mesmo que
+                    // CSkillEffect_p_magic_critical_rate::Pump empurra. Sem buff o par e
+                    // neutro (per 1.0, diff 0), entao a chance e nivel * 0.5 por cento.
+                    let chance = aden_game::magic::critical_chance(
+                        f64::from(caster_level),
+                        computed.m_critical_rate.per,
+                        computed.m_critical_rate.diff,
+                    );
+                    let roll = aden_game::magic::critical_roll();
+                    let critical = aden_game::magic::rolls_critical(chance, roll);
+                    if critical {
+                        if let Some(mailbox) = self.world.mailbox_of(socket_id) {
+                            let _ = mailbox.send(Outbound::Packet(game::system_message(
+                                game::SYS_MAGIC_CRITICAL,
+                                0,
+                            )));
+                        }
+                    }
                     outcome.damage += aden_game::magic::apply(
                         base,
                         aden_game::magic::Resist::None,
-                        false,
+                        critical,
                         PVP_RATE_NEUTRAL,
+                    );
+                    log::info!(
+                        "socket {socket_id}: critico magico chance {chance:.1}% rolou {roll:.1} -> {critical}"
                     );
                     log::info!(
                         "socket {socket_id}: i_m_attack M.Atk {:.0} contra M.Def {m_def:.0} power {power} = {:.0}",
@@ -1302,6 +1333,49 @@ impl Channel {
                     outcome.mp += aden_game::magic::per_max(power, vitals.max_mp)
                 }
                 other => outcome.skipped.push(other.to_owned()),
+            }
+        }
+        if skill.abnormal_time > 0 {
+            let mut effects = Vec::new();
+            let mut unknown = Vec::new();
+            for effect in &skill.effects {
+                let Some(target) = aden_game::buff::Target::from_effect(&effect.name) else {
+                    continue;
+                };
+                match effect.pump().and_then(|(value, kind)| {
+                    aden_game::buff::Change::from_data(kind, value)
+                }) {
+                    Some(change) => effects.push(aden_game::buff::Effect { target, change }),
+                    None => unknown.push(effect.name.clone()),
+                }
+            }
+            if !unknown.is_empty() {
+                log::info!(
+                    "socket {socket_id}: {:?} tem efeito(s) {unknown:?} com forma que eu nao li",
+                    skill.name
+                );
+            }
+            if !effects.is_empty() {
+                let active = aden_game::buff::Active {
+                    skill_id,
+                    skill_level,
+                    slot: skill.abnormal_type.clone(),
+                    abnormal_level: skill.abnormal_level,
+                    expires_at: std::time::Instant::now()
+                        + std::time::Duration::from_secs(
+                            u64::try_from(skill.abnormal_time).unwrap_or(0),
+                        ),
+                    effects,
+                };
+                log::info!(
+                    "socket {socket_id}: {:?} aplica buff no slot {:?} por {}s, {} efeito(s)",
+                    skill.name,
+                    active.slot,
+                    skill.abnormal_time,
+                    active.effects.len()
+                );
+                self.world.apply_buff(socket_id, active);
+                self.send_abnormal_status(socket_id);
             }
         }
         if !outcome.skipped.is_empty() {
@@ -2155,6 +2229,24 @@ impl Channel {
             c.class_id
         );
         self.world.seed_vitals(socket_id, vitals);
+    }
+
+    pub fn send_abnormal_status(&self, socket_id: i32) {
+        let Some(mailbox) = self.world.mailbox_of(socket_id) else {
+            return;
+        };
+        let now = std::time::Instant::now();
+        let entries: Vec<game::AbnormalEntry> = self
+            .world
+            .buffs_of(socket_id)
+            .into_iter()
+            .map(|b| game::AbnormalEntry {
+                skill_id: b.skill_id,
+                level: b.abnormal_level.clamp(0, i32::from(u16::MAX)) as u16,
+                seconds_left: b.seconds_left(now),
+            })
+            .collect();
+        let _ = mailbox.send(Outbound::Packet(game::abnormal_status_update(&entries)));
     }
 
     pub fn send_vitals(&self, socket_id: i32) {

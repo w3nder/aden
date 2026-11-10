@@ -68,6 +68,7 @@ pub struct Lobby {
     pub skills: Vec<aden_proto::cached::SkillRecord>,
     pub shortcuts: Vec<aden_proto::cached::ShortcutRecord>,
     pub vitals: Option<Vitals>,
+    pub buffs: Vec<crate::buff::Active>,
 }
 
 /// HP, MP e CP correntes do jogador. O maximo nao e formula: nao existe ValidateMaxHP no
@@ -359,6 +360,30 @@ impl World {
     /// e CInventory::GetAdenaDBID (0x613580), que varre o inventario procurando o tipo
     /// 0x39 (57, cravado no binario). Como o oficial mantem uma pilha por tipo
     /// justamente por causa desses buscadores, casar por tipo da o mesmo resultado.
+    /// CCreature::AddAbnormalStatus(slot, nivel) (0x4d9640) sobrescreve o que estava no
+    /// slot, e o oficial corta em MAX_ABNORMAL_STATUS = 20 (0x827d51). Expirado sai
+    /// antes de medir o limite.
+    pub fn apply_buff(&self, socket_id: i32, active: crate::buff::Active) {
+        let now = std::time::Instant::now();
+        let mut lobby = self.lobby.lock().expect("lobby");
+        let line = lobby.entry(socket_id).or_default();
+        line.buffs.retain(|b| b.alive(now) && b.slot != active.slot);
+        if line.buffs.len() >= aden_proto::game::MAX_ABNORMAL_STATUS {
+            line.buffs.remove(0);
+        }
+        line.buffs.push(active);
+    }
+
+    pub fn buffs_of(&self, socket_id: i32) -> Vec<crate::buff::Active> {
+        let now = std::time::Instant::now();
+        let mut lobby = self.lobby.lock().expect("lobby");
+        let Some(line) = lobby.get_mut(&socket_id) else {
+            return Vec::new();
+        };
+        line.buffs.retain(|b| b.alive(now));
+        line.buffs.clone()
+    }
+
     pub fn seed_vitals(&self, socket_id: i32, vitals: Vitals) {
         let mut lobby = self.lobby.lock().expect("lobby");
         let line = lobby.entry(socket_id).or_default();

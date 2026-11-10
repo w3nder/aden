@@ -1,4 +1,5 @@
 pub mod generated;
+pub mod buff;
 pub mod combat;
 pub mod drops;
 pub mod geo;

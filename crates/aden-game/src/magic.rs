@@ -292,3 +292,11 @@ mod attribute_tests {
         assert_eq!(factor, 0.5 * 2.0);
     }
 }
+
+/// O sorteio de 0x7a9027..0x7a9049: `rand() / 32767.0 * 100.0`. O divisor e o RAND_MAX
+/// do runtime da Microsoft, que e o que o binario usa.
+pub const RAND_MAX: f64 = 32767.0;
+
+pub fn critical_roll() -> f64 {
+    f64::from(rand::random::<u16>().min(32767)) / RAND_MAX * 100.0
+}

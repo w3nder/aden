@@ -1055,6 +1055,35 @@ pub fn system_message_with(id: i32, params: &[SysParam<'_>]) -> Vec<u8> {
 /// Ids confirmados no binario, cada um com a funcao que o manda. Extraidos por
 /// `scripts/l2_sysmsg.py`; a lista completa dos 528 esta em
 /// docs/evidence/l2server/systemmsg.txt.
+/// User::SendAbnormalStatusInfo (L2Server.exe 0x827c20..0x828193) manda o opcode 0x7f
+/// com formato 'chb': contagem e um bloco. Cada registro do bloco e `"dhd"`, montado em
+/// 0x827f3d..0x827f40: id da skill, nivel como `h`, e os segundos que faltam, lidos de
+/// `[entrada + 0xc8]` menos o decorrido e grampeados em zero por um `cmovs`.
+/// O limite e MAX_ABNORMAL_STATUS = 0x14, ou seja 20 buffs (0x827d51).
+pub const S_ABNORMAL_STATUS_UPDATE: u8 = 0x7f;
+pub const MAX_ABNORMAL_STATUS: usize = 20;
+
+pub struct AbnormalEntry {
+    pub skill_id: i32,
+    pub level: u16,
+    pub seconds_left: i32,
+}
+
+pub fn abnormal_status_update(entries: &[AbnormalEntry]) -> Vec<u8> {
+    let shown = entries.len().min(MAX_ABNORMAL_STATUS);
+    let mut block = Vec::with_capacity(shown * 10);
+    for entry in entries.iter().take(shown) {
+        block.extend_from_slice(&entry.skill_id.to_le_bytes());
+        block.extend_from_slice(&entry.level.to_le_bytes());
+        block.extend_from_slice(&entry.seconds_left.to_le_bytes());
+    }
+    let mut w = Writer::new();
+    w.write_c(S_ABNORMAL_STATUS_UPDATE);
+    w.write_h(shown as u16);
+    w.write_b(&block);
+    w.into_bytes()
+}
+
 pub const SYSMSG_HP_RECOVERED: i32 = 1066;
 pub const SYSMSG_MP_RECOVERED: i32 = 1068;
 pub const SYSMSG_CP_RECOVERED: i32 = 1405;

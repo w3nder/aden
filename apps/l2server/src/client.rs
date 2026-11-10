@@ -211,6 +211,20 @@ async fn read_loop(
                     Err(e) => log::warn!("{peer}: malformed attack: {e}"),
                 }
             }
+            game::C_REQUEST_MAGIC_SKILL_USE if account_id.is_some() => {
+                match game::read_magic_skill_use(&body) {
+                    Ok(request) => {
+                        log::info!(
+                            "{peer}: usa skill {} (ctrl {} shift {})",
+                            request.skill_id,
+                            request.ctrl,
+                            request.shift
+                        );
+                        channel.cast(socket_id, request.skill_id);
+                    }
+                    Err(e) => log::warn!("{peer}: malformed magic skill use: {e}"),
+                }
+            }
             game::C_VALIDATE_POSITION if account_id.is_some() => {
                 match game::read_validate_position(&body) {
                     Ok(p) => {

@@ -51,6 +51,8 @@ pub struct Creation {
     pub data: DataSet,
     pub fstring: FString,
     pub ai_vm: nasc::Script,
+    pub skills: aden_script::SkillData,
+    pub acquire: aden_script::SkillAcquire,
     pub geo: Option<std::sync::Arc<aden_game::geo::Geo>>,
     pub paths: Option<std::sync::Arc<aden_game::path::PathNodes>>,
 }
@@ -73,6 +75,26 @@ impl Creation {
         let items = ItemData::load(&script_dir.join("Itemdata.txt")).map_err(|e| e.to_string())?;
         let npcs = NpcData::load(&script_dir.join("npcdata.txt")).map_err(|e| e.to_string())?;
         let spawns = NpcPos::load(&script_dir.join("npcpos.txt")).map_err(|e| e.to_string())?;
+        let skills =
+            aden_script::SkillData::load(&script_dir.join("skilldata.txt")).map_err(|e| e.to_string())?;
+        let class_ids = class_name_table(script_dir)?;
+        let acquire = aden_script::SkillAcquire::load(
+            &script_dir.join("skillacquire.txt"),
+            &class_ids,
+            &skills,
+        )
+        .map_err(|e| e.to_string())?;
+        log::info!(
+            "skilldata: {} skill(s); skillacquire: {} classe(s), {} secao(oes) sem id de classe{}",
+            skills.by_id.len(),
+            acquire.by_class.len(),
+            acquire.unknown_sections.len(),
+            if acquire.unknown_skills.is_empty() {
+                String::new()
+            } else {
+                format!(", {} nome(s) de skill nao resolvido(s)", acquire.unknown_skills.len())
+            }
+        );
 
         let mut out = Self {
             items: items.clone(),
@@ -81,6 +103,8 @@ impl Creation {
         };
         out.npcs = npcs;
         out.spawns = spawns;
+        out.skills = skills;
+        out.acquire = acquire;
         out.html_dir = script_dir
             .parent()
             .map(|p| p.join("html"))
@@ -433,4 +457,32 @@ fn modifier(
 
 fn table(found: Option<f64>, key: &str, which: &str) -> Result<f64, String> {
     found.ok_or_else(|| format!("PC_parameter.txt has no level 1 {which} for {key}"))
+}
+
+/// manual_pch.txt e o mapa oficial de nome de classe para id: `[mage] = 10`,
+/// `[fighter] = 0`, `[archmage] = 94`. E dele que sai a chave das secoes de
+/// SkillAcquire.txt.
+fn class_name_table(script_dir: &Path) -> Result<std::collections::HashMap<String, i32>, String> {
+    let path = script_dir.join("manual_pch.txt");
+    let text = aden_script::read_utf16(&path).map_err(|e| e.to_string())?;
+    let mut out = std::collections::HashMap::new();
+    for line in text.lines() {
+        let line = line.trim_start_matches('\u{feff}').trim();
+        let Some(rest) = line.strip_prefix('[') else {
+            continue;
+        };
+        let Some((name, tail)) = rest.split_once(']') else {
+            continue;
+        };
+        let Some((_, value)) = tail.split_once('=') else {
+            continue;
+        };
+        if let Ok(id) = value.trim().parse::<i32>() {
+            out.insert(name.trim().to_owned(), id);
+        }
+    }
+    if out.is_empty() {
+        return Err(format!("{}: nenhum nome de classe", path.display()));
+    }
+    Ok(out)
 }

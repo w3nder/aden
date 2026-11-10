@@ -14,6 +14,12 @@ pub const MELEE_RANGE: i32 = 40;
 pub const CHASE_STEP_LIMIT: u32 = 60;
 pub const RUN_SPEED_INDEX: usize = 1;
 pub const ATTACK_TIME_CONSTANT: f64 = 500.0;
+/// O fator de atributo sai de uma tabela de resistencia no alvo ([alvo + indice*8 +
+/// 0x1228] em 0x7a8f41) que eu ainda nao portei, e a taxa de PvP sai da configuracao
+/// ([config + 0xa70]). Ate la os dois ficam neutros, o que e o caso de um alvo sem
+/// resistencia ao elemento e de um alvo que nao e jogador.
+pub const ATTRIBUTE_NEUTRAL: f64 = 1.0;
+pub const PVP_RATE_NEUTRAL: f64 = 1.0;
 pub const NO_SPEED_ATTACK_TIME: f64 = 1.8;
 pub const NPC_VIEW_RANGE: i32 = 3072;
 
@@ -566,7 +572,11 @@ impl Channel {
                     .selected_block(socket_id)
                     .and_then(|b| cached::read_loaded_character(&b).ok());
                 if let Some(c) = base {
-                    let before = c.level;
+                    // O nivel do bloco carregado e o do login, nao o corrente: comparar
+                    // com ele faria o save disparar a cada kill depois do primeiro
+                    // level-up. O oficial salva em CCreature::ValidateLevel, ou seja so
+                    // quando o nivel muda de fato.
+                    let before = self.world.level_of(socket_id).unwrap_or(c.level);
                     let after = aden_game::generated::experience::level_for(
                         i64::from(c.exp).saturating_add(total_exp),
                     );
@@ -877,7 +887,8 @@ impl Channel {
     }
 
     pub fn answer_skill_list(&self, socket_id: i32) {
-        if self.world.skills_of(socket_id).is_empty() {
+        if self.world.skills_of(socket_id).is_empty() && self.effective_skills(socket_id).is_empty()
+        {
             self.world.wants_window(socket_id, false, true);
             if let Some(char_id) = self.world.selected_char_id(socket_id) {
                 log::info!("socket {socket_id}: skills ainda nao carregaram, pedindo ao cached");
@@ -1082,6 +1093,157 @@ impl Channel {
         );
         let _ = mailbox.send(Outbound::Packet(game::npc_html_message(object_id, &html)));
         true
+    }
+
+    /// `skill_hit_time` e `reuse_delay` estao em **segundos** no skilldata: os valores
+    /// incluem 0.83, 1.08 e 2.5, e o maior e 300, o que descarta milissegundos e
+    /// descarta contagem de ticks. Dai o fator 1000.
+    ///
+    /// A divisao pela Casting Spd e inferencia minha, nao li a instrucao que a faz. O
+    /// que eu confirmei e que USE_SPEED_UNIT (333.0, em 0x9b2788) **nao** entra aqui:
+    /// seus cinco usos sao CCreature::ValidatePUseSpeed e os pacotes de info
+    /// (SendUserInfo, SendCharInfo, SendNPCInfo, SendSummonInfo), ou seja 333 e a
+    /// unidade de fio da velocidade, nao um divisor de cast. `m_use_speed` e um fator em
+    /// torno de 1.0, igual ao lado corpo a corpo que divide por velocidade.
+    fn cast_time(&self, skill: &aden_script::Skill, m_use_speed: f64) -> (i32, i32) {
+        let speed = if m_use_speed > 0.0 { m_use_speed } else { 1.0 };
+        let hit = (skill.skill_hit_time * 1000.0 / speed).round();
+        let reuse = (skill.reuse_delay * 1000.0).round();
+        (hit.max(0.0) as i32, reuse.max(0.0) as i32)
+    }
+
+    pub fn cast(self: &Arc<Self>, socket_id: i32, skill_id: i32) {
+        let Some(mailbox) = self.world.mailbox_of(socket_id) else {
+            return;
+        };
+        let level = self
+            .effective_skills(socket_id)
+            .into_iter()
+            .find(|(id, _)| *id == skill_id)
+            .map(|(_, level)| level);
+        let Some(skill_level) = level else {
+            log::info!("socket {socket_id}: skill {skill_id} nao esta na lista do personagem");
+            let _ = mailbox.send(Outbound::Packet(game::action_failed()));
+            return;
+        };
+        let Some(skill) = self.creation.skills.at(skill_id, skill_level).cloned() else {
+            log::info!("socket {socket_id}: skill {skill_id}/{skill_level} nao esta no skilldata");
+            let _ = mailbox.send(Outbound::Packet(game::action_failed()));
+            return;
+        };
+        if !skill.is_active() {
+            log::info!(
+                "socket {socket_id}: skill {:?} e operate_type {}, nao se usa",
+                skill.name,
+                skill.operate_type
+            );
+            let _ = mailbox.send(Outbound::Packet(game::action_failed()));
+            return;
+        }
+        let Some((char_id, computed, _, _)) = self.attacker_of(socket_id) else {
+            return;
+        };
+        let object_id = self.world.target_of(socket_id);
+        if object_id == 0 {
+            log::info!("socket {socket_id}: {:?} sem alvo", skill.name);
+            let _ = mailbox.send(Outbound::Packet(game::action_failed()));
+            return;
+        }
+        let Some(npc) = self.world.npc(object_id) else {
+            let _ = mailbox.send(Outbound::Packet(game::action_failed()));
+            return;
+        };
+        let Some(template) = self.creation.npcs.get(&npc.name).cloned() else {
+            return;
+        };
+        if !template.can_be_attacked || !npc.alive() {
+            let _ = mailbox.send(Outbound::Packet(game::action_failed()));
+            return;
+        }
+        let from = self.position_of(socket_id).unwrap_or([npc.x, npc.y, npc.z]);
+        let distance = (f64::from(from[0] - npc.x).powi(2) + f64::from(from[1] - npc.y).powi(2))
+            .sqrt();
+        if distance > f64::from(skill.cast_range) {
+            log::info!(
+                "socket {socket_id}: {:?} alcanca {} e o alvo esta a {distance:.0}",
+                skill.name,
+                skill.cast_range
+            );
+            let _ = mailbox.send(Outbound::Packet(game::action_failed()));
+            return;
+        }
+        let (hit_time, reuse_delay) = self.cast_time(&skill, computed.m_use_speed);
+        log::info!(
+            "socket {socket_id}: lanca {:?} ({skill_id}/{skill_level}) em {object_id} a {distance:.0}, cast {hit_time}ms reuso {reuse_delay}ms, mp_consume2 {}",
+            skill.name,
+            skill.mp_consume2
+        );
+        let _ = mailbox.send(Outbound::Packet(game::magic_skill_use(&game::MagicSkillUse {
+            caster: char_id,
+            target: object_id,
+            skill_id,
+            skill_level,
+            hit_time,
+            reuse_delay,
+            x: from[0],
+            y: from[1],
+            z: from[2],
+        })));
+        let _ = mailbox.send(Outbound::Packet(game::setup_gauge(
+            char_id,
+            game::GAUGE_BLUE,
+            hit_time,
+        )));
+        let power = skill
+            .effect("i_m_attack")
+            .and_then(|e| e.number(0))
+            .unwrap_or(0.0);
+        if power == 0.0 {
+            log::info!(
+                "socket {socket_id}: {:?} tem efeito {:?}, que eu ainda nao apliquei",
+                skill.name,
+                skill.effects.iter().map(|e| e.name.clone()).collect::<Vec<_>>()
+            );
+            return;
+        }
+        let base = aden_game::magic::damage(
+            computed.m_attack,
+            template.base_magic_defend,
+            power,
+            ATTRIBUTE_NEUTRAL,
+        );
+        let damage = aden_game::magic::apply(
+            base,
+            aden_game::magic::Resist::None,
+            false,
+            PVP_RATE_NEUTRAL,
+        );
+        log::info!(
+            "socket {socket_id}: {:?} M.Atk {:.0} contra M.Def {:.0} power {power} = {damage:.0}",
+            skill.name,
+            computed.m_attack,
+            template.base_magic_defend
+        );
+        let hit = combat::Hit {
+            damage: damage.round() as i32,
+            critical: false,
+            shield: false,
+            miss: false,
+        };
+        let channel = Arc::clone(self);
+        let wait = std::time::Duration::from_millis(u64::try_from(hit_time).unwrap_or(0));
+        tokio::spawn(async move {
+            tokio::time::sleep(wait).await;
+            if let Some(mailbox) = channel.world.mailbox_of(socket_id) {
+                let _ = mailbox.send(Outbound::Packet(game::magic_skill_launched(
+                    char_id,
+                    skill_id,
+                    skill_level,
+                    object_id,
+                )));
+            }
+            channel.land(socket_id, object_id, char_id, hit);
+        });
     }
 
     pub fn swing(&self, socket_id: i32, object_id: i32) -> Option<(i32, combat::Hit)> {
@@ -1603,23 +1765,62 @@ impl Channel {
             .send(cached::request_shortcut_info(char_id, socket_id, 0))
     }
 
+    /// A lista efetiva e a do banco mais as concedidas por auto_get. O servidor oficial
+    /// faz isso em CCreature::EnterWorld (0x518e4e) e CCreature::LevelUp: percorre a
+    /// lista da classe e chama o setter de skill em memoria quando auto_get esta ligado
+    /// e get_lv nao passa do nivel, sem gravar no banco. Por isso user_skill vazio e
+    /// legitimo: auto_get e estado derivado, recalculado a cada entrada no mundo.
+    pub fn effective_skills(&self, socket_id: i32) -> Vec<(i32, i32)> {
+        let mut levels: std::collections::BTreeMap<i32, i32> = self
+            .world
+            .skills_of(socket_id)
+            .into_iter()
+            .map(|s| (s.skill_id, s.skill_lev))
+            .collect();
+        if let Some(c) = self
+            .world
+            .selected_block(socket_id)
+            .and_then(|b| cached::read_loaded_character(&b).ok())
+        {
+            let level = self.world.level_of(socket_id).unwrap_or(c.level);
+            for (skill_id, skill_level) in self.creation.acquire.auto_granted(c.class_id, level) {
+                let slot = levels.entry(skill_id).or_insert(skill_level);
+                if skill_level > *slot {
+                    *slot = skill_level;
+                }
+            }
+        }
+        levels.into_iter().collect()
+    }
+
     pub fn send_skill_list(&self, socket_id: i32) {
         let Some(mailbox) = self.world.mailbox_of(socket_id) else {
             return;
         };
-        let skills = self.world.skills_of(socket_id);
+        let skills = self.effective_skills(socket_id);
         let mut block = Vec::with_capacity(skills.len() * game::SKILL_ENTRY_BYTES);
-        for skill in &skills {
+        let mut passives = 0usize;
+        for (id, level) in &skills {
+            let passive = self
+                .creation
+                .skills
+                .at(*id, *level)
+                .map(|s| i32::from(s.operate_type.starts_with('P')))
+                .unwrap_or(0);
+            passives += usize::from(passive == 1);
             game::write_skill_entry(
                 &mut block,
                 &game::SkillEntry {
-                    passive: 0,
-                    level: skill.skill_lev,
-                    id: skill.skill_id,
+                    passive,
+                    level: *level,
+                    id: *id,
                 },
             );
         }
-        log::info!("socket {socket_id}: SkillList with {} skill(s)", skills.len());
+        log::info!(
+            "socket {socket_id}: SkillList com {} skill(s), {passives} passiva(s)",
+            skills.len()
+        );
         let _ = mailbox.send(Outbound::Packet(game::skill_list(
             skills.len() as i32,
             &block,

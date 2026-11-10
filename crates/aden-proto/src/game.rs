@@ -446,6 +446,76 @@ pub fn equip_update(change: i32, object_id: i32, body_part: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
+pub const S_MAGIC_SKILL_USE: u8 = 0x48;
+pub const S_MAGIC_SKILL_LAUNCHED: u8 = 0x76;
+pub const C_REQUEST_MAGIC_SKILL_USE: u8 = 0x2f;
+
+/// O handler oficial de 0x2f esta em L2Server.exe 0x87aee0..0x87b232: ele desmonta o
+/// corpo com "ddc" (skill_id, ctrl, shift) e chama o virtual +0x618 do User passando
+/// `ctrl != 0` e `shift != 0` como bool.
+pub struct MagicSkillUseRequest {
+    pub skill_id: i32,
+    pub ctrl: bool,
+    pub shift: bool,
+}
+
+pub fn read_magic_skill_use(body: &[u8]) -> Result<MagicSkillUseRequest, GameError> {
+    let opcode = *body.first().ok_or(GameError::Empty)?;
+    if opcode != C_REQUEST_MAGIC_SKILL_USE {
+        return Err(GameError::Unexpected(opcode));
+    }
+    let mut r = Reader::new(&body[1..]);
+    Ok(MagicSkillUseRequest {
+        skill_id: r.read_d()?,
+        ctrl: r.read_d()? != 0,
+        shift: r.read_c()? != 0,
+    })
+}
+
+/// Layout da tabela do engine.dll: 'dddddddddh'. Os emissores do servidor usam
+/// 'cdddddddddh' mais um bloco contado pelo 'h', que sao posicoes de solo de tres
+/// dwords cada; com contagem zero o bloco nao existe.
+pub struct MagicSkillUse {
+    pub caster: i32,
+    pub target: i32,
+    pub skill_id: i32,
+    pub skill_level: i32,
+    pub hit_time: i32,
+    pub reuse_delay: i32,
+    pub x: i32,
+    pub y: i32,
+    pub z: i32,
+}
+
+pub fn magic_skill_use(p: &MagicSkillUse) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_MAGIC_SKILL_USE);
+    for value in [
+        p.caster,
+        p.target,
+        p.skill_id,
+        p.skill_level,
+        p.hit_time,
+        p.reuse_delay,
+        p.x,
+        p.y,
+        p.z,
+    ] {
+        w.write_d(value);
+    }
+    w.write_h(0);
+    w.into_bytes()
+}
+
+pub fn magic_skill_launched(caster: i32, skill_id: i32, skill_level: i32, target: i32) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_MAGIC_SKILL_LAUNCHED);
+    for value in [caster, skill_id, skill_level, 1, target] {
+        w.write_d(value);
+    }
+    w.into_bytes()
+}
+
 pub const INVENTORY_UPDATE_ADD: u16 = 1;
 pub const INVENTORY_UPDATE_MODIFY: u16 = 2;
 pub const INVENTORY_UPDATE_REMOVE: u16 = 3;

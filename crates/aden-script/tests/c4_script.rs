@@ -319,3 +319,50 @@ fn setting_txt_le_inteiro() {
         s.initial_equipment.values().map(Vec::len).max().unwrap()
     );
 }
+
+#[test]
+#[ignore = "precisa do ADEN_SERVER_DIR"]
+fn auto_get_sai_do_skillacquire_oficial() {
+    let dir = script_dir();
+    let skills = aden_script::SkillData::load(&dir.join("skilldata.txt")).unwrap();
+    let mut classes = std::collections::HashMap::new();
+    let pch = read_utf16(&dir.join("manual_pch.txt")).unwrap();
+    for line in pch.lines() {
+        let line = line.trim_start_matches('\u{feff}').trim();
+        if let Some(rest) = line.strip_prefix('[') {
+            if let Some((name, tail)) = rest.split_once(']') {
+                if let Some((_, value)) = tail.split_once('=') {
+                    if let Ok(id) = value.trim().parse::<i32>() {
+                        classes.insert(name.trim().to_owned(), id);
+                    }
+                }
+            }
+        }
+    }
+    let acquire =
+        aden_script::SkillAcquire::load(&dir.join("skillacquire.txt"), &classes, &skills).unwrap();
+
+    println!("skills: {}", skills.by_id.len());
+    println!("classes com lista: {}", acquire.by_class.len());
+    println!("secoes sem id: {:?}", acquire.unknown_sections);
+    println!("nomes nao resolvidos: {}", acquire.unknown_skills.len());
+    for (class_id, level) in [(10, 1), (10, 8), (0, 1), (0, 20), (11, 20), (94, 80)] {
+        let granted = acquire.auto_granted(class_id, level);
+        let named: Vec<String> = granted
+            .iter()
+            .map(|(id, lv)| {
+                let name = skills
+                    .at(*id, *lv)
+                    .map(|s| s.name.clone())
+                    .unwrap_or_default();
+                format!("{id}/{lv} {name}")
+            })
+            .collect();
+        println!(
+            "classe {class_id} nivel {level}: {} skill(s)\n   {}",
+            granted.len(),
+            named.join("\n   ")
+        );
+    }
+    assert!(!acquire.by_class.is_empty());
+}

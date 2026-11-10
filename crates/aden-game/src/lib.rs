@@ -2,6 +2,7 @@ pub mod generated;
 pub mod combat;
 pub mod drops;
 pub mod geo;
+pub mod magic;
 pub mod movement;
 pub mod path;
 pub mod reach;

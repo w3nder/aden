@@ -115,6 +115,12 @@ pub struct World {
     npc_at: Mutex<FxHashMap<(String, i32, i32, i32), i32>>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StackError {
+    NoStack,
+    Overflow { had: i32, adding: i32 },
+}
+
 impl World {
     pub fn new() -> Self {
         Self::default()
@@ -317,17 +323,34 @@ impl World {
             .remove(&item_object_id)
     }
 
+    /// O oficial e CInventory::CreateOrAddItem (0x61c6d0): ele acha a pilha por
+    /// GetByDBID e faz `[dados + 0x68] += quantidade`, mas antes compara a soma contra
+    /// 0x7fffffff e, se passar, **recusa e loga** "item amount is invalid" em vez de
+    /// truncar. Por isso aqui e checked_add e nao saturating_add.
+    ///
+    /// A pilha e escolhida pelo chamador no oficial, que passa o DB id: para adena isso
+    /// e CInventory::GetAdenaDBID (0x613580), que varre o inventario procurando o tipo
+    /// 0x39 (57, cravado no binario). Como o oficial mantem uma pilha por tipo
+    /// justamente por causa desses buscadores, casar por tipo da o mesmo resultado.
     pub fn stack_onto(
         &self,
         socket_id: i32,
         item_type: i32,
         amount: i32,
-    ) -> Option<aden_proto::cached::ItemRecord> {
+    ) -> Result<aden_proto::cached::ItemRecord, StackError> {
         let mut lobby = self.lobby.lock().expect("lobby");
-        let line = lobby.get_mut(&socket_id)?;
-        let record = line.items.iter_mut().find(|r| r.item_type == item_type)?;
-        record.amount = record.amount.saturating_add(amount);
-        Some(*record)
+        let line = lobby.get_mut(&socket_id).ok_or(StackError::NoStack)?;
+        let record = line
+            .items
+            .iter_mut()
+            .find(|r| r.item_type == item_type)
+            .ok_or(StackError::NoStack)?;
+        let total = record.amount.checked_add(amount).ok_or(StackError::Overflow {
+            had: record.amount,
+            adding: amount,
+        })?;
+        record.amount = total;
+        Ok(*record)
     }
 
     pub fn push_item(&self, socket_id: i32, record: aden_proto::cached::ItemRecord) {
@@ -689,5 +712,51 @@ mod tests {
         let world = World::new();
         let ids: Vec<i32> = (0..4).map(|_| world.next_socket_id()).collect();
         assert_eq!(ids, vec![0, 1, 2, 3]);
+    }
+}
+
+#[cfg(test)]
+mod stack_tests {
+    use super::*;
+
+    fn with_adena(amount: i32) -> World {
+        let world = World::default();
+        world.remember_items(1, vec![aden_proto::cached::ItemRecord {
+            item_id: 100,
+            item_type: 57,
+            amount,
+            ..Default::default()
+        }]);
+        world
+    }
+
+    #[test]
+    fn a_second_pickup_grows_the_same_stack() {
+        let world = with_adena(9226);
+        let record = world.stack_onto(1, 57, 5224).expect("empilha");
+        assert_eq!(record.item_id, 100);
+        assert_eq!(record.amount, 14450);
+        assert_eq!(world.items_of(1).len(), 1);
+    }
+
+    #[test]
+    fn a_type_without_a_stack_is_not_an_overflow() {
+        let world = with_adena(1);
+        assert_eq!(world.stack_onto(1, 1147, 1), Err(StackError::NoStack));
+    }
+
+    /// CInventory::CreateOrAddItem compara a soma contra 0x7fffffff e recusa em vez de
+    /// truncar, logando "item amount is invalid".
+    #[test]
+    fn passing_the_official_ceiling_is_refused_and_the_stack_is_untouched() {
+        let world = with_adena(i32::MAX - 10);
+        assert_eq!(
+            world.stack_onto(1, 57, 11),
+            Err(StackError::Overflow {
+                had: i32::MAX - 10,
+                adding: 11
+            })
+        );
+        assert_eq!(world.items_of(1)[0].amount, i32::MAX - 10);
     }
 }

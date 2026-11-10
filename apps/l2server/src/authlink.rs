@@ -766,7 +766,18 @@ impl Channel {
             .of_type(item.item_type)
             .is_some_and(|data| data.stacks());
         if stacks {
-            if let Some(record) = self.world.stack_onto(socket_id, item.item_type, item.amount) {
+            match self.world.stack_onto(socket_id, item.item_type, item.amount) {
+                Err(aden_game::world::StackError::Overflow { had, adding }) => {
+                    log::warn!(
+                        "socket {socket_id}: item amount is invalid [{}][{had}][{adding}], devolvendo ao chao",
+                        item.item_type
+                    );
+                    self.world.drop_on_ground(item);
+                    let _ = mailbox.send(Outbound::Packet(game::action_failed()));
+                    return;
+                }
+                Err(aden_game::world::StackError::NoStack) => {}
+                Ok(record) => {
                 log::info!(
                     "socket {socket_id}: tipo {} empilhou no object {} e agora tem {}",
                     record.item_type,
@@ -789,6 +800,7 @@ impl Channel {
                     }],
                 ));
                 return;
+                }
             }
         }
         self.world.expect_item(object_id, socket_id, cached::ItemRecord {

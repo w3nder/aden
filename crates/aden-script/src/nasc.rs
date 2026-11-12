@@ -77,6 +77,17 @@ fn quoted(text: &str) -> Option<&str> {
 
 pub const DIALOGUE_EVENTS: [&str; 3] = ["TALKED", "TALK_SELECTED", "MENU_SELECTED"];
 
+/// Os eventos que fazem o mob reagir. O ai.obj tem 63 eventos distintos em 5518
+/// handlers; estes cinco sao os de combate e ciclo de vida: ATTACKED 570 handlers,
+/// SEE_CREATURE 192, MY_DYING 1319, CLAN_ATTACKED 146 e CREATED 471.
+pub const COMBAT_EVENTS: [&str; 5] = [
+    "ATTACKED",
+    "SEE_CREATURE",
+    "CLAN_ATTACKED",
+    "MY_DYING",
+    "CREATED",
+];
+
 impl Script {
     pub fn parse(lines: impl Iterator<Item = String>) -> Result<Self, Error> {
         Self::parse_events(lines, None)
@@ -421,11 +432,24 @@ pub struct Outcome {
     pub steps: usize,
     pub unknown_ops: Vec<String>,
     pub missing_labels: Vec<String>,
+    pub desires: Vec<Desire>,
+    pub says: Vec<String>,
 }
 
 /// O que o servidor precisa responder para a IA. Funcao que nao estiver aqui devolve zero
 /// e fica registrada em `Outcome::unimplemented`: a saida nunca parece completa quando nao
 /// e.
+/// O que um handler de combate produz. O NASC nao manda o mob atacar: ele empilha um
+/// **desejo** com um valor, e a fila de desejos do motor escolhe o maior. A chamada e
+/// `AddAttackDesire(myself, alvo, flag, valor)`, com o resultado descartado.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Desire {
+    Attack { flag: i64, value: i64 },
+    UseSkill { skill: i64, value: i64 },
+    MoveTo { value: i64 },
+    Flee { value: i64 },
+}
+
 pub trait Host {
     fn own_item_count(&self, _item: i64) -> i64 {
         0
@@ -445,6 +469,34 @@ pub trait Host {
     fn memo_state(&self, _quest: i64, _slot: i64) -> i64 {
         0
     }
+    fn rand(&self, bound: i64) -> i64 {
+        let _ = bound;
+        0
+    }
+    fn distance_to_target(&self) -> i64 {
+        0
+    }
+    fn has_target(&self) -> bool {
+        false
+    }
+    fn in_my_territory(&self) -> bool {
+        true
+    }
+    fn life_time(&self) -> i64 {
+        0
+    }
+    fn in_category(&self, _category: i64, _who: i64) -> bool {
+        false
+    }
+}
+
+/// Le o argumento `n` contando do topo da pilha, que e a ordem inversa do push.
+fn arg(stack: &[Value], from_top: usize) -> i64 {
+    let len = stack.len();
+    if from_top >= len {
+        return 0;
+    }
+    stack[len - 1 - from_top].as_int()
 }
 
 #[derive(Debug, Default)]
@@ -698,6 +750,47 @@ pub fn run_with(
                     "GetItemCountByName" | "OwnItemCountByName" => Value::Int(
                         host.item_count_by_name(&stack.last().map(Value::as_text).unwrap_or_default()),
                     ),
+                    "AddAttackDesire" => {
+                        let value = arg(&stack, 0);
+                        let flag = arg(&stack, 1);
+                        out.desires.push(Desire::Attack { flag, value });
+                        Value::Int(1)
+                    }
+                    "AddUseSkillDesire" => {
+                        // AddUseSkillDesire(myself, alvo, skill, ?, ?, valor): o valor e
+                        // o ultimo empilhado e a skill esta logo depois do alvo.
+                        let value = arg(&stack, 0);
+                        let skill = arg(&stack, 3);
+                        out.desires.push(Desire::UseSkill { skill, value });
+                        Value::Int(1)
+                    }
+                    "AddMoveToDesire" => {
+                        out.desires.push(Desire::MoveTo { value: arg(&stack, 0) });
+                        Value::Int(1)
+                    }
+                    "AddFleeDesire" => {
+                        out.desires.push(Desire::Flee { value: arg(&stack, 0) });
+                        Value::Int(1)
+                    }
+                    "Say" => {
+                        let text = stack.last().map(Value::as_text).unwrap_or_default();
+                        if !text.is_empty() {
+                            out.says.push(text);
+                        }
+                        Value::Int(1)
+                    }
+                    "Rand" => {
+                        let bound = arg(&stack, 0).max(1);
+                        Value::Int(host.rand(bound))
+                    }
+                    "DistFromMe" => Value::Int(host.distance_to_target()),
+                    "IsNullCreature" => Value::Int(i64::from(!host.has_target())),
+                    "InMyTerritory" => Value::Int(i64::from(host.in_my_territory())),
+                    "GetLifeTime" => Value::Int(host.life_time()),
+                    "IsInCategory" => {
+                        Value::Int(i64::from(host.in_category(arg(&stack, 1), arg(&stack, 0))))
+                    }
+                    "FloatToInt" => Value::Int(arg(&stack, 0)),
                     "GetLevel" | "Level" => Value::Int(host.level()),
                     "GetClassId" | "ClassId" => Value::Int(host.class_id()),
                     "GetOneTimeQuestFlag" | "GetQuestFlag" => {

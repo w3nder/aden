@@ -195,8 +195,10 @@ impl Creation {
             let started = std::time::Instant::now();
             let text = aden_script::text::read_utf16(&ai_obj).map_err(|e| e.to_string())?;
             let lines = text.split(|c| c == '\n' || c == '\0').map(str::to_owned);
-            out.ai_vm = nasc::Script::parse_events(lines, Some(&nasc::DIALOGUE_EVENTS))
-                .map_err(|e| e.to_string())?;
+            let mut wanted: Vec<&str> = nasc::DIALOGUE_EVENTS.to_vec();
+            wanted.extend_from_slice(&nasc::COMBAT_EVENTS);
+            out.ai_vm =
+                nasc::Script::parse_events(lines, Some(&wanted)).map_err(|e| e.to_string())?;
             let ops: usize = out
                 .ai_vm
                 .classes
@@ -204,7 +206,7 @@ impl Creation {
                 .map(|c| c.handlers.values().map(|h| h.ops.len()).sum::<usize>())
                 .sum();
             log::info!(
-                "maquina do NASC: {} classe(s), {ops} instrucao(oes) do caminho de dialogo, {} campo(s) de evento, em {:.1}s",
+                "maquina do NASC: {} classe(s), {ops} instrucao(oes) de dialogo e combate, {} campo(s) de evento, em {:.1}s",
                 out.ai_vm.classes.len(),
                 out.ai_vm.event_fields.len(),
                 started.elapsed().as_secs_f64()

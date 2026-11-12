@@ -119,6 +119,11 @@ pub struct Npc {
     pub max_mp: f64,
     pub corpse_time: i32,
     pub respawn: i32,
+    /// Socket do jogador que o mob escolheu atacar. Zero quer dizer sem alvo. O NASC nao
+    /// manda atacar: ele empilha um desejo com valor (AddAttackDesire, valor 2000 no
+    /// caso comum) e a fila de desejos escolhe o maior. Aqui guardo o vencedor.
+    pub target_socket: i32,
+    pub desire: i64,
 }
 
 impl Npc {
@@ -363,6 +368,32 @@ impl World {
     /// CCreature::AddAbnormalStatus(slot, nivel) (0x4d9640) sobrescreve o que estava no
     /// slot, e o oficial corta em MAX_ABNORMAL_STATUS = 20 (0x827d51). Expirado sai
     /// antes de medir o limite.
+    /// Aplica o desejo de ataque vindo do NASC. So troca de alvo quando o desejo novo e
+    /// maior, que e o comportamento da fila de desejos do motor.
+    pub fn want_attack(&self, object_id: i32, socket_id: i32, desire: i64) -> bool {
+        let mut npcs = self.npcs.lock().expect("npcs");
+        let Some(npc) = npcs.get_mut(&object_id) else {
+            return false;
+        };
+        if npc.target_socket == socket_id {
+            npc.desire = npc.desire.max(desire);
+            return false;
+        }
+        if desire <= npc.desire && npc.target_socket != 0 {
+            return false;
+        }
+        npc.target_socket = socket_id;
+        npc.desire = desire;
+        true
+    }
+
+    pub fn forget_target(&self, object_id: i32) {
+        if let Some(npc) = self.npcs.lock().expect("npcs").get_mut(&object_id) {
+            npc.target_socket = 0;
+            npc.desire = 0;
+        }
+    }
+
     pub fn apply_buff(&self, socket_id: i32, active: crate::buff::Active) {
         let now = std::time::Instant::now();
         let mut lobby = self.lobby.lock().expect("lobby");

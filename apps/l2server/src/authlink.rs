@@ -17,6 +17,9 @@ pub const ATTACK_TIME_CONSTANT: f64 = 500.0;
 /// A taxa de dano magico em PvP sai da configuracao ([config + 0xa70], lida em
 /// 0x7a90ed). Neutra ela vale 1.0, que e o caso de alvo que nao e jogador.
 pub const PVP_RATE_NEUTRAL: f64 = 1.0;
+/// Raio de colisao do jogador, do PC_parameter do C4.
+pub const PLAYER_COLLISION_RADIUS: f64 = 10.0;
+pub const PLAYER_COLLISION_HEIGHT: f64 = 24.0;
 /// As taxas de cura do lancador ([caster + 0xbe0]) e do alvo ([alvo + 0x978]) vem de
 /// atributos que eu ainda nao portei; neutras elas valem 1.0.
 pub const HEAL_RATE_NEUTRAL: f64 = 1.0;
@@ -483,6 +486,8 @@ impl Channel {
                 continue;
             };
             let living = self.world.spawn_npc(aden_game::world::Npc {
+                target_socket: 0,
+                desire: 0,
                 object_id: 0,
                 class_id: npc.class_id,
                 name: npc_name.clone(),
@@ -943,6 +948,160 @@ impl Channel {
             &c.char_name,
             &said.text,
         )));
+    }
+
+    /// O laco de ataque do mob. Usa as mesmas funcoes portadas do lado do jogador:
+    /// `reach::attackable` (CheckAttackable 0x6960d0) para saber se alcanca,
+    /// `combat::strike` para o dano e o ritmo vem de `base_attack_speed` do npcdata com
+    /// a mesma constante de 500.0 do ataque do jogador.
+    pub fn npc_combat(self: Arc<Self>, object_id: i32) {
+        tokio::spawn(async move {
+            loop {
+                let Some(npc) = self.world.npc(object_id) else {
+                    return;
+                };
+                if !npc.alive() || npc.target_socket == 0 {
+                    self.world.forget_target(object_id);
+                    return;
+                }
+                let socket_id = npc.target_socket;
+                let Some(template) = self.creation.npcs.get(&npc.name).cloned() else {
+                    return;
+                };
+                let Some(mailbox) = self.world.mailbox_of(socket_id) else {
+                    self.world.forget_target(object_id);
+                    return;
+                };
+                let Some(at) = self.position_of(socket_id) else {
+                    self.world.forget_target(object_id);
+                    return;
+                };
+                let Some(vitals) = self.world.vitals_of(socket_id) else {
+                    self.world.forget_target(object_id);
+                    return;
+                };
+                if !vitals.alive() {
+                    self.world.forget_target(object_id);
+                    return;
+                }
+                let dx = f64::from(at[0] - npc.x);
+                let dy = f64::from(at[1] - npc.y);
+                let squared = dx * dx + dy * dy;
+                let range = f64::from(template.base_attack_range.max(1));
+                let reach = aden_game::reach::attackable(
+                    range,
+                    template.collision_radius,
+                    PLAYER_COLLISION_RADIUS,
+                    squared,
+                    template.collision_height,
+                    PLAYER_COLLISION_HEIGHT,
+                    npc.z,
+                    at[2],
+                );
+                let seconds = if template.attack_speed > 0 {
+                    ATTACK_TIME_CONSTANT / f64::from(template.attack_speed)
+                } else {
+                    NO_SPEED_ATTACK_TIME
+                };
+                if !reach {
+                    log::debug!(
+                        "npc {object_id} nao alcanca o socket {socket_id}, {:.0} de distancia",
+                        squared.sqrt()
+                    );
+                    tokio::time::sleep(std::time::Duration::from_millis(
+                        (seconds * 1000.0) as u64,
+                    ))
+                    .await;
+                    continue;
+                }
+                let attack = combat::Attack {
+                    p_attack: template.base_physical_attack,
+                    random_damage: template.base_rand_dam,
+                    ..combat::Attack::default()
+                };
+                let defence = combat::Defence {
+                    p_defend: self
+                        .attacker_of(socket_id)
+                        .map(|(_, s, _, _)| s.p_defend)
+                        .unwrap_or(0.0),
+                    shield_defend: 0.0,
+                };
+                let hit = combat::strike(&attack, &defence, template.base_critical, 0.0);
+                let mut flags = 0u8;
+                if hit.critical {
+                    flags |= game::HIT_CRITICAL;
+                }
+                if hit.miss {
+                    flags |= game::HIT_MISS;
+                }
+                let _ = mailbox.send(Outbound::Packet(game::attack(
+                    object_id,
+                    npc.x,
+                    npc.y,
+                    npc.z,
+                    &[game::AttackHit {
+                        target_id: self.world.selected_char_id(socket_id).unwrap_or(0),
+                        damage: hit.damage,
+                        flags,
+                    }],
+                )));
+                if let Some(after) =
+                    self.world
+                        .change_vitals(socket_id, -f64::from(hit.damage), 0.0, 0.0)
+                {
+                    log::info!(
+                        "npc {object_id} bate no socket {socket_id} por {}, restam {:.0}/{:.0} hp",
+                        hit.damage,
+                        after.hp,
+                        after.max_hp
+                    );
+                    self.send_vitals(socket_id);
+                    if !after.alive() {
+                        log::info!("socket {socket_id} morreu para o npc {object_id}");
+                        self.world.forget_target(object_id);
+                        return;
+                    }
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(
+                    (seconds * 1000.0) as u64,
+                ))
+                .await;
+            }
+        });
+    }
+
+    /// Roda o handler ATTACKED do mob e aplica os desejos que ele empilhar. O NASC nao
+    /// manda atacar: ele chama AddAttackDesire(myself, alvo, flag, valor) e a fila de
+    /// desejos escolhe o maior. No ai.obj o valor comum e 2000.
+    pub fn provoke(self: &Arc<Self>, socket_id: i32, object_id: i32, npc_name: &str, damage: i32) {
+        let Some(outcome) = self.run_ai(socket_id, npc_name, "ATTACKED", i64::from(damage), 0)
+        else {
+            return;
+        };
+        let mut best = 0i64;
+        for desire in &outcome.desires {
+            if let aden_script::nasc::Desire::Attack { value, .. } = desire {
+                best = best.max(*value);
+            }
+        }
+        if !outcome.says.is_empty() {
+            log::info!("npc {object_id} ({npc_name}) diz {:?}", outcome.says);
+        }
+        if best == 0 {
+            if !outcome.desires.is_empty() {
+                log::info!(
+                    "npc {object_id} ({npc_name}) ATTACKED gerou {:?}, nenhum de ataque",
+                    outcome.desires
+                );
+            }
+            return;
+        }
+        if self.world.want_attack(object_id, socket_id, best) {
+            log::info!(
+                "npc {object_id} ({npc_name}) quer atacar o socket {socket_id}, desejo {best}"
+            );
+            self.clone().npc_combat(object_id);
+        }
     }
 
     pub fn run_ai(
@@ -1501,6 +1660,9 @@ impl Channel {
         let Some(after) = self.world.damage_npc(object_id, f64::from(hit.damage)) else {
             return false;
         };
+        if after.alive() {
+            self.provoke(socket_id, object_id, &after.name, hit.damage);
+        }
         let _ = mailbox.send(Outbound::Packet(game::status_update(
             object_id,
             &[

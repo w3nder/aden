@@ -90,17 +90,12 @@ cargo build --quiet $flag || exit 1
 parar
 sleep 0.3
 
+# A configuracao NAO e reescrita. Antes este script gravava a URL com a senha dentro dos
+# apps/*/*.toml, que sao arquivos rastreados, e foi assim que a credencial acabou em 53
+# commits. Agora ela viaja por ambiente e o toml guarda so um exemplo.
 echo "== apontando a configuracao para $host:$port/$db e Script em $ADEN_SERVER_DIR"
-ADEN_PG_URL="$url" python3 - <<'PY'
-import os, pathlib, re
-url = os.environ["ADEN_PG_URL"]
-for caminho in ("apps/authd/authd.toml", "apps/cached/cached.toml"):
-    p = pathlib.Path(caminho)
-    p.write_text(re.sub(r'(?m)^url = ".*"$', f'url = "{url}"', p.read_text()))
-script = pathlib.Path(os.environ["ADEN_SERVER_DIR"]) / "Script"
-p = pathlib.Path("apps/l2server/l2server.toml")
-p.write_text(re.sub(r'(?m)^script_dir = ".*"$', f'script_dir = "{script}"', p.read_text()))
-PY
+export ADEN_DB_URL="$url"
+export ADEN_SCRIPT_DIR="$ADEN_SERVER_DIR/Script"
 
 start() {
   local nome=$1 config=$2

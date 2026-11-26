@@ -3,7 +3,9 @@ bind = "0.0.0.0:2010"
 packet_size_offset = 3
 
 [db]
-url = "postgres://unkbot:123456@127.0.0.1:5432/lineage"
+# Sem segredo aqui: a URL real vem de ADEN_DB_URL, que o run.sh monta a partir do
+# aden.env (fora do git). Este valor e so exemplo para o toml parsear.
+url = "postgres://usuario:senha@127.0.0.1:5432/lineage"
 
 [cache]
 max_characters_per_account = 10

@@ -62,10 +62,20 @@ pub enum ConfigError {
 }
 
 impl Config {
+    /// `ADEN_SCRIPT_DIR` sobrepoe o toml quando existe. Antes o `run.sh` reescrevia o
+    /// arquivo rastreado a cada start, o que sujava a arvore e foi como a credencial do
+    /// banco acabou em 53 commits pelos outros dois toml.
     pub fn load(path: &Path) -> Result<Self, ConfigError> {
         let name = path.display().to_string();
         let text = std::fs::read_to_string(path).map_err(|e| ConfigError::Io(name.clone(), e))?;
-        toml::from_str(&text).map_err(|e| ConfigError::Parse(name, e))
+        let mut config: Self =
+            toml::from_str(&text).map_err(|e| ConfigError::Parse(name, e))?;
+        if let Ok(dir) = std::env::var("ADEN_SCRIPT_DIR") {
+            if !dir.is_empty() {
+                config.game.script_dir = dir;
+            }
+        }
+        Ok(config)
     }
 }
 

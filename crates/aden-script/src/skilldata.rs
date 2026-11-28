@@ -52,6 +52,8 @@ pub struct Skill {
     pub attribute: String,
     pub target_type: String,
     pub affect_scope: String,
+    pub affect_range: i32,
+    pub affect_limit: [i32; 2],
     pub effect_point: i32,
     pub abnormal_time: i32,
     pub abnormal_level: i32,
@@ -86,28 +88,36 @@ fn unbracket(value: &str) -> &str {
 fn parse_effects(value: &str) -> Vec<Effect> {
     let mut out = Vec::new();
     let mut depth = 0usize;
-    let mut current = String::new();
+    let mut field = String::new();
+    let mut fields = Vec::new();
     for ch in value.chars() {
         match ch {
             '{' => {
                 depth += 1;
                 if depth == 2 {
-                    current.clear();
+                    fields.clear();
+                    field.clear();
                 }
             }
             '}' => {
-                if depth == 2 && !current.trim().is_empty() {
-                    let mut parts = current.split(';').map(str::trim);
-                    if let Some(name) = parts.next() {
+                if depth == 2 {
+                    fields.push(field.trim().to_owned());
+                    let mut parts = std::mem::take(&mut fields).into_iter();
+                    if let Some(name) = parts.next().filter(|name| !name.is_empty()) {
                         out.push(Effect {
-                            name: name.to_owned(),
-                            args: parts.map(str::to_owned).collect(),
+                            name,
+                            args: parts.collect(),
                         });
                     }
+                    field.clear();
                 }
                 depth = depth.saturating_sub(1);
             }
-            _ if depth >= 2 => current.push(ch),
+            ';' if depth == 2 => {
+                fields.push(field.trim().to_owned());
+                field.clear();
+            }
+            _ if depth >= 2 => field.push(ch),
             _ => {}
         }
     }
@@ -156,6 +166,16 @@ impl SkillData {
                     "attribute" => skill.attribute = value.to_owned(),
                     "target_type" => skill.target_type = value.to_owned(),
                     "affect_scope" => skill.affect_scope = value.to_owned(),
+                    "affect_range" => skill.affect_range = value.parse().unwrap_or_default(),
+                    "affect_limit" => {
+                        for (field, raw) in skill
+                            .affect_limit
+                            .iter_mut()
+                            .zip(value.trim_matches(['{', '}']).split(';'))
+                        {
+                            *field = raw.trim().parse().unwrap_or_default();
+                        }
+                    }
                     "effect_point" => skill.effect_point = value.parse().unwrap_or(0),
                     "abnormal_time" => skill.abnormal_time = value.parse().unwrap_or(0),
                     "abnormal_lv" => skill.abnormal_level = value.parse().unwrap_or(0),

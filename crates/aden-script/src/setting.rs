@@ -23,6 +23,21 @@ pub const BASE_CLASS_KEYS: [&str; BASE_CLASSES] = [
 pub const BASE_CLASS_IDS: [i32; BASE_CLASSES] = [0, 10, 18, 25, 31, 38, 44, 49, 53];
 pub const BASE_CLASS_RACES: [i32; BASE_CLASSES] = [0, 0, 1, 1, 2, 2, 3, 3, 4];
 
+pub fn base_class_id(class_id: i32) -> Option<i32> {
+    match class_id {
+        0..=9 | 88..=93 | 119 => Some(0),
+        10..=17 | 94..=98 => Some(10),
+        18..=24 | 99..=102 => Some(18),
+        25..=30 | 103..=105 => Some(25),
+        31..=37 | 106..=109 => Some(31),
+        38..=43 | 110..=112 => Some(38),
+        44..=48 | 113..=114 => Some(44),
+        49..=52 | 115..=116 => Some(49),
+        53..=57 | 117..=118 => Some(53),
+        _ => None,
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Point {
     pub x: i32,
@@ -31,12 +46,60 @@ pub struct Point {
 }
 
 #[derive(Debug, Clone, Default)]
+pub struct RestartArea {
+    pub vertices: Vec<[i32; 4]>,
+    pub destinations: HashMap<String, String>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct RestartGroup {
+    pub name: String,
+    pub points: Vec<Point>,
+    pub chaotic_points: Vec<Point>,
+    pub maps: Vec<[i32; 2]>,
+    pub race_redirect: Option<(String, String)>,
+    pub bulletin_board: i32,
+    pub location_name: i32,
+}
+
+#[derive(Debug, Clone, Default)]
 pub struct Setting {
+    pub restart_areas: Vec<RestartArea>,
+    pub restart_groups: Vec<RestartGroup>,
     pub initial_equipment: HashMap<String, Vec<String>>,
     pub initial_start_point: HashMap<String, Vec<Point>>,
     pub minimum_stat: HashMap<String, [i32; STATS]>,
     pub maximum_stat: HashMap<String, [i32; STATS]>,
     pub recommended_stat: HashMap<String, [i32; STATS]>,
+}
+
+impl RestartArea {
+    fn contains(&self, position: Point) -> bool {
+        let Some(&[_, _, min_z, max_z]) = self.vertices.first() else {
+            return false;
+        };
+        if !(min_z..=max_z).contains(&position.z) {
+            return false;
+        }
+
+        let mut inside = false;
+        let x = f64::from(position.x);
+        let y = f64::from(position.y);
+        for (start, end) in self
+            .vertices
+            .iter()
+            .zip(self.vertices.iter().cycle().skip(1))
+        {
+            let [ax, ay, ..] = start.map(f64::from);
+            let [bx, by, ..] = end.map(f64::from);
+            if ((ay < y && y <= by) || (by < y && y <= ay))
+                && x - ax > (bx - ax) * (y - ay) / (by - ay)
+            {
+                inside = !inside;
+            }
+        }
+        inside
+    }
 }
 
 fn braced(value: &str) -> &str {
@@ -113,6 +176,44 @@ fn point(path: &str, line: usize, value: &str) -> Result<Point, Error> {
     })
 }
 
+fn restart_error(path: &str, line: usize, message: impl Into<String>) -> Error {
+    Error::Parse {
+        path: path.to_owned(),
+        line,
+        msg: message.into(),
+    }
+}
+
+fn restart_tuple<const N: usize>(path: &str, line: usize, value: &str) -> Result<[i32; N], Error> {
+    let parts: Vec<_> = braced(value).split(';').collect();
+    if parts.len() != N {
+        return Err(restart_error(
+            path,
+            line,
+            format!("expected {N} restart coordinates: {value}"),
+        ));
+    }
+    let mut values = [0; N];
+    for (target, source) in values.iter_mut().zip(parts) {
+        *target = source.trim().parse().map_err(|_| {
+            restart_error(path, line, format!("invalid restart coordinate: {source}"))
+        })?;
+    }
+    Ok(values)
+}
+
+fn restart_destination(path: &str, line: usize, value: &str) -> Result<(String, String), Error> {
+    let names = bracketed_names(value);
+    match names.as_slice() {
+        [race, name] => Ok((race.clone(), name.clone())),
+        _ => Err(restart_error(
+            path,
+            line,
+            format!("invalid restart destination: {value}"),
+        )),
+    }
+}
+
 fn strip_comment(line: &str) -> &str {
     match line.find("//") {
         Some(at) => &line[..at],
@@ -138,8 +239,15 @@ impl Setting {
             }
             if let Some(name) = line.strip_suffix("_begin") {
                 block.push(name.to_owned());
-                if block.last().is_some_and(|b| b == "point") {
-                    pending_points.clear();
+                match (block.first().map(String::as_str), name) {
+                    (Some("restart_point"), "area") => {
+                        out.restart_areas.push(RestartArea::default())
+                    }
+                    (Some("restart_point"), "point") => {
+                        out.restart_groups.push(RestartGroup::default())
+                    }
+                    (Some("initial_start_point"), "point") => pending_points.clear(),
+                    _ => {}
                 }
                 continue;
             }
@@ -156,6 +264,71 @@ impl Setting {
             let depth = block.len();
             let outer = block.first().map(String::as_str).unwrap_or("");
             match (outer, key) {
+                ("restart_point", key) => match block.last().map(String::as_str) {
+                    Some("area") if let Some(area) = out.restart_areas.last_mut() => match key {
+                        "range" => {
+                            let list = value
+                                .trim()
+                                .strip_prefix('{')
+                                .and_then(|v| v.strip_suffix('}'))
+                                .ok_or_else(|| {
+                                    restart_error(path, no + 1, "invalid restart range")
+                                })?;
+                            area.vertices = list
+                                .split("};")
+                                .map(|v| restart_tuple(path, no + 1, v))
+                                .collect::<Result<_, _>>()?;
+                        }
+                        "race" => {
+                            let (race, name) = restart_destination(path, no + 1, value)?;
+                            area.destinations.insert(race, name);
+                        }
+                        _ => {
+                            return Err(restart_error(
+                                path,
+                                no + 1,
+                                format!("unknown restart area field: {key}"),
+                            ));
+                        }
+                    },
+                    Some("point") if let Some(group) = out.restart_groups.last_mut() => match key {
+                        "point_name" => {
+                            group.name = value.trim().trim_matches(['[', ']']).to_owned()
+                        }
+                        "point" => group.points.push(point(path, no + 1, value)?),
+                        "chao_point" => group.chaotic_points.push(point(path, no + 1, value)?),
+                        "map" if braced(value).trim().is_empty() => {}
+                        "map" => group.maps.push(restart_tuple(path, no + 1, value)?),
+                        "banned_race" if braced(value).trim().is_empty() => {}
+                        "banned_race" => {
+                            group.race_redirect = Some(restart_destination(path, no + 1, value)?)
+                        }
+                        "bbs" | "loc_name" => {
+                            let value = value.trim().parse().map_err(|_| {
+                                restart_error(path, no + 1, format!("invalid restart field: {key}"))
+                            })?;
+                            if key == "bbs" {
+                                group.bulletin_board = value;
+                            } else {
+                                group.location_name = value;
+                            }
+                        }
+                        _ => {
+                            return Err(restart_error(
+                                path,
+                                no + 1,
+                                format!("unknown restart group field: {key}"),
+                            ));
+                        }
+                    },
+                    _ => {
+                        return Err(restart_error(
+                            path,
+                            no + 1,
+                            format!("unexpected restart field: {key}"),
+                        ));
+                    }
+                },
                 ("initial_equipment", _) if depth == 1 => {
                     out.initial_equipment
                         .insert(key.to_owned(), bracketed_names(value));
@@ -186,6 +359,90 @@ impl Setting {
         Ok(out)
     }
 
+    pub fn restart_group(&self, race: &str, position: Point) -> Option<&RestartGroup> {
+        let named = |name: &str| self.restart_groups.iter().find(|group| group.name == name);
+        let area_group = self.restart_areas.iter().find_map(|area| {
+            let name = area.destinations.get(race)?;
+            if area.contains(position) {
+                named(name)
+            } else {
+                None
+            }
+        });
+        if let Some(group) = area_group {
+            return Some(group);
+        }
+
+        let tile_x = position.x.wrapping_add(0x50000) >> 15;
+        let tile_y = position.y.wrapping_add(0x40000) >> 15;
+        if (0..20).contains(&tile_x)
+            && (0..16).contains(&tile_y)
+            && let Some(group) = self
+                .restart_groups
+                .iter()
+                .rev()
+                .find(|group| group.maps.contains(&[tile_x + 10, tile_y + 10]))
+        {
+            match &group.race_redirect {
+                Some((banned, alternative)) if banned == race => {
+                    if let Some(alternative) = named(alternative) {
+                        return Some(alternative);
+                    }
+                }
+                _ => return Some(group),
+            }
+        }
+
+        self.restart_groups
+            .iter()
+            .filter(|group| {
+                group
+                    .race_redirect
+                    .as_ref()
+                    .is_none_or(|(banned, _)| banned != race)
+            })
+            .filter_map(|group| {
+                let point = group.points.first()?;
+                let dx = f64::from(point.x) - f64::from(position.x);
+                let dy = f64::from(point.y) - f64::from(position.y);
+                Some((dx * dx + dy * dy, group))
+            })
+            .min_by(|(lhs, _), (rhs, _)| lhs.total_cmp(rhs))
+            .map(|(_, group)| group)
+            .or_else(|| self.restart_groups.first())
+    }
+
+    pub fn restart_points(&self, race: &str, position: Point, chaotic: bool, pk: i32) -> &[Point] {
+        const FLORAN_REDIRECT_GROUPS: [&str; 11] = [
+            "talking_island_town",
+            "elf_town",
+            "darkelf_town",
+            "orc_town",
+            "dwarf_town",
+            "Cedric's_Training_Hall",
+            "Einhovant's_School_of_Magic",
+            "Mothertree_Glade",
+            "Temple_of_Shilen",
+            "Temple_of_Paagrio",
+            "Quarry",
+        ];
+        let Some(mut group) = self.restart_group(race, position) else {
+            return &[];
+        };
+        if chaotic
+            && pk >= 5
+            && FLORAN_REDIRECT_GROUPS.contains(&group.name.as_str())
+            && let Some(floran) = self.restart_groups.iter().find(|g| g.name == "floran_town")
+        {
+            group = floran;
+        }
+        if chaotic && !group.chaotic_points.is_empty() {
+            &group.chaotic_points
+        } else {
+            &group.points
+        }
+    }
+
     pub fn stat_triples(&self, class_name: &str) -> Option<[[i32; 3]; STATS]> {
         let min = self.minimum_stat.get(class_name)?;
         let max = self.maximum_stat.get(class_name)?;
@@ -209,6 +466,52 @@ impl Setting {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn restart_territory_keeps_the_official_edge_and_height_tests() {
+        let area = RestartArea {
+            vertices: vec![[0, 0, 1, 3], [10, 0, 1, 3], [10, 10, 1, 3], [0, 10, 1, 3]],
+            ..RestartArea::default()
+        };
+        assert!(area.contains(Point { x: 5, y: 5, z: 1 }));
+        assert!(area.contains(Point { x: 10, y: 5, z: 3 }));
+        assert!(!area.contains(Point { x: 0, y: 5, z: 2 }));
+        assert!(!area.contains(Point { x: 5, y: 0, z: 2 }));
+        assert!(!area.contains(Point { x: 5, y: 5, z: 4 }));
+    }
+
+    #[test]
+    fn restart_nearest_uses_the_first_normal_point_and_preserves_ties() {
+        let first = Point {
+            x: -10,
+            y: 0,
+            z: 20_000,
+        };
+        let second = Point { x: 10, y: 0, z: 0 };
+        let setting = Setting {
+            restart_groups: vec![
+                RestartGroup {
+                    name: "first".into(),
+                    points: vec![first],
+                    ..RestartGroup::default()
+                },
+                RestartGroup {
+                    name: "second".into(),
+                    points: vec![second, Point::default()],
+                    ..RestartGroup::default()
+                },
+            ],
+            ..Setting::default()
+        };
+        assert_eq!(
+            setting.restart_points("human", Point::default(), false, 0),
+            [first]
+        );
+        assert_eq!(
+            setting.restart_points("human", Point::default(), true, 0),
+            [first]
+        );
+    }
 
     const SAMPLE: &str = "\
 initial_equipment_begin

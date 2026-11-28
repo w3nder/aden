@@ -1,0 +1,13 @@
+# Criação de clã pelo mestre de guilda
+
+O cliente C4 656 pode enviar `0x23 S(nome)`. Em `L2Server 0x861340`, abaixo do nível dez ele recebe `0x31 d(0)` e a mensagem 229. Quem já pertence a um clã recebe 268 e depois `0x31 d(0)`. Com os pré-requisitos satisfeitos, a rotina marca a solicitação pendente em `User+0x28b8` e chama `CDB::RequestCreatePledge(User*,name)` em `0x51df40`. O corpo dessa sobrecarga termina em `0x51dff2` sem emitir pacote. Repetir o pedido retorna `0x31 d(0)` e a mensagem 8.
+
+A criação do jogo passa por um NPC. O menu de `Html/pl001.htm` manda `menu_select?ask=-3&reply=0`. O handler herdado de `guild_master` em `Script/ai.obj` lê `talker.level` no deslocamento 1092, `talker.is_pledge_master` em 800 e `talker.pledge_id` em 792. Os diálogos de recusa são respectivamente `pl002.htm`, `pl003.htm` e `pl004.htm`. Quem satisfaz as condições recebe `pl005.htm` e pode enviar `create_pledge?pledge_name= Nome`.
+
+O bypass em `0x8984db` chega a `CreatePledgeByNpc` em `0x761700`. A função verifica a associação atual, a penalidade de 864000 segundos após dissolução (`User::CanCreatePledge 0x804440`, constante `0xbf6f24`), o alfabeto configurado (`0x899ec0`) e o limite de dezesseis unidades UTF-16. As mensagens de erro são 230, 261 e 262. A sobrecarga de banco em `0x51e020` emite `0x41 d(objeto do jogador) d(objeto do NPC) S(nome) d(ID do personagem no banco)`.
+
+CacheD recebe em `0x46a340`, chama a criação em `0x4596c0` e devolve `0x3e d(objeto do jogador) d(objeto do NPC) d(ID do clã ou -1) S(nome)`. A procedure C4 `lin_CreatePledge` verifica nomes proibidos e palavras filtradas. O índice exclusivo de `pledge.name` arbitra nomes concorrentes. O porte grava o clã e o vínculo do líder numa transação. Após perda da resposta, uma repetição da mesma criação pelo mesmo líder recupera o ID gravado.
+
+O retorno do L2Server em `0x590ce0` envia 752 em caso de falha e entrega `CREATE_PLEDGE` ao NPC. Em caso de sucesso, o caminho em `0x5912df` limpa os 32 bytes de privilégios persistidos, passa pelo save `0xc6`, atualiza o UserInfo e a janela `0x53`. O campo de líder é distinto da máscara persistida. O evento do NPC recebe `reply=1` e o script oficial abre `pl006.htm`.
+
+O teste `direct_create_pledge_enforces_level_and_keeps_the_native_pending_request` cobre o pedido direto. O teste `hannavalt_creates_a_clan_after_cached_confirms_the_real_guild_master_dialogue` usa o AI e os HTMLs C4OFF. A integração PostgreSQL `creating_a_pledge_is_unique_and_retries_return_the_same_persisted_ruler` cobre filtro de palavras, colisão de nome por outro líder, leitura dos membros e repetição após reiniciar o CacheD.

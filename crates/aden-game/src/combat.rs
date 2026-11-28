@@ -1,7 +1,6 @@
 pub const DAMAGE_CONSTANT: f64 = 70.0;
 pub const RANDOM_SPREAD_UNIT: f64 = 100.0;
 pub const CRITICAL_DAMAGE_FACTOR: f64 = 2.0;
-pub const SHIELD_RATE_FACTOR: f64 = 2.0;
 pub const ROLL_MAX: f64 = 32767.0;
 pub const PERCENT: f64 = 100.0;
 
@@ -92,27 +91,106 @@ pub fn physical_damage(
     critical: bool,
 ) -> f64 {
     let factor = random_factor(attack.random_damage, random_value);
-    let mut damage = attack.critical_multiplier * attack.p_attack;
-    damage += attack.position_add;
-    damage *= factor;
+    let mut damage = attack.p_attack * factor;
+    if critical {
+        damage *= CRITICAL_DAMAGE_FACTOR;
+        damage *= attack.critical_multiplier;
+        damage += attack.position_add;
+    }
     damage *= DAMAGE_CONSTANT;
-    let total_defence = defence.p_defend + defence.shield_defend;
-    damage /= if total_defence > 0.0 { total_defence } else { 1.0 };
+    damage /= (defence.p_defend + defence.shield_defend).max(1.0);
     damage *= attack.trait_bonus;
     damage *= attack.attribute_bonus;
     damage *= attack.extra_bonus;
-    if critical {
-        damage *= CRITICAL_DAMAGE_FACTOR;
-    }
     damage
 }
 
-pub fn shield_blocks(shield_defend_rate: i32, random_value: i32) -> bool {
-    f64::from(shield_defend_rate) * SHIELD_RATE_FACTOR >= percent_roll(random_value)
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct StrikeChances {
+    pub hit: f64,
+    pub critical: f64,
+    pub shield: f64,
+    position: usize,
+    critical_damage: crate::stats::Modifier,
+    perfect_shield: f64,
 }
 
-pub fn is_critical(critical_probability: f64, critical_rate: i32, random_value: i32) -> bool {
-    critical_probability * f64::from(critical_rate) / PERCENT > percent_roll(random_value)
+impl StrikeChances {
+    pub fn for_combatants(
+        from: [i32; 3],
+        to: [i32; 3],
+        heading: i32,
+        attacker: &crate::stats::Stats,
+        defender: &crate::stats::Stats,
+    ) -> Self {
+        let shield = defender.shield_rate;
+        let mut result = Self::at(
+            from,
+            to,
+            heading,
+            attacker.p_hit - defender.p_avoid,
+            attacker.p_critical,
+            shield,
+        );
+        result.critical *= attacker.melee.critical_rate_position[result.position].per;
+        if defender.melee.shield_all_angles {
+            result.shield = shield;
+        }
+        let position_bonus = attacker.melee.critical_damage_position[result.position];
+        result.critical_damage = crate::stats::Modifier {
+            per: position_bonus.per * attacker.melee.critical_damage.per,
+            diff: position_bonus.diff + attacker.melee.critical_damage.diff,
+        };
+        result.perfect_shield = defender.dexterity_bonus * 2.0;
+        result
+    }
+
+    pub fn at(
+        from: [i32; 3],
+        to: [i32; 3],
+        target_heading: i32,
+        hit_minus_avoid: f64,
+        critical: f64,
+        shield_rate: f64,
+    ) -> Self {
+        let direction = crate::movement::heading_to(from.map(f64::from), to.map(f64::from)) as u16;
+        let angle = (target_heading as u16).abs_diff(direction);
+        let side = (0x2000..=0x6000).contains(&angle) || (0xa000..=0xe000).contains(&angle);
+        let front = !side && (0x2000..=0xe000).contains(&angle);
+        let (hit_position, critical_position) = if side {
+            (1.2, 1.1)
+        } else if front {
+            (1.0, 1.0)
+        } else {
+            (1.3, 1.3)
+        };
+        let height = f64::from(to[2]) - f64::from(from[2]);
+        let hit_height = match height {
+            h if h <= -1100.0 || h > 500.0 => 0.0,
+            h if h <= -300.0 => 1.0 + (h * 0.125 + 37.5) / 100.0,
+            h if h <= 100.0 => 1.0,
+            h => 1.0 + (h * -0.25 + 25.0) / 100.0,
+        };
+        let base = ((hit_minus_avoid + 23.595812471552115) * 26811.9)
+            .max(0.0)
+            .powf(1.0 / 3.0)
+            + 5.0;
+        let critical_height = 1.0 + ((-height).clamp(-25.0, 25.0) * 4.0 / 5.0 + 10.0) / 100.0;
+        Self {
+            hit: (base * hit_position * hit_height).clamp(30.0, 98.0),
+            critical: critical * critical_position * critical_height,
+            shield: if front { shield_rate } else { 0.0 },
+            position: if front {
+                0
+            } else if side {
+                1
+            } else {
+                2
+            },
+            critical_damage: crate::stats::Modifier::default(),
+            perfect_shield: 0.0,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -123,14 +201,29 @@ pub struct Hit {
     pub miss: bool,
 }
 
-pub fn strike(attack: &Attack, defence: &Defence, critical_rate: i32, p_critical: f64) -> Hit {
-    let shield = defence.shield_defend > 0.0 && shield_blocks(0, roll());
-    let critical = is_critical(p_critical, critical_rate, roll());
+pub fn strike(attack: &Attack, defence: &Defence, chances: StrikeChances) -> Hit {
+    if chances.hit <= percent_roll(roll()) {
+        return Hit {
+            miss: true,
+            ..Hit::default()
+        };
+    }
+    let critical = chances.critical >= percent_roll(roll());
+    let shield = defence.shield_defend > 0.0 && chances.shield > percent_roll(roll());
     let blocked = Defence {
         p_defend: defence.p_defend,
         shield_defend: if shield { defence.shield_defend } else { 0.0 },
     };
-    let damage = physical_damage(attack, &blocked, roll(), critical);
+    let attack = Attack {
+        critical_multiplier: attack.critical_multiplier * chances.critical_damage.per,
+        position_add: attack.position_add + chances.critical_damage.diff,
+        ..*attack
+    };
+    let damage = if shield && chances.perfect_shield >= percent_roll(roll()) {
+        1.0
+    } else {
+        physical_damage(&attack, &blocked, roll(), critical)
+    };
     Hit {
         damage: damage as i32,
         critical,

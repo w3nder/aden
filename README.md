@@ -18,7 +18,7 @@ original para executar.
 | Banco | PostgreSQL (schema oficial `lin2world`/`lin2user`/`lin2db`… traduzido do MSSQL) |
 | Cliente de teste | [`killer-web`](../killer-web) — cliente C4 em Rust, no mesmo dono |
 | Plataformas | macOS, Linux, Windows — nativo, sem emulação |
-| Estado | fase 0 (evidência): tabela de símbolos extraída, leitor do dado oficial pronto — ver [`docs/plano.md`](docs/plano.md) |
+| Estado | login, lobby e mundo jogável em desenvolvimento. Ver [`AGENTS.md`](AGENTS.md) para o estado do porte |
 | Licença | MIT |
 
 ## Princípio: porte real, sem inventar
@@ -104,6 +104,7 @@ As credenciais saem do ambiente — nunca da linha de comando e nunca do repo:
 ```sh
 export ADEN_PG_USER=<usuario>
 export PGPASSWORD=<senha>
+export ADEN_SERVER_DIR="$PWD/../C4L2OFF"
 
 ./run.sh conta <seunome>   # cria ou libera a conta, pede a senha sem eco
 ./run.sh                   # sobe cached, authd e l2server e segue os logs
@@ -113,10 +114,10 @@ export PGPASSWORD=<senha>
 Portas, as mesmas do C4 oficial: **2106** cliente no login, **2104** canal interno,
 **7777** cliente no jogo, **2010** cached. No cliente C4, aponte o host para `127.0.0.1`.
 
-O que já funciona pelo cliente: login, lista de servidores, entrada no jogo, lista de
-personagens vinda do PostgreSQL, apagar e restaurar personagem. Criar personagem ainda não,
-porque falta o leitor do `Script/setting.txt` no lado do `l2server` — ver
-[`docs/plano.md`](docs/plano.md).
+O cliente já pode entrar no mundo, criar e selecionar personagens, conversar com NPCs,
+se movimentar e combater. O servidor grava a ficha na mudança de nível, na saída e
+periodicamente durante a sessão. O [estado do porte](AGENTS.md) registra as lacunas
+que ainda afetam o jogo e os endereços correspondentes no C4.
 
 Se o banco ainda não existir:
 

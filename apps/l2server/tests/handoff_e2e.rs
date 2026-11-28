@@ -625,6 +625,17 @@ fn a_client_walks_from_the_login_daemon_into_character_selection() {
 
     let (mut cached, _) = cached_listener.accept().expect("cached accept");
     cached.set_read_timeout(Some(PATIENCE)).expect("timeout");
+    for op in [
+        aden_proto::pledge::LOAD_ALL_ALLIANCES,
+        aden_proto::pledge::LOAD_WARS,
+    ] {
+        let mut header = [0u8; gs::HEADER];
+        cached.read_exact(&mut header).expect("clan startup header");
+        assert_eq!(gs::body_len(header, OFFSET).unwrap(), 1);
+        let mut packet = [0];
+        cached.read_exact(&mut packet).expect("clan startup packet");
+        assert_eq!(packet, [op]);
+    }
 
     let mut client = LoginClient::connect(auth_client_port);
     let init = client.read_raw();

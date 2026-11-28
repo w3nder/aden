@@ -77,7 +77,7 @@ modificador deste mapa:
 
 - **Critico magico**: `[caster + 0x770]` e `[caster + 0x778]`, usados em
   `CSkillEffect_i_m_attack::Instant` 0x7a904e, sao o par de `p_magic_critical_rate`.
-  Neutro e `per = 1.0, diff = 0`, logo a chance base e `nivel * 0.5` por cento.
+  Neutro e `per = 1.0, diff = 0`, logo a chance base e `bonus_WIT * 0.5` por cento.
 - **Taxa de cura do alvo**: `[alvo + 0x978]` do `i_heal` e o `per` de `p_heal_effect`.
 - **Taxa de dano magico em PvP**: `[+0xa70]` e o `per` de
   `p_pvp_magical_skill_dmg_bonus`, e nao um campo de configuracao como eu supunha.
@@ -98,3 +98,24 @@ restantes, grampeados em zero por `cmovs` em 0x827f1b). O limite e
 
 `abnormal_time` esta em **segundos**: 1200 aparece 2217 vezes, que sao os 20 minutos
 classicos de buff do C4, e os debuffs ficam em 9, 10, 15, 20, 30 e 120.
+
+## Máscaras de equipamento e maestrias
+
+O script mantém grupos de argumentos internos. Em Sword/Blunt Mastery
+217 rank 1 o conjunto {sword;blunt} ocupa um argumento, seguido de
+1.5 e diff. CheckPumpCondition de p_physical_attack, em 0x7b8350, consulta
+a arma em +0x56c. Com arma equipada, ValidateAllOnWeapon copia o tipo
+em 0x5170af. Sem arma, usa o tipo do corpo em 0x51715c.
+Todos os 18 corpos do PC_parameter C4 fornecido declaram fist. A
+condição de p_physical_defence em 0x7b8560 consulta a armadura em
++0x574. Os efeitos passivos de ataque, defesa, precisão, esquiva e
+velocidade usam a máscara do equipamento atual. O servidor também
+reavalia os efeitos ativos ao trocar arma ou armadura.
+
+Para p_critical_rate, o corpo em 0x7bca33–0x7bca72 distingue duas
+somas: os pontos fixos vão para +0x768, o percentual dividido por cem
+para +0x760. Portanto dois bônus percentuais de probabilidade de
+crítico físico somam os percentuais. O Pump de crítico mágico em
+0x7c5998–0x7c59b2 multiplica o fator anterior. Nos dados oficiais,
+p_avoid aparece 498 vezes com diff, p_hit 700 vezes com diff e
+p_attack_speed 1.048 vezes com per.

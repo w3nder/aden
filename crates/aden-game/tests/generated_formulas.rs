@@ -38,7 +38,14 @@ fn same(hand: f64, generated: f64, what: &str) {
 #[test]
 fn p_attack_matches_the_binary() {
     same(
-        stats::p_attack(&bonus(), 31, Modifier { per: PER, diff: DIFF }),
+        stats::p_attack(
+            &bonus(),
+            31,
+            Modifier {
+                per: PER,
+                diff: DIFF,
+            },
+        ),
         bin::p_attack_at_4dcc20(LEVEL_BONUS, STR_BONUS, 31.0, PER, DIFF),
         "P.Atk",
     );
@@ -47,7 +54,15 @@ fn p_attack_matches_the_binary() {
 #[test]
 fn p_defend_matches_the_binary() {
     same(
-        stats::p_defend(&bonus(), 214, 0.0, Modifier { per: PER, diff: DIFF }),
+        stats::p_defend(
+            &bonus(),
+            214,
+            0.0,
+            Modifier {
+                per: PER,
+                diff: DIFF,
+            },
+        ),
         bin::p_defend_at_4dcdb0(LEVEL_BONUS, 214.0, 0.0, PER, DIFF),
         "P.Def",
     );
@@ -56,7 +71,14 @@ fn p_defend_matches_the_binary() {
 #[test]
 fn m_attack_matches_the_binary() {
     same(
-        stats::m_attack(&bonus(), 21, Modifier { per: PER, diff: DIFF }),
+        stats::m_attack(
+            &bonus(),
+            21,
+            Modifier {
+                per: PER,
+                diff: DIFF,
+            },
+        ),
         bin::m_attack_at_4e7cb0(LEVEL_BONUS, INT_BONUS, 21.0, PER, DIFF),
         "M.Atk",
     );
@@ -65,7 +87,15 @@ fn m_attack_matches_the_binary() {
 #[test]
 fn m_defend_matches_the_binary() {
     same(
-        stats::m_defend(&bonus(), 41, 0.0, Modifier { per: PER, diff: DIFF }),
+        stats::m_defend(
+            &bonus(),
+            41,
+            0.0,
+            Modifier {
+                per: PER,
+                diff: DIFF,
+            },
+        ),
         bin::m_defend_at_4dcf20(LEVEL_BONUS, MEN_BONUS, 41.0, 0.0, PER, DIFF),
         "M.Def",
     );
@@ -74,7 +104,15 @@ fn m_defend_matches_the_binary() {
 #[test]
 fn attack_speed_matches_the_binary() {
     same(
-        stats::attack_speed(&bonus(), 379, 1.0, Modifier { per: PER, diff: DIFF }),
+        stats::attack_speed(
+            &bonus(),
+            379,
+            1.0,
+            Modifier {
+                per: PER,
+                diff: DIFF,
+            },
+        ),
         bin::attack_speed_at_4dd0a0(DEX_BONUS, 379.0, 1.0, PER, DIFF),
         "velocidade de ataque",
     );
@@ -84,7 +122,14 @@ fn attack_speed_matches_the_binary() {
 fn p_critical_matches_the_binary() {
     let org = 8.0;
     same(
-        stats::p_critical(&bonus(), org, Modifier { per: PER, diff: DIFF }),
+        stats::p_critical(
+            &bonus(),
+            org,
+            Modifier {
+                per: PER,
+                diff: DIFF,
+            },
+        ),
         bin::p_critical_at_4dc130(DEX_BONUS, org, PER, DIFF),
         "critico",
     );
@@ -101,17 +146,16 @@ fn p_hit_matches_the_binary() {
         dex,
         weapon,
         penalty,
-        Modifier { per: PER, diff: DIFF },
-        Modifier { per: PER, diff: DIFF },
+        Modifier {
+            per: PER,
+            diff: DIFF,
+        },
+        Modifier {
+            per: PER,
+            diff: DIFF,
+        },
     );
-    let made = bin::p_hit_at_4e3c20(
-        penalty,
-        weapon,
-        f64::from(level),
-        f64::from(dex),
-        PER,
-        DIFF,
-    );
+    let made = bin::p_hit_at_4e3c20(penalty, weapon, f64::from(level), f64::from(dex), PER, DIFF);
     same(hand, bin::p_hit_at_4e3c20_2(PER, made, DIFF), "precisao");
 }
 

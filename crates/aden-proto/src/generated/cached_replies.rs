@@ -10,7 +10,9 @@ pub struct CacheVersionPacket {
     pub field_1: i32,
 }
 
-pub fn read_cache_version_packet(body: &[u8]) -> std::result::Result<CacheVersionPacket, GeneratedError> {
+pub fn read_cache_version_packet(
+    body: &[u8],
+) -> std::result::Result<CacheVersionPacket, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x00 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -20,7 +22,6 @@ pub fn read_cache_version_packet(body: &[u8]) -> std::result::Result<CacheVersio
         field_1: r.read_d()?,
     })
 }
-
 
 // opcode 0x01, handler 0x573ef0 (LoadCharacterPacket)
 // 'dddbd'@0x574141 + 'SdSddddddddddffddddddddddddddddddddddddddddddddddddddddddddddddffdddc'@0x574b48
@@ -104,7 +105,9 @@ pub struct LoadCharacterPacketStage2 {
     pub field_69: u8,
 }
 
-pub fn read_load_character_packet(body: &[u8]) -> std::result::Result<LoadCharacterPacketStage1, GeneratedError> {
+pub fn read_load_character_packet(
+    body: &[u8],
+) -> std::result::Result<LoadCharacterPacketStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x01 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -118,7 +121,6 @@ pub fn read_load_character_packet(body: &[u8]) -> std::result::Result<LoadCharac
         field_5: r.read_d()?,
     })
 }
-
 
 // opcode 0x02, handler 0x5718d0 (LoadItemsPacket)
 // 'dd'@0x571996 + 'dddddddd'@0x571cc6
@@ -138,7 +140,9 @@ pub struct LoadItemsPacketStage2 {
     pub field_8: i32,
 }
 
-pub fn read_load_items_packet(body: &[u8]) -> std::result::Result<LoadItemsPacketStage1, GeneratedError> {
+pub fn read_load_items_packet(
+    body: &[u8],
+) -> std::result::Result<LoadItemsPacketStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x02 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -150,7 +154,6 @@ pub fn read_load_items_packet(body: &[u8]) -> std::result::Result<LoadItemsPacke
     })
 }
 
-
 // opcode 0x03, handler 0x574e50 (CreateCharacterSuccessPacket)
 // 'ddd'@0x574f13
 pub struct CreateCharacterSuccessPacket {
@@ -159,7 +162,9 @@ pub struct CreateCharacterSuccessPacket {
     pub field_3: i32,
 }
 
-pub fn read_create_character_success_packet(body: &[u8]) -> std::result::Result<CreateCharacterSuccessPacket, GeneratedError> {
+pub fn read_create_character_success_packet(
+    body: &[u8],
+) -> std::result::Result<CreateCharacterSuccessPacket, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x03 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -172,7 +177,6 @@ pub fn read_create_character_success_packet(body: &[u8]) -> std::result::Result<
     })
 }
 
-
 // opcode 0x04, handler 0x575100 (CreateCharacterFailurePacket)
 // 'dd'@0x5751b5
 pub struct CreateCharacterFailurePacket {
@@ -180,7 +184,9 @@ pub struct CreateCharacterFailurePacket {
     pub field_2: i32,
 }
 
-pub fn read_create_character_failure_packet(body: &[u8]) -> std::result::Result<CreateCharacterFailurePacket, GeneratedError> {
+pub fn read_create_character_failure_packet(
+    body: &[u8],
+) -> std::result::Result<CreateCharacterFailurePacket, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x04 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -192,14 +198,15 @@ pub fn read_create_character_failure_packet(body: &[u8]) -> std::result::Result<
     })
 }
 
-
 // opcode 0x05, handler 0x575950 (CreateInitItemsPacket)
 // 'd'@0x5759fe
 pub struct CreateInitItemsPacket {
     pub field_1: i32,
 }
 
-pub fn read_create_init_items_packet(body: &[u8]) -> std::result::Result<CreateInitItemsPacket, GeneratedError> {
+pub fn read_create_init_items_packet(
+    body: &[u8],
+) -> std::result::Result<CreateInitItemsPacket, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x05 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -210,14 +217,15 @@ pub fn read_create_init_items_packet(body: &[u8]) -> std::result::Result<CreateI
     })
 }
 
-
 // opcode 0x06, handler 0x575390 (DeleteCharacterSuccessPacket)
 // 'd'@0x57543e
 pub struct DeleteCharacterSuccessPacket {
     pub field_1: i32,
 }
 
-pub fn read_delete_character_success_packet(body: &[u8]) -> std::result::Result<DeleteCharacterSuccessPacket, GeneratedError> {
+pub fn read_delete_character_success_packet(
+    body: &[u8],
+) -> std::result::Result<DeleteCharacterSuccessPacket, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x06 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -228,7 +236,6 @@ pub fn read_delete_character_success_packet(body: &[u8]) -> std::result::Result<
     })
 }
 
-
 // opcode 0x07, handler 0x575670 (DeleteCharacterFailurePacket)
 // 'dd'@0x575725
 pub struct DeleteCharacterFailurePacket {
@@ -236,7 +243,9 @@ pub struct DeleteCharacterFailurePacket {
     pub field_2: i32,
 }
 
-pub fn read_delete_character_failure_packet(body: &[u8]) -> std::result::Result<DeleteCharacterFailurePacket, GeneratedError> {
+pub fn read_delete_character_failure_packet(
+    body: &[u8],
+) -> std::result::Result<DeleteCharacterFailurePacket, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x07 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -248,7 +257,6 @@ pub fn read_delete_character_failure_packet(body: &[u8]) -> std::result::Result<
     })
 }
 
-
 // opcode 0x08, handler 0x54e540 (CreateItemPacket)
 // 'ddd'@0x54e609
 pub struct CreateItemPacket {
@@ -257,7 +265,9 @@ pub struct CreateItemPacket {
     pub field_3: i32,
 }
 
-pub fn read_create_item_packet(body: &[u8]) -> std::result::Result<CreateItemPacket, GeneratedError> {
+pub fn read_create_item_packet(
+    body: &[u8],
+) -> std::result::Result<CreateItemPacket, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x08 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -270,7 +280,6 @@ pub fn read_create_item_packet(body: &[u8]) -> std::result::Result<CreateItemPac
     })
 }
 
-
 // opcode 0x0b, handler 0x590700 (ReplyCreatePledge)
 // 'ddS'@0x590807
 pub struct ReplyCreatePledge {
@@ -279,7 +288,9 @@ pub struct ReplyCreatePledge {
     pub field_3: String,
 }
 
-pub fn read_reply_create_pledge(body: &[u8]) -> std::result::Result<ReplyCreatePledge, GeneratedError> {
+pub fn read_reply_create_pledge(
+    body: &[u8],
+) -> std::result::Result<ReplyCreatePledge, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x0b {
         return Err(GeneratedError::Unexpected(opcode));
@@ -291,7 +302,6 @@ pub fn read_reply_create_pledge(body: &[u8]) -> std::result::Result<ReplyCreateP
         field_3: r.read_s()?,
     })
 }
-
 
 // opcode 0x0c, handler 0x54e930 (LoadWarehouseItemsPacket)
 // 'dddddd'@0x54ea78 + 'dddddddd'@0x54ee0c
@@ -315,7 +325,9 @@ pub struct LoadWarehouseItemsPacketStage2 {
     pub field_8: i32,
 }
 
-pub fn read_load_warehouse_items_packet(body: &[u8]) -> std::result::Result<LoadWarehouseItemsPacketStage1, GeneratedError> {
+pub fn read_load_warehouse_items_packet(
+    body: &[u8],
+) -> std::result::Result<LoadWarehouseItemsPacketStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x0c {
         return Err(GeneratedError::Unexpected(opcode));
@@ -330,7 +342,6 @@ pub fn read_load_warehouse_items_packet(body: &[u8]) -> std::result::Result<Load
         field_6: r.read_d()?,
     })
 }
-
 
 // opcode 0x0d, handler 0x54fb70 (WithdrawWarehouseItemsPacket)
 // 'dd'@0x54fc34 + 'dddddddd'@0x54ffc3
@@ -350,7 +361,9 @@ pub struct WithdrawWarehouseItemsPacketStage2 {
     pub field_8: i32,
 }
 
-pub fn read_withdraw_warehouse_items_packet(body: &[u8]) -> std::result::Result<WithdrawWarehouseItemsPacketStage1, GeneratedError> {
+pub fn read_withdraw_warehouse_items_packet(
+    body: &[u8],
+) -> std::result::Result<WithdrawWarehouseItemsPacketStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x0d {
         return Err(GeneratedError::Unexpected(opcode));
@@ -361,7 +374,6 @@ pub fn read_withdraw_warehouse_items_packet(body: &[u8]) -> std::result::Result<
         field_2: r.read_d()?,
     })
 }
-
 
 // opcode 0x0e, handler 0x551be0 (ShortCutInfoPacket)
 // 'dd'@0x551c9a + 'dddd'@0x551e38
@@ -377,7 +389,9 @@ pub struct ShortCutInfoPacketStage2 {
     pub field_4: i32,
 }
 
-pub fn read_short_cut_info_packet(body: &[u8]) -> std::result::Result<ShortCutInfoPacketStage1, GeneratedError> {
+pub fn read_short_cut_info_packet(
+    body: &[u8],
+) -> std::result::Result<ShortCutInfoPacketStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x0e {
         return Err(GeneratedError::Unexpected(opcode));
@@ -388,7 +402,6 @@ pub fn read_short_cut_info_packet(body: &[u8]) -> std::result::Result<ShortCutIn
         field_2: r.read_d()?,
     })
 }
-
 
 // opcode 0x0f, handler 0x54f130 (DepositWarehouseItemsPacket)
 // 'dd'@0x54f1f5 + 'dd'@0x54f554 + 'dd'@0x54f676
@@ -407,7 +420,9 @@ pub struct DepositWarehouseItemsPacketStage3 {
     pub field_2: i32,
 }
 
-pub fn read_deposit_warehouse_items_packet(body: &[u8]) -> std::result::Result<DepositWarehouseItemsPacketStage1, GeneratedError> {
+pub fn read_deposit_warehouse_items_packet(
+    body: &[u8],
+) -> std::result::Result<DepositWarehouseItemsPacketStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x0f {
         return Err(GeneratedError::Unexpected(opcode));
@@ -418,7 +433,6 @@ pub fn read_deposit_warehouse_items_packet(body: &[u8]) -> std::result::Result<D
         field_2: r.read_d()?,
     })
 }
-
 
 // opcode 0x10, handler 0x5504b0 (SellItemsPacket)
 // 'ddddd'@0x550597 + 'dd'@0x5508e4
@@ -435,7 +449,9 @@ pub struct SellItemsPacketStage2 {
     pub field_2: i32,
 }
 
-pub fn read_sell_items_packet(body: &[u8]) -> std::result::Result<SellItemsPacketStage1, GeneratedError> {
+pub fn read_sell_items_packet(
+    body: &[u8],
+) -> std::result::Result<SellItemsPacketStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x10 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -449,7 +465,6 @@ pub fn read_sell_items_packet(body: &[u8]) -> std::result::Result<SellItemsPacke
         field_5: r.read_d()?,
     })
 }
-
 
 // opcode 0x11, handler 0x550f50 (BuyItemsPacket)
 // 'dddddd'@0x551049 + 'ddddddddd'@0x55136f
@@ -474,7 +489,9 @@ pub struct BuyItemsPacketStage2 {
     pub field_9: i32,
 }
 
-pub fn read_buy_items_packet(body: &[u8]) -> std::result::Result<BuyItemsPacketStage1, GeneratedError> {
+pub fn read_buy_items_packet(
+    body: &[u8],
+) -> std::result::Result<BuyItemsPacketStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x11 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -489,7 +506,6 @@ pub fn read_buy_items_packet(body: &[u8]) -> std::result::Result<BuyItemsPacketS
         field_6: r.read_d()?,
     })
 }
-
 
 // opcode 0x13, handler 0x584a10 (DropItemPacket)
 // 'dddd'@0x584af7 + 'ddddddh'@0x584ca4 + 'dddh'@0x584cde
@@ -517,7 +533,9 @@ pub struct DropItemPacketStage3 {
     pub field_4: u16,
 }
 
-pub fn read_drop_item_packet(body: &[u8]) -> std::result::Result<DropItemPacketStage1, GeneratedError> {
+pub fn read_drop_item_packet(
+    body: &[u8],
+) -> std::result::Result<DropItemPacketStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x13 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -530,7 +548,6 @@ pub fn read_drop_item_packet(body: &[u8]) -> std::result::Result<DropItemPacketS
         field_4: r.read_d()?,
     })
 }
-
 
 // opcode 0x14, handler 0x551fd0 (UseItemPacket)
 // 'ddd'@0x5520af
@@ -552,7 +569,6 @@ pub fn read_use_item_packet(body: &[u8]) -> std::result::Result<UseItemPacket, G
         field_3: r.read_d()?,
     })
 }
-
 
 // opcode 0x15, handler 0x5914e0 (ReplyLoadPledge)
 // 'SddSd'@0x5915f9 + 'dSdddd'@0x5916d9 + 'dSdddd'@0x591c39 + 'ddddddddddddddddddd'@0x591db0
@@ -604,7 +620,9 @@ pub struct ReplyLoadPledgeStage4 {
     pub field_19: i32,
 }
 
-pub fn read_reply_load_pledge(body: &[u8]) -> std::result::Result<ReplyLoadPledgeStage1, GeneratedError> {
+pub fn read_reply_load_pledge(
+    body: &[u8],
+) -> std::result::Result<ReplyLoadPledgeStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x15 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -619,7 +637,6 @@ pub fn read_reply_load_pledge(body: &[u8]) -> std::result::Result<ReplyLoadPledg
     })
 }
 
-
 // opcode 0x17, handler 0x552590 (LoadQuestPacket)
 // 'd'@0x552647 + 'dddd'@0x55288b
 pub struct LoadQuestPacketStage1 {
@@ -633,7 +650,9 @@ pub struct LoadQuestPacketStage2 {
     pub field_4: i32,
 }
 
-pub fn read_load_quest_packet(body: &[u8]) -> std::result::Result<LoadQuestPacketStage1, GeneratedError> {
+pub fn read_load_quest_packet(
+    body: &[u8],
+) -> std::result::Result<LoadQuestPacketStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x17 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -643,7 +662,6 @@ pub fn read_load_quest_packet(body: &[u8]) -> std::result::Result<LoadQuestPacke
         field_1: r.read_d()?,
     })
 }
-
 
 // opcode 0x18, handler 0x589540 (ReplyLoadCastlePacket)
 // 'ddddddSdddddd'@0x589700 + 'ddd'@0x589857
@@ -669,7 +687,9 @@ pub struct ReplyLoadCastlePacketStage2 {
     pub field_3: i32,
 }
 
-pub fn read_reply_load_castle_packet(body: &[u8]) -> std::result::Result<ReplyLoadCastlePacketStage1, GeneratedError> {
+pub fn read_reply_load_castle_packet(
+    body: &[u8],
+) -> std::result::Result<ReplyLoadCastlePacketStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x18 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -691,7 +711,6 @@ pub fn read_reply_load_castle_packet(body: &[u8]) -> std::result::Result<ReplyLo
         field_13: r.read_d()?,
     })
 }
-
 
 // opcode 0x19, handler 0x585960 (ReplyLoadAgitPacket)
 // 'ddddddddddddddddSddddddddd'@0x585c0a + 'dddd'@0x585db4
@@ -731,7 +750,9 @@ pub struct ReplyLoadAgitPacketStage2 {
     pub field_4: i32,
 }
 
-pub fn read_reply_load_agit_packet(body: &[u8]) -> std::result::Result<ReplyLoadAgitPacketStage1, GeneratedError> {
+pub fn read_reply_load_agit_packet(
+    body: &[u8],
+) -> std::result::Result<ReplyLoadAgitPacketStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x19 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -767,7 +788,6 @@ pub fn read_reply_load_agit_packet(body: &[u8]) -> std::result::Result<ReplyLoad
     })
 }
 
-
 // opcode 0x1a, handler 0x552ad0 (ManipulateItemPacket)
 // 'ddd'@0x552bb2 + 'dddddddddd'@0x552f6c + 'dddddddddd'@0x55320c
 pub struct ManipulateItemPacketStage1 {
@@ -802,7 +822,9 @@ pub struct ManipulateItemPacketStage3 {
     pub field_10: i32,
 }
 
-pub fn read_manipulate_item_packet(body: &[u8]) -> std::result::Result<ManipulateItemPacketStage1, GeneratedError> {
+pub fn read_manipulate_item_packet(
+    body: &[u8],
+) -> std::result::Result<ManipulateItemPacketStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x1a {
         return Err(GeneratedError::Unexpected(opcode));
@@ -815,7 +837,6 @@ pub fn read_manipulate_item_packet(body: &[u8]) -> std::result::Result<Manipulat
     })
 }
 
-
 // opcode 0x1b, handler 0x554200 (ReplyOustPledgeMemberPacket)
 // 'dddS'@0x554308
 pub struct ReplyOustPledgeMemberPacket {
@@ -825,7 +846,9 @@ pub struct ReplyOustPledgeMemberPacket {
     pub field_4: String,
 }
 
-pub fn read_reply_oust_pledge_member_packet(body: &[u8]) -> std::result::Result<ReplyOustPledgeMemberPacket, GeneratedError> {
+pub fn read_reply_oust_pledge_member_packet(
+    body: &[u8],
+) -> std::result::Result<ReplyOustPledgeMemberPacket, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x1b {
         return Err(GeneratedError::Unexpected(opcode));
@@ -838,7 +861,6 @@ pub fn read_reply_oust_pledge_member_packet(body: &[u8]) -> std::result::Result<
         field_4: r.read_s()?,
     })
 }
-
 
 // opcode 0x1c, handler 0x575c30 (AquiredSkillList)
 // 'ddd'@0x575d10 + 'ddd'@0x575e9e + 'ddd'@0x575f2e
@@ -860,7 +882,9 @@ pub struct AquiredSkillListStage3 {
     pub field_3: i32,
 }
 
-pub fn read_aquired_skill_list(body: &[u8]) -> std::result::Result<AquiredSkillListStage1, GeneratedError> {
+pub fn read_aquired_skill_list(
+    body: &[u8],
+) -> std::result::Result<AquiredSkillListStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x1c {
         return Err(GeneratedError::Unexpected(opcode));
@@ -873,7 +897,6 @@ pub fn read_aquired_skill_list(body: &[u8]) -> std::result::Result<AquiredSkillL
     })
 }
 
-
 // opcode 0x1e, handler 0x554e70 (DestroyItemPacket)
 // 'ddd'@0x554f2e
 pub struct DestroyItemPacket {
@@ -882,7 +905,9 @@ pub struct DestroyItemPacket {
     pub field_3: i32,
 }
 
-pub fn read_destroy_item_packet(body: &[u8]) -> std::result::Result<DestroyItemPacket, GeneratedError> {
+pub fn read_destroy_item_packet(
+    body: &[u8],
+) -> std::result::Result<DestroyItemPacket, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x1e {
         return Err(GeneratedError::Unexpected(opcode));
@@ -895,7 +920,6 @@ pub fn read_destroy_item_packet(body: &[u8]) -> std::result::Result<DestroyItemP
     })
 }
 
-
 // opcode 0x1f, handler 0x554630 (ReplyEnchantItem)
 // 'ddddd'@0x554718
 pub struct ReplyEnchantItem {
@@ -906,7 +930,9 @@ pub struct ReplyEnchantItem {
     pub field_5: i32,
 }
 
-pub fn read_reply_enchant_item(body: &[u8]) -> std::result::Result<ReplyEnchantItem, GeneratedError> {
+pub fn read_reply_enchant_item(
+    body: &[u8],
+) -> std::result::Result<ReplyEnchantItem, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x1f {
         return Err(GeneratedError::Unexpected(opcode));
@@ -921,7 +947,6 @@ pub fn read_reply_enchant_item(body: &[u8]) -> std::result::Result<ReplyEnchantI
     })
 }
 
-
 // opcode 0x20, handler 0x554a60 (ReplyEnchantItemFail)
 // 'dddd'@0x554b37
 pub struct ReplyEnchantItemFail {
@@ -931,7 +956,9 @@ pub struct ReplyEnchantItemFail {
     pub field_4: i32,
 }
 
-pub fn read_reply_enchant_item_fail(body: &[u8]) -> std::result::Result<ReplyEnchantItemFail, GeneratedError> {
+pub fn read_reply_enchant_item_fail(
+    body: &[u8],
+) -> std::result::Result<ReplyEnchantItemFail, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x20 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -944,7 +971,6 @@ pub fn read_reply_enchant_item_fail(body: &[u8]) -> std::result::Result<ReplyEnc
         field_4: r.read_d()?,
     })
 }
-
 
 // opcode 0x21, handler 0x5551c0 (InitBoardPacket)
 // 'ddd'@0x55527f
@@ -967,7 +993,6 @@ pub fn read_init_board_packet(body: &[u8]) -> std::result::Result<InitBoardPacke
     })
 }
 
-
 // opcode 0x23, handler 0x5949f0 (ReplyLoadFriendList)
 // 'dd'@0x594ab4 + 'dS'@0x594c86
 pub struct ReplyLoadFriendListStage1 {
@@ -980,7 +1005,9 @@ pub struct ReplyLoadFriendListStage2 {
     pub field_2: String,
 }
 
-pub fn read_reply_load_friend_list(body: &[u8]) -> std::result::Result<ReplyLoadFriendListStage1, GeneratedError> {
+pub fn read_reply_load_friend_list(
+    body: &[u8],
+) -> std::result::Result<ReplyLoadFriendListStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x23 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -992,7 +1019,6 @@ pub fn read_reply_load_friend_list(body: &[u8]) -> std::result::Result<ReplyLoad
     })
 }
 
-
 // opcode 0x24, handler 0x555440 (ReplyEstablishFriendship)
 // 'ddd'@0x55550e
 pub struct ReplyEstablishFriendship {
@@ -1001,7 +1027,9 @@ pub struct ReplyEstablishFriendship {
     pub field_3: i32,
 }
 
-pub fn read_reply_establish_friendship(body: &[u8]) -> std::result::Result<ReplyEstablishFriendship, GeneratedError> {
+pub fn read_reply_establish_friendship(
+    body: &[u8],
+) -> std::result::Result<ReplyEstablishFriendship, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x24 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1014,7 +1042,6 @@ pub fn read_reply_establish_friendship(body: &[u8]) -> std::result::Result<Reply
     })
 }
 
-
 // opcode 0x25, handler 0x555af0 (ReplyBreakFriendship)
 // 'ddd'@0x555bb2
 pub struct ReplyBreakFriendship {
@@ -1023,7 +1050,9 @@ pub struct ReplyBreakFriendship {
     pub field_3: i32,
 }
 
-pub fn read_reply_break_friendship(body: &[u8]) -> std::result::Result<ReplyBreakFriendship, GeneratedError> {
+pub fn read_reply_break_friendship(
+    body: &[u8],
+) -> std::result::Result<ReplyBreakFriendship, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x25 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1035,7 +1064,6 @@ pub fn read_reply_break_friendship(body: &[u8]) -> std::result::Result<ReplyBrea
         field_3: r.read_d()?,
     })
 }
-
 
 // opcode 0x26, handler 0x576120 (KickCharPacket)
 // 'dd'@0x5761d3
@@ -1056,7 +1084,6 @@ pub fn read_kick_char_packet(body: &[u8]) -> std::result::Result<KickCharPacket,
     })
 }
 
-
 // opcode 0x27, handler 0x576360 (UpdateSkillPacket)
 // 'dddd'@0x57642d
 pub struct UpdateSkillPacket {
@@ -1066,7 +1093,9 @@ pub struct UpdateSkillPacket {
     pub field_4: i32,
 }
 
-pub fn read_update_skill_packet(body: &[u8]) -> std::result::Result<UpdateSkillPacket, GeneratedError> {
+pub fn read_update_skill_packet(
+    body: &[u8],
+) -> std::result::Result<UpdateSkillPacket, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x27 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1080,7 +1109,6 @@ pub fn read_update_skill_packet(body: &[u8]) -> std::result::Result<UpdateSkillP
     })
 }
 
-
 // opcode 0x28, handler 0x576660 (UpdateQuestPacket)
 // 'dddd'@0x576738
 pub struct UpdateQuestPacket {
@@ -1090,7 +1118,9 @@ pub struct UpdateQuestPacket {
     pub field_4: i32,
 }
 
-pub fn read_update_quest_packet(body: &[u8]) -> std::result::Result<UpdateQuestPacket, GeneratedError> {
+pub fn read_update_quest_packet(
+    body: &[u8],
+) -> std::result::Result<UpdateQuestPacket, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x28 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1103,7 +1133,6 @@ pub fn read_update_quest_packet(body: &[u8]) -> std::result::Result<UpdateQuestP
         field_4: r.read_d()?,
     })
 }
-
 
 // opcode 0x29, handler 0x576ab0 (UpdateItemPacket)
 // 'ddddddddddd'@0x576c1e
@@ -1121,7 +1150,9 @@ pub struct UpdateItemPacket {
     pub field_11: i32,
 }
 
-pub fn read_update_item_packet(body: &[u8]) -> std::result::Result<UpdateItemPacket, GeneratedError> {
+pub fn read_update_item_packet(
+    body: &[u8],
+) -> std::result::Result<UpdateItemPacket, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x29 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1142,7 +1173,6 @@ pub fn read_update_item_packet(body: &[u8]) -> std::result::Result<UpdateItemPac
     })
 }
 
-
 // opcode 0x2a, handler 0x576eb0 (UpdateCharPacket)
 // 'ddddddd'@0x576fb1
 pub struct UpdateCharPacket {
@@ -1155,7 +1185,9 @@ pub struct UpdateCharPacket {
     pub field_7: i32,
 }
 
-pub fn read_update_char_packet(body: &[u8]) -> std::result::Result<UpdateCharPacket, GeneratedError> {
+pub fn read_update_char_packet(
+    body: &[u8],
+) -> std::result::Result<UpdateCharPacket, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x2a {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1172,7 +1204,6 @@ pub fn read_update_char_packet(body: &[u8]) -> std::result::Result<UpdateCharPac
     })
 }
 
-
 // opcode 0x2c, handler 0x577210 (UpdateCharPledgePacket)
 // 'dS'@0x5772db
 pub struct UpdateCharPledgePacket {
@@ -1180,7 +1211,9 @@ pub struct UpdateCharPledgePacket {
     pub field_2: String,
 }
 
-pub fn read_update_char_pledge_packet(body: &[u8]) -> std::result::Result<UpdateCharPledgePacket, GeneratedError> {
+pub fn read_update_char_pledge_packet(
+    body: &[u8],
+) -> std::result::Result<UpdateCharPledgePacket, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x2c {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1191,7 +1224,6 @@ pub fn read_update_char_pledge_packet(body: &[u8]) -> std::result::Result<Update
         field_2: r.read_s()?,
     })
 }
-
 
 // opcode 0x2d, handler 0x5774e0 (ReplyTrade)
 // 'dd'@0x5775e0 + 'd'@0x5777f4 + 'dddddddd'@0x57789c
@@ -1227,7 +1259,6 @@ pub fn read_reply_trade(body: &[u8]) -> std::result::Result<ReplyTradeStage1, Ge
     })
 }
 
-
 // opcode 0x2e, handler 0x578e20 (FriendRemoveInfo)
 // 'dd'@0x578ee2 + 'd'@0x578f1f
 pub struct FriendRemoveInfoStage1 {
@@ -1239,7 +1270,9 @@ pub struct FriendRemoveInfoStage2 {
     pub field_1: i32,
 }
 
-pub fn read_friend_remove_info(body: &[u8]) -> std::result::Result<FriendRemoveInfoStage1, GeneratedError> {
+pub fn read_friend_remove_info(
+    body: &[u8],
+) -> std::result::Result<FriendRemoveInfoStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x2e {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1251,7 +1284,6 @@ pub fn read_friend_remove_info(body: &[u8]) -> std::result::Result<FriendRemoveI
     })
 }
 
-
 // opcode 0x2f, handler 0x5791e0 (TeleportCharPacket)
 // 'ddddd'@0x5792c2
 pub struct TeleportCharPacket {
@@ -1262,7 +1294,9 @@ pub struct TeleportCharPacket {
     pub field_5: i32,
 }
 
-pub fn read_teleport_char_packet(body: &[u8]) -> std::result::Result<TeleportCharPacket, GeneratedError> {
+pub fn read_teleport_char_packet(
+    body: &[u8],
+) -> std::result::Result<TeleportCharPacket, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x2f {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1277,7 +1311,6 @@ pub fn read_teleport_char_packet(body: &[u8]) -> std::result::Result<TeleportCha
     })
 }
 
-
 // opcode 0x30, handler 0x579420 (GetPunishPacket)
 // 'dd'@0x5794ea + 'ddd'@0x57954e
 pub struct GetPunishPacketStage1 {
@@ -1291,7 +1324,9 @@ pub struct GetPunishPacketStage2 {
     pub field_3: i32,
 }
 
-pub fn read_get_punish_packet(body: &[u8]) -> std::result::Result<GetPunishPacketStage1, GeneratedError> {
+pub fn read_get_punish_packet(
+    body: &[u8],
+) -> std::result::Result<GetPunishPacketStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x30 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1302,7 +1337,6 @@ pub fn read_get_punish_packet(body: &[u8]) -> std::result::Result<GetPunishPacke
         field_2: r.read_d()?,
     })
 }
-
 
 // opcode 0x31, handler 0x5796a0 (GetLoginAnnouncePacket)
 // 'dd'@0x57976e + 'dS'@0x5797f2
@@ -1316,7 +1350,9 @@ pub struct GetLoginAnnouncePacketStage2 {
     pub field_2: String,
 }
 
-pub fn read_get_login_announce_packet(body: &[u8]) -> std::result::Result<GetLoginAnnouncePacketStage1, GeneratedError> {
+pub fn read_get_login_announce_packet(
+    body: &[u8],
+) -> std::result::Result<GetLoginAnnouncePacketStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x31 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1327,7 +1363,6 @@ pub fn read_get_login_announce_packet(body: &[u8]) -> std::result::Result<GetLog
         field_2: r.read_d()?,
     })
 }
-
 
 // opcode 0x32, handler 0x589c10 (LoadSelectedCharacterPacket)
 // 'd'@0x589ee0 + 'SdSdddddddddddffddddddddddddddddddddddddddddddddddddddddddffSdddddddddbddddddddffd'@0x58a4f0 + 'ddd'@0x58a8ed + 'd'@0x58a904
@@ -1430,7 +1465,9 @@ pub struct LoadSelectedCharacterPacketStage4 {
     pub field_1: i32,
 }
 
-pub fn read_load_selected_character_packet(body: &[u8]) -> std::result::Result<LoadSelectedCharacterPacketStage1, GeneratedError> {
+pub fn read_load_selected_character_packet(
+    body: &[u8],
+) -> std::result::Result<LoadSelectedCharacterPacketStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x32 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1441,7 +1478,6 @@ pub fn read_load_selected_character_packet(body: &[u8]) -> std::result::Result<L
     })
 }
 
-
 // opcode 0x33, handler 0x555de0 (ReplyUpdateUserPledge)
 // 'dddd'@0x555eb8
 pub struct ReplyUpdateUserPledge {
@@ -1451,7 +1487,9 @@ pub struct ReplyUpdateUserPledge {
     pub field_4: i32,
 }
 
-pub fn read_reply_update_user_pledge(body: &[u8]) -> std::result::Result<ReplyUpdateUserPledge, GeneratedError> {
+pub fn read_reply_update_user_pledge(
+    body: &[u8],
+) -> std::result::Result<ReplyUpdateUserPledge, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x33 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1465,7 +1503,6 @@ pub fn read_reply_update_user_pledge(body: &[u8]) -> std::result::Result<ReplyUp
     })
 }
 
-
 // opcode 0x34, handler 0x556230 (ReplyDeletePledge)
 // 'ddd'@0x5562f4
 pub struct ReplyDeletePledge {
@@ -1474,7 +1511,9 @@ pub struct ReplyDeletePledge {
     pub field_3: i32,
 }
 
-pub fn read_reply_delete_pledge(body: &[u8]) -> std::result::Result<ReplyDeletePledge, GeneratedError> {
+pub fn read_reply_delete_pledge(
+    body: &[u8],
+) -> std::result::Result<ReplyDeletePledge, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x34 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1487,7 +1526,6 @@ pub fn read_reply_delete_pledge(body: &[u8]) -> std::result::Result<ReplyDeleteP
     })
 }
 
-
 // opcode 0x35, handler 0x556660 (ReplySetPledgeCrest)
 // 'ddd'@0x55671c
 pub struct ReplySetPledgeCrest {
@@ -1496,7 +1534,9 @@ pub struct ReplySetPledgeCrest {
     pub field_3: i32,
 }
 
-pub fn read_reply_set_pledge_crest(body: &[u8]) -> std::result::Result<ReplySetPledgeCrest, GeneratedError> {
+pub fn read_reply_set_pledge_crest(
+    body: &[u8],
+) -> std::result::Result<ReplySetPledgeCrest, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x35 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1509,7 +1549,6 @@ pub fn read_reply_set_pledge_crest(body: &[u8]) -> std::result::Result<ReplySetP
     })
 }
 
-
 // opcode 0x39, handler 0x556a20 (ReplySetUserNickname)
 // 'ddSd'@0x556af9
 pub struct ReplySetUserNickname {
@@ -1519,7 +1558,9 @@ pub struct ReplySetUserNickname {
     pub field_4: i32,
 }
 
-pub fn read_reply_set_user_nickname(body: &[u8]) -> std::result::Result<ReplySetUserNickname, GeneratedError> {
+pub fn read_reply_set_user_nickname(
+    body: &[u8],
+) -> std::result::Result<ReplySetUserNickname, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x39 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1532,7 +1573,6 @@ pub fn read_reply_set_user_nickname(body: &[u8]) -> std::result::Result<ReplySet
         field_4: r.read_d()?,
     })
 }
-
 
 // opcode 0x3a, handler 0x556e10 (ReplyPledgeExtendedInfo)
 // 'dSd'@0x556ee3 + 'ddSddddddd'@0x5570b7
@@ -1555,7 +1595,9 @@ pub struct ReplyPledgeExtendedInfoStage2 {
     pub field_10: i32,
 }
 
-pub fn read_reply_pledge_extended_info(body: &[u8]) -> std::result::Result<ReplyPledgeExtendedInfoStage1, GeneratedError> {
+pub fn read_reply_pledge_extended_info(
+    body: &[u8],
+) -> std::result::Result<ReplyPledgeExtendedInfoStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x3a {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1568,7 +1610,6 @@ pub fn read_reply_pledge_extended_info(body: &[u8]) -> std::result::Result<Reply
     })
 }
 
-
 // opcode 0x3b, handler 0x58bbe0 (ReplyGetPledgeCrest)
 // 'ddd'@0x58bcb2
 pub struct ReplyGetPledgeCrest {
@@ -1577,7 +1618,9 @@ pub struct ReplyGetPledgeCrest {
     pub field_3: i32,
 }
 
-pub fn read_reply_get_pledge_crest(body: &[u8]) -> std::result::Result<ReplyGetPledgeCrest, GeneratedError> {
+pub fn read_reply_get_pledge_crest(
+    body: &[u8],
+) -> std::result::Result<ReplyGetPledgeCrest, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x3b {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1590,7 +1633,6 @@ pub fn read_reply_get_pledge_crest(body: &[u8]) -> std::result::Result<ReplyGetP
     })
 }
 
-
 // opcode 0x3d, handler 0x58c000 (ReplyLoadPledgeWar)
 // 'd'@0x58c0bd + 'dd'@0x58c0e7
 pub struct ReplyLoadPledgeWarStage1 {
@@ -1602,7 +1644,9 @@ pub struct ReplyLoadPledgeWarStage2 {
     pub field_2: i32,
 }
 
-pub fn read_reply_load_pledge_war(body: &[u8]) -> std::result::Result<ReplyLoadPledgeWarStage1, GeneratedError> {
+pub fn read_reply_load_pledge_war(
+    body: &[u8],
+) -> std::result::Result<ReplyLoadPledgeWarStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x3d {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1613,7 +1657,6 @@ pub fn read_reply_load_pledge_war(body: &[u8]) -> std::result::Result<ReplyLoadP
     })
 }
 
-
 // opcode 0x3e, handler 0x590ce0 (ReplyCreatePledge2)
 // 'dddS'@0x590df7
 pub struct ReplyCreatePledge2 {
@@ -1623,7 +1666,9 @@ pub struct ReplyCreatePledge2 {
     pub field_4: String,
 }
 
-pub fn read_reply_create_pledge_2(body: &[u8]) -> std::result::Result<ReplyCreatePledge2, GeneratedError> {
+pub fn read_reply_create_pledge_2(
+    body: &[u8],
+) -> std::result::Result<ReplyCreatePledge2, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x3e {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1637,7 +1682,6 @@ pub fn read_reply_create_pledge_2(body: &[u8]) -> std::result::Result<ReplyCreat
     })
 }
 
-
 // opcode 0x3f, handler 0x54b490 (ReplyDeletePledgeByTimer)
 // 'ddd'@0x54b545
 pub struct ReplyDeletePledgeByTimer {
@@ -1646,7 +1690,9 @@ pub struct ReplyDeletePledgeByTimer {
     pub field_3: i32,
 }
 
-pub fn read_reply_delete_pledge_by_timer(body: &[u8]) -> std::result::Result<ReplyDeletePledgeByTimer, GeneratedError> {
+pub fn read_reply_delete_pledge_by_timer(
+    body: &[u8],
+) -> std::result::Result<ReplyDeletePledgeByTimer, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x3f {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1659,14 +1705,15 @@ pub fn read_reply_delete_pledge_by_timer(body: &[u8]) -> std::result::Result<Rep
     })
 }
 
-
 // opcode 0x40, handler 0x57a4f0 (ReplyResetUserNickname)
 // 'd'@0x57a59e
 pub struct ReplyResetUserNickname {
     pub field_1: i32,
 }
 
-pub fn read_reply_reset_user_nickname(body: &[u8]) -> std::result::Result<ReplyResetUserNickname, GeneratedError> {
+pub fn read_reply_reset_user_nickname(
+    body: &[u8],
+) -> std::result::Result<ReplyResetUserNickname, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x40 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1676,7 +1723,6 @@ pub fn read_reply_reset_user_nickname(body: &[u8]) -> std::result::Result<ReplyR
         field_1: r.read_d()?,
     })
 }
-
 
 // opcode 0x41, handler 0x5846f0 (ReplyLoadDismissReservedPledge)
 // 'd'@0x5847ad + 'dd'@0x5847d7
@@ -1689,7 +1735,9 @@ pub struct ReplyLoadDismissReservedPledgeStage2 {
     pub field_2: i32,
 }
 
-pub fn read_reply_load_dismiss_reserved_pledge(body: &[u8]) -> std::result::Result<ReplyLoadDismissReservedPledgeStage1, GeneratedError> {
+pub fn read_reply_load_dismiss_reserved_pledge(
+    body: &[u8],
+) -> std::result::Result<ReplyLoadDismissReservedPledgeStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x41 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1699,7 +1747,6 @@ pub fn read_reply_load_dismiss_reserved_pledge(body: &[u8]) -> std::result::Resu
         field_1: r.read_d()?,
     })
 }
-
 
 // opcode 0x44, handler 0x57a730 (ShowPetitionMsg)
 // 'dS'@0x57a7f1
@@ -1719,7 +1766,6 @@ pub fn read_show_petition_msg(body: &[u8]) -> std::result::Result<ShowPetitionMs
         field_2: r.read_s()?,
     })
 }
-
 
 // opcode 0x45, handler 0x57a930 (ReplyManageBattleCamp)
 // 'd'@0x57a9e2 + 'dd'@0x57aa17 + 'd'@0x57aa3f + 'dd'@0x57ab76 + 'd'@0x57ac9c + 'dddddd'@0x57aceb
@@ -1754,7 +1800,9 @@ pub struct ReplyManageBattleCampStage6 {
     pub field_6: i32,
 }
 
-pub fn read_reply_manage_battle_camp(body: &[u8]) -> std::result::Result<ReplyManageBattleCampStage1, GeneratedError> {
+pub fn read_reply_manage_battle_camp(
+    body: &[u8],
+) -> std::result::Result<ReplyManageBattleCampStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x45 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1764,7 +1812,6 @@ pub fn read_reply_manage_battle_camp(body: &[u8]) -> std::result::Result<ReplyMa
         field_1: r.read_d()?,
     })
 }
-
 
 // opcode 0x46, handler 0x57afd0 (ReplyLoadBattleCamp)
 // 'd'@0x57b089 + 'dddddddd'@0x57b103
@@ -1783,7 +1830,9 @@ pub struct ReplyLoadBattleCampStage2 {
     pub field_8: i32,
 }
 
-pub fn read_reply_load_battle_camp(body: &[u8]) -> std::result::Result<ReplyLoadBattleCampStage1, GeneratedError> {
+pub fn read_reply_load_battle_camp(
+    body: &[u8],
+) -> std::result::Result<ReplyLoadBattleCampStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x46 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1793,7 +1842,6 @@ pub fn read_reply_load_battle_camp(body: &[u8]) -> std::result::Result<ReplyLoad
         field_1: r.read_d()?,
     })
 }
-
 
 // opcode 0x47, handler 0x557270 (ReplyPrepareCastleWar)
 // 'ddddd'@0x557342
@@ -1805,7 +1853,9 @@ pub struct ReplyPrepareCastleWar {
     pub field_5: i32,
 }
 
-pub fn read_reply_prepare_castle_war(body: &[u8]) -> std::result::Result<ReplyPrepareCastleWar, GeneratedError> {
+pub fn read_reply_prepare_castle_war(
+    body: &[u8],
+) -> std::result::Result<ReplyPrepareCastleWar, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x47 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1820,7 +1870,6 @@ pub fn read_reply_prepare_castle_war(body: &[u8]) -> std::result::Result<ReplyPr
     })
 }
 
-
 // opcode 0x4a, handler 0x557790 (ReplyConfirmCastleDefence)
 // 'ddddd'@0x55785c
 pub struct ReplyConfirmCastleDefence {
@@ -1831,7 +1880,9 @@ pub struct ReplyConfirmCastleDefence {
     pub field_5: i32,
 }
 
-pub fn read_reply_confirm_castle_defence(body: &[u8]) -> std::result::Result<ReplyConfirmCastleDefence, GeneratedError> {
+pub fn read_reply_confirm_castle_defence(
+    body: &[u8],
+) -> std::result::Result<ReplyConfirmCastleDefence, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x4a {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1845,7 +1896,6 @@ pub fn read_reply_confirm_castle_defence(body: &[u8]) -> std::result::Result<Rep
         field_5: r.read_d()?,
     })
 }
-
 
 // opcode 0x4b, handler 0x557b20 (ReplyQueryCastleSiegeForRegister)
 // 'dddddd'@0x557c02 + 'ddd'@0x557e1e + 'd'@0x557ede + 'dd'@0x557f07
@@ -1873,7 +1923,9 @@ pub struct ReplyQueryCastleSiegeForRegisterStage4 {
     pub field_2: i32,
 }
 
-pub fn read_reply_query_castle_siege_for_register(body: &[u8]) -> std::result::Result<ReplyQueryCastleSiegeForRegisterStage1, GeneratedError> {
+pub fn read_reply_query_castle_siege_for_register(
+    body: &[u8],
+) -> std::result::Result<ReplyQueryCastleSiegeForRegisterStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x4b {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1888,7 +1940,6 @@ pub fn read_reply_query_castle_siege_for_register(body: &[u8]) -> std::result::R
         field_6: r.read_d()?,
     })
 }
-
 
 // opcode 0x4c, handler 0x558230 (ReplyQueryCastleSiegeForUnregister)
 // 'ddddd'@0x558309 + 'ddd'@0x55851e
@@ -1906,7 +1957,9 @@ pub struct ReplyQueryCastleSiegeForUnregisterStage2 {
     pub field_3: i32,
 }
 
-pub fn read_reply_query_castle_siege_for_unregister(body: &[u8]) -> std::result::Result<ReplyQueryCastleSiegeForUnregisterStage1, GeneratedError> {
+pub fn read_reply_query_castle_siege_for_unregister(
+    body: &[u8],
+) -> std::result::Result<ReplyQueryCastleSiegeForUnregisterStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x4c {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1920,7 +1973,6 @@ pub fn read_reply_query_castle_siege_for_unregister(body: &[u8]) -> std::result:
         field_5: r.read_d()?,
     })
 }
-
 
 // opcode 0x4d, handler 0x558850 (ReplyQueryCastleSiegeForInfo)
 // 'dddddd'@0x558930 + 'ddd'@0x558b3e
@@ -1939,7 +1991,9 @@ pub struct ReplyQueryCastleSiegeForInfoStage2 {
     pub field_3: i32,
 }
 
-pub fn read_reply_query_castle_siege_for_info(body: &[u8]) -> std::result::Result<ReplyQueryCastleSiegeForInfoStage1, GeneratedError> {
+pub fn read_reply_query_castle_siege_for_info(
+    body: &[u8],
+) -> std::result::Result<ReplyQueryCastleSiegeForInfoStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x4d {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1955,7 +2009,6 @@ pub fn read_reply_query_castle_siege_for_info(body: &[u8]) -> std::result::Resul
     })
 }
 
-
 // opcode 0x4e, handler 0x558df0 (ReplyQueryCastleSiegeForDismiss)
 // 'ddddd'@0x558ec2
 pub struct ReplyQueryCastleSiegeForDismiss {
@@ -1966,7 +2019,9 @@ pub struct ReplyQueryCastleSiegeForDismiss {
     pub field_5: i32,
 }
 
-pub fn read_reply_query_castle_siege_for_dismiss(body: &[u8]) -> std::result::Result<ReplyQueryCastleSiegeForDismiss, GeneratedError> {
+pub fn read_reply_query_castle_siege_for_dismiss(
+    body: &[u8],
+) -> std::result::Result<ReplyQueryCastleSiegeForDismiss, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x4e {
         return Err(GeneratedError::Unexpected(opcode));
@@ -1981,7 +2036,6 @@ pub fn read_reply_query_castle_siege_for_dismiss(body: &[u8]) -> std::result::Re
     })
 }
 
-
 // opcode 0x4f, handler 0x58c4b0 (ReplyDelPledgeCrestPacket)
 // 'dd'@0x58c565
 pub struct ReplyDelPledgeCrestPacket {
@@ -1989,7 +2043,9 @@ pub struct ReplyDelPledgeCrestPacket {
     pub field_2: i32,
 }
 
-pub fn read_reply_del_pledge_crest_packet(body: &[u8]) -> std::result::Result<ReplyDelPledgeCrestPacket, GeneratedError> {
+pub fn read_reply_del_pledge_crest_packet(
+    body: &[u8],
+) -> std::result::Result<ReplyDelPledgeCrestPacket, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x4f {
         return Err(GeneratedError::Unexpected(opcode));
@@ -2001,7 +2057,6 @@ pub fn read_reply_del_pledge_crest_packet(body: &[u8]) -> std::result::Result<Re
     })
 }
 
-
 // opcode 0x50, handler 0x592640 (ReplyModPledgeNamePacket)
 // 'ddS'@0x59275b
 pub struct ReplyModPledgeNamePacket {
@@ -2010,7 +2065,9 @@ pub struct ReplyModPledgeNamePacket {
     pub field_3: String,
 }
 
-pub fn read_reply_mod_pledge_name_packet(body: &[u8]) -> std::result::Result<ReplyModPledgeNamePacket, GeneratedError> {
+pub fn read_reply_mod_pledge_name_packet(
+    body: &[u8],
+) -> std::result::Result<ReplyModPledgeNamePacket, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x50 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -2023,7 +2080,6 @@ pub fn read_reply_mod_pledge_name_packet(body: &[u8]) -> std::result::Result<Rep
     })
 }
 
-
 // opcode 0x51, handler 0x5879d0 (PartyTelBookMarkPacket)
 // 'dddddd'@0x587ad5
 pub struct PartyTelBookMarkPacket {
@@ -2035,7 +2091,9 @@ pub struct PartyTelBookMarkPacket {
     pub field_6: i32,
 }
 
-pub fn read_party_tel_book_mark_packet(body: &[u8]) -> std::result::Result<PartyTelBookMarkPacket, GeneratedError> {
+pub fn read_party_tel_book_mark_packet(
+    body: &[u8],
+) -> std::result::Result<PartyTelBookMarkPacket, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x51 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -2051,7 +2109,6 @@ pub fn read_party_tel_book_mark_packet(body: &[u8]) -> std::result::Result<Party
     })
 }
 
-
 // opcode 0x52, handler 0x58c770 (ReplyModPledgeNamePacket)
 // 'd'@0x58c82c + 's'@0x58c893
 pub struct ReplyModPledgeNamePacketStage1 {
@@ -2062,7 +2119,9 @@ pub struct ReplyModPledgeNamePacketStage2 {
     pub field_1: String,
 }
 
-pub fn read_reply_mod_pledge_name_packet_2(body: &[u8]) -> std::result::Result<ReplyModPledgeNamePacketStage1, GeneratedError> {
+pub fn read_reply_mod_pledge_name_packet_2(
+    body: &[u8],
+) -> std::result::Result<ReplyModPledgeNamePacketStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x52 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -2072,7 +2131,6 @@ pub fn read_reply_mod_pledge_name_packet_2(body: &[u8]) -> std::result::Result<R
         field_1: r.read_d()?,
     })
 }
-
 
 // opcode 0x53, handler 0x559320 (BBSGetBoardList)
 // 'ddddd'@0x5593fe
@@ -2084,7 +2142,9 @@ pub struct BBSGetBoardList {
     pub field_5: i32,
 }
 
-pub fn read_b_b_s_get_board_list(body: &[u8]) -> std::result::Result<BBSGetBoardList, GeneratedError> {
+pub fn read_b_b_s_get_board_list(
+    body: &[u8],
+) -> std::result::Result<BBSGetBoardList, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x53 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -2099,7 +2159,6 @@ pub fn read_b_b_s_get_board_list(body: &[u8]) -> std::result::Result<BBSGetBoard
     })
 }
 
-
 // opcode 0x55, handler 0x5595f0 (BBSWriteArticle)
 // 'ddddd'@0x5596ce
 pub struct BBSWriteArticle {
@@ -2110,7 +2169,9 @@ pub struct BBSWriteArticle {
     pub field_5: i32,
 }
 
-pub fn read_b_b_s_write_article(body: &[u8]) -> std::result::Result<BBSWriteArticle, GeneratedError> {
+pub fn read_b_b_s_write_article(
+    body: &[u8],
+) -> std::result::Result<BBSWriteArticle, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x55 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -2124,7 +2185,6 @@ pub fn read_b_b_s_write_article(body: &[u8]) -> std::result::Result<BBSWriteArti
         field_5: r.read_d()?,
     })
 }
-
 
 // opcode 0x56, handler 0x559890 (BBSReadArticle)
 // 'ddddS'@0x559988
@@ -2151,7 +2211,6 @@ pub fn read_b_b_s_read_article(body: &[u8]) -> std::result::Result<BBSReadArticl
     })
 }
 
-
 // opcode 0x57, handler 0x559b90 (BBSGetArticleList)
 // 'dddd'@0x559ca3 + 'Sdddd'@0x559e36
 pub struct BBSGetArticleListStage1 {
@@ -2169,7 +2228,9 @@ pub struct BBSGetArticleListStage2 {
     pub field_5: i32,
 }
 
-pub fn read_b_b_s_get_article_list(body: &[u8]) -> std::result::Result<BBSGetArticleListStage1, GeneratedError> {
+pub fn read_b_b_s_get_article_list(
+    body: &[u8],
+) -> std::result::Result<BBSGetArticleListStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x57 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -2183,7 +2244,6 @@ pub fn read_b_b_s_get_article_list(body: &[u8]) -> std::result::Result<BBSGetArt
     })
 }
 
-
 // opcode 0x58, handler 0x559f90 (BBSReadArticleThread)
 // 'ddddd'@0x55a06e
 pub struct BBSReadArticleThread {
@@ -2194,7 +2254,9 @@ pub struct BBSReadArticleThread {
     pub field_5: i32,
 }
 
-pub fn read_b_b_s_read_article_thread(body: &[u8]) -> std::result::Result<BBSReadArticleThread, GeneratedError> {
+pub fn read_b_b_s_read_article_thread(
+    body: &[u8],
+) -> std::result::Result<BBSReadArticleThread, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x58 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -2208,7 +2270,6 @@ pub fn read_b_b_s_read_article_thread(body: &[u8]) -> std::result::Result<BBSRea
         field_5: r.read_d()?,
     })
 }
-
 
 // opcode 0x59, handler 0x55a270 (BBSGetComment)
 // 'ddddddddSddddd'@0x55a45b
@@ -2253,7 +2314,6 @@ pub fn read_b_b_s_get_comment(body: &[u8]) -> std::result::Result<BBSGetComment,
     })
 }
 
-
 // opcode 0x5a, handler 0x55a6e0 (BBSReplyForm)
 // 'ddddS'@0x55a7d8
 pub struct BBSReplyForm {
@@ -2279,7 +2339,6 @@ pub fn read_b_b_s_reply_form(body: &[u8]) -> std::result::Result<BBSReplyForm, G
     })
 }
 
-
 // opcode 0x5b, handler 0x55a9e0 (BBSWriteComment)
 // 'dddddd'@0x55aad6
 pub struct BBSWriteComment {
@@ -2291,7 +2350,9 @@ pub struct BBSWriteComment {
     pub field_6: i32,
 }
 
-pub fn read_b_b_s_write_comment(body: &[u8]) -> std::result::Result<BBSWriteComment, GeneratedError> {
+pub fn read_b_b_s_write_comment(
+    body: &[u8],
+) -> std::result::Result<BBSWriteComment, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x5b {
         return Err(GeneratedError::Unexpected(opcode));
@@ -2306,7 +2367,6 @@ pub fn read_b_b_s_write_comment(body: &[u8]) -> std::result::Result<BBSWriteComm
         field_6: r.read_d()?,
     })
 }
-
 
 // opcode 0x5c, handler 0x55ad70 (BBSWriteForm)
 // 'ddddS'@0x55ae68
@@ -2332,7 +2392,6 @@ pub fn read_b_b_s_write_form(body: &[u8]) -> std::result::Result<BBSWriteForm, G
         field_5: r.read_s()?,
     })
 }
-
 
 // opcode 0x5d, handler 0x55b070 (BBSGetSearch)
 // 'dddddddddSS'@0x55b223
@@ -2371,7 +2430,6 @@ pub fn read_b_b_s_get_search(body: &[u8]) -> std::result::Result<BBSGetSearch, G
     })
 }
 
-
 // opcode 0x5e, handler 0x55b490 (BBSModifyForm)
 // 'ddddS'@0x55b588
 pub struct BBSModifyForm {
@@ -2397,7 +2455,6 @@ pub fn read_b_b_s_modify_form(body: &[u8]) -> std::result::Result<BBSModifyForm,
     })
 }
 
-
 // opcode 0x5f, handler 0x55b790 (BBSModify)
 // 'ddddd'@0x55b86e
 pub struct BBSModify {
@@ -2422,7 +2479,6 @@ pub fn read_b_b_s_modify(body: &[u8]) -> std::result::Result<BBSModify, Generate
         field_5: r.read_d()?,
     })
 }
-
 
 // opcode 0x60, handler 0x55ba30 (BBSDelete)
 // 'dddddd'@0x55bb26
@@ -2451,7 +2507,6 @@ pub fn read_b_b_s_delete(body: &[u8]) -> std::result::Result<BBSDelete, Generate
     })
 }
 
-
 // opcode 0x61, handler 0x546550 (ReplyInstallAgitDeco)
 // 'Sdd'@0x54662a
 pub struct ReplyInstallAgitDeco {
@@ -2460,7 +2515,9 @@ pub struct ReplyInstallAgitDeco {
     pub field_3: i32,
 }
 
-pub fn read_reply_install_agit_deco(body: &[u8]) -> std::result::Result<ReplyInstallAgitDeco, GeneratedError> {
+pub fn read_reply_install_agit_deco(
+    body: &[u8],
+) -> std::result::Result<ReplyInstallAgitDeco, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x61 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -2472,7 +2529,6 @@ pub fn read_reply_install_agit_deco(body: &[u8]) -> std::result::Result<ReplyIns
         field_3: r.read_d()?,
     })
 }
-
 
 // opcode 0x62, handler 0x57b450 (ReplyLoadWarehouseItemList)
 // 'dddd'@0x57b574 + 'dddddddd'@0x57b800
@@ -2494,7 +2550,9 @@ pub struct ReplyLoadWarehouseItemListStage2 {
     pub field_8: i32,
 }
 
-pub fn read_reply_load_warehouse_item_list(body: &[u8]) -> std::result::Result<ReplyLoadWarehouseItemListStage1, GeneratedError> {
+pub fn read_reply_load_warehouse_item_list(
+    body: &[u8],
+) -> std::result::Result<ReplyLoadWarehouseItemListStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x62 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -2508,7 +2566,6 @@ pub fn read_reply_load_warehouse_item_list(body: &[u8]) -> std::result::Result<R
     })
 }
 
-
 // opcode 0x63, handler 0x55be00 (ReplyCrystallizeItem)
 // 'ddddddd'@0x55bf07
 pub struct ReplyCrystallizeItem {
@@ -2521,7 +2578,9 @@ pub struct ReplyCrystallizeItem {
     pub field_7: i32,
 }
 
-pub fn read_reply_crystallize_item(body: &[u8]) -> std::result::Result<ReplyCrystallizeItem, GeneratedError> {
+pub fn read_reply_crystallize_item(
+    body: &[u8],
+) -> std::result::Result<ReplyCrystallizeItem, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x63 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -2538,7 +2597,6 @@ pub fn read_reply_crystallize_item(body: &[u8]) -> std::result::Result<ReplyCrys
     })
 }
 
-
 // opcode 0x64, handler 0x546750 (ReplyInstallAgitDeco2)
 // 'dddd'@0x54680f
 pub struct ReplyInstallAgitDeco2 {
@@ -2548,7 +2606,9 @@ pub struct ReplyInstallAgitDeco2 {
     pub field_4: i32,
 }
 
-pub fn read_reply_install_agit_deco_2(body: &[u8]) -> std::result::Result<ReplyInstallAgitDeco2, GeneratedError> {
+pub fn read_reply_install_agit_deco_2(
+    body: &[u8],
+) -> std::result::Result<ReplyInstallAgitDeco2, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x64 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -2562,7 +2622,6 @@ pub fn read_reply_install_agit_deco_2(body: &[u8]) -> std::result::Result<ReplyI
     })
 }
 
-
 // opcode 0x65, handler 0x57bb90 (ReplyContributionWinnerPledge)
 // 'ddd'@0x57bc47
 pub struct ReplyContributionWinnerPledge {
@@ -2571,7 +2630,9 @@ pub struct ReplyContributionWinnerPledge {
     pub field_3: i32,
 }
 
-pub fn read_reply_contribution_winner_pledge(body: &[u8]) -> std::result::Result<ReplyContributionWinnerPledge, GeneratedError> {
+pub fn read_reply_contribution_winner_pledge(
+    body: &[u8],
+) -> std::result::Result<ReplyContributionWinnerPledge, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x65 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -2584,7 +2645,6 @@ pub fn read_reply_contribution_winner_pledge(body: &[u8]) -> std::result::Result
     })
 }
 
-
 // opcode 0x66, handler 0x57c040 (ReplyGetContributionRelatedPledge)
 // 'dd'@0x57c0f4 + 'd'@0x57c180
 pub struct ReplyGetContributionRelatedPledgeStage1 {
@@ -2596,7 +2656,9 @@ pub struct ReplyGetContributionRelatedPledgeStage2 {
     pub field_1: i32,
 }
 
-pub fn read_reply_get_contribution_related_pledge(body: &[u8]) -> std::result::Result<ReplyGetContributionRelatedPledgeStage1, GeneratedError> {
+pub fn read_reply_get_contribution_related_pledge(
+    body: &[u8],
+) -> std::result::Result<ReplyGetContributionRelatedPledgeStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x66 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -2607,7 +2669,6 @@ pub fn read_reply_get_contribution_related_pledge(body: &[u8]) -> std::result::R
         field_2: r.read_d()?,
     })
 }
-
 
 // opcode 0x67, handler 0x57c2b0 (ReplyPrivateStoreCommit)
 // 'dd'@0x57c3cf + 'd'@0x57c45a + 'ddddddddd'@0x57c535 + 'd'@0x57ca63 + 'ddddddddd'@0x57cb5d
@@ -2648,7 +2709,9 @@ pub struct ReplyPrivateStoreCommitStage5 {
     pub field_9: i32,
 }
 
-pub fn read_reply_private_store_commit(body: &[u8]) -> std::result::Result<ReplyPrivateStoreCommitStage1, GeneratedError> {
+pub fn read_reply_private_store_commit(
+    body: &[u8],
+) -> std::result::Result<ReplyPrivateStoreCommitStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x67 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -2659,7 +2722,6 @@ pub fn read_reply_private_store_commit(body: &[u8]) -> std::result::Result<Reply
         field_2: r.read_d()?,
     })
 }
-
 
 // opcode 0x68, handler 0x55c5d0 (BBSGetFavorite)
 // 'ddd'@0x55c692
@@ -2682,7 +2744,6 @@ pub fn read_b_b_s_get_favorite(body: &[u8]) -> std::result::Result<BBSGetFavorit
     })
 }
 
-
 // opcode 0x69, handler 0x55c8b0 (BBSAddFavorite)
 // 'ddd'@0x55c96f
 pub struct BBSAddFavorite {
@@ -2703,7 +2764,6 @@ pub fn read_b_b_s_add_favorite(body: &[u8]) -> std::result::Result<BBSAddFavorit
         field_3: r.read_d()?,
     })
 }
-
 
 // opcode 0x6a, handler 0x55cb40 (BBSDelFavorite)
 // 'ddd'@0x55cbff
@@ -2726,7 +2786,6 @@ pub fn read_b_b_s_del_favorite(body: &[u8]) -> std::result::Result<BBSDelFavorit
     })
 }
 
-
 // opcode 0x6b, handler 0x55cdd0 (BBSGetAnnounce)
 // 'dd'@0x55ce86
 pub struct BBSGetAnnounce {
@@ -2745,7 +2804,6 @@ pub fn read_b_b_s_get_announce(body: &[u8]) -> std::result::Result<BBSGetAnnounc
         field_2: r.read_d()?,
     })
 }
-
 
 // opcode 0x6c, handler 0x55d0a0 (PingTest)
 // 'dddddddd'@0x55d1d6
@@ -2778,7 +2836,6 @@ pub fn read_ping_test(body: &[u8]) -> std::result::Result<PingTest, GeneratedErr
     })
 }
 
-
 // opcode 0x6d, handler 0x55d5e0 (PingOneAdenaDrop)
 // 'ddddddddd'@0x55d750 + 'ddddddd'@0x55d8f6
 pub struct PingOneAdenaDropStage1 {
@@ -2803,7 +2860,9 @@ pub struct PingOneAdenaDropStage2 {
     pub field_7: i32,
 }
 
-pub fn read_ping_one_adena_drop(body: &[u8]) -> std::result::Result<PingOneAdenaDropStage1, GeneratedError> {
+pub fn read_ping_one_adena_drop(
+    body: &[u8],
+) -> std::result::Result<PingOneAdenaDropStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x6d {
         return Err(GeneratedError::Unexpected(opcode));
@@ -2821,7 +2880,6 @@ pub fn read_ping_one_adena_drop(body: &[u8]) -> std::result::Result<PingOneAdena
         field_9: r.read_d()?,
     })
 }
-
 
 // opcode 0x6e, handler 0x55e200 (PingNetwork)
 // 'ddd'@0x55e2e5
@@ -2844,7 +2902,6 @@ pub fn read_ping_network(body: &[u8]) -> std::result::Result<PingNetwork, Genera
     })
 }
 
-
 // opcode 0x6f, handler 0x58c970 (ReplyLoadAbnormalStatus)
 // 'dd'@0x58ca5a + 'dddd'@0x58cc47
 pub struct ReplyLoadAbnormalStatusStage1 {
@@ -2859,7 +2916,9 @@ pub struct ReplyLoadAbnormalStatusStage2 {
     pub field_4: i32,
 }
 
-pub fn read_reply_load_abnormal_status(body: &[u8]) -> std::result::Result<ReplyLoadAbnormalStatusStage1, GeneratedError> {
+pub fn read_reply_load_abnormal_status(
+    body: &[u8],
+) -> std::result::Result<ReplyLoadAbnormalStatusStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x6f {
         return Err(GeneratedError::Unexpected(opcode));
@@ -2871,7 +2930,6 @@ pub fn read_reply_load_abnormal_status(body: &[u8]) -> std::result::Result<Reply
     })
 }
 
-
 // opcode 0x70, handler 0x593270 (ReplyCreateAllianceByNpc)
 // 'ddddS'@0x593393
 pub struct ReplyCreateAllianceByNpc {
@@ -2882,7 +2940,9 @@ pub struct ReplyCreateAllianceByNpc {
     pub field_5: String,
 }
 
-pub fn read_reply_create_alliance_by_npc(body: &[u8]) -> std::result::Result<ReplyCreateAllianceByNpc, GeneratedError> {
+pub fn read_reply_create_alliance_by_npc(
+    body: &[u8],
+) -> std::result::Result<ReplyCreateAllianceByNpc, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x70 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -2897,7 +2957,6 @@ pub fn read_reply_create_alliance_by_npc(body: &[u8]) -> std::result::Result<Rep
     })
 }
 
-
 // opcode 0x71, handler 0x55e530 (ReplyJoinAlliance)
 // 'dddd'@0x55e600
 pub struct ReplyJoinAlliance {
@@ -2907,7 +2966,9 @@ pub struct ReplyJoinAlliance {
     pub field_4: i32,
 }
 
-pub fn read_reply_join_alliance(body: &[u8]) -> std::result::Result<ReplyJoinAlliance, GeneratedError> {
+pub fn read_reply_join_alliance(
+    body: &[u8],
+) -> std::result::Result<ReplyJoinAlliance, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x71 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -2921,7 +2982,6 @@ pub fn read_reply_join_alliance(body: &[u8]) -> std::result::Result<ReplyJoinAll
     })
 }
 
-
 // opcode 0x72, handler 0x593970 (ReplyDismissAlliance)
 // 'ddddd'@0x593a4c
 pub struct ReplyDismissAlliance {
@@ -2932,7 +2992,9 @@ pub struct ReplyDismissAlliance {
     pub field_5: i32,
 }
 
-pub fn read_reply_dismiss_alliance(body: &[u8]) -> std::result::Result<ReplyDismissAlliance, GeneratedError> {
+pub fn read_reply_dismiss_alliance(
+    body: &[u8],
+) -> std::result::Result<ReplyDismissAlliance, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x72 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -2947,7 +3009,6 @@ pub fn read_reply_dismiss_alliance(body: &[u8]) -> std::result::Result<ReplyDism
     })
 }
 
-
 // opcode 0x73, handler 0x55eb10 (ReplyOustAllianceMemberPledge)
 // 'dddddd'@0x55ebf7
 pub struct ReplyOustAllianceMemberPledge {
@@ -2959,7 +3020,9 @@ pub struct ReplyOustAllianceMemberPledge {
     pub field_6: i32,
 }
 
-pub fn read_reply_oust_alliance_member_pledge(body: &[u8]) -> std::result::Result<ReplyOustAllianceMemberPledge, GeneratedError> {
+pub fn read_reply_oust_alliance_member_pledge(
+    body: &[u8],
+) -> std::result::Result<ReplyOustAllianceMemberPledge, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x73 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -2975,7 +3038,6 @@ pub fn read_reply_oust_alliance_member_pledge(body: &[u8]) -> std::result::Resul
     })
 }
 
-
 // opcode 0x74, handler 0x55f1e0 (ReplyWithdrawAlliance)
 // 'ddddd'@0x55f2b6
 pub struct ReplyWithdrawAlliance {
@@ -2986,7 +3048,9 @@ pub struct ReplyWithdrawAlliance {
     pub field_5: i32,
 }
 
-pub fn read_reply_withdraw_alliance(body: &[u8]) -> std::result::Result<ReplyWithdrawAlliance, GeneratedError> {
+pub fn read_reply_withdraw_alliance(
+    body: &[u8],
+) -> std::result::Result<ReplyWithdrawAlliance, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x74 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -3000,7 +3064,6 @@ pub fn read_reply_withdraw_alliance(body: &[u8]) -> std::result::Result<ReplyWit
         field_5: r.read_d()?,
     })
 }
-
 
 // opcode 0x75, handler 0x55f730 (ReplyCreatePet)
 // 'ddddd'@0x55f802
@@ -3027,7 +3090,6 @@ pub fn read_reply_create_pet(body: &[u8]) -> std::result::Result<ReplyCreatePet,
     })
 }
 
-
 // opcode 0x76, handler 0x55fae0 (ReplyDeletePet)
 // 'ddd'@0x55fba1
 pub struct ReplyDeletePet {
@@ -3048,7 +3110,6 @@ pub fn read_reply_delete_pet(body: &[u8]) -> std::result::Result<ReplyDeletePet,
         field_3: r.read_d()?,
     })
 }
-
 
 // opcode 0x77, handler 0x55fe80 (ReplyEvolvePet)
 // 'dddddd'@0x55ff64
@@ -3077,7 +3138,6 @@ pub fn read_reply_evolve_pet(body: &[u8]) -> std::result::Result<ReplyEvolvePet,
     })
 }
 
-
 // opcode 0x78, handler 0x560480 (ReplyWithDrawPet)
 // 'ddddddffdSdd'@0x5605d5
 pub struct ReplyWithDrawPet {
@@ -3095,7 +3155,9 @@ pub struct ReplyWithDrawPet {
     pub field_12: i32,
 }
 
-pub fn read_reply_with_draw_pet(body: &[u8]) -> std::result::Result<ReplyWithDrawPet, GeneratedError> {
+pub fn read_reply_with_draw_pet(
+    body: &[u8],
+) -> std::result::Result<ReplyWithDrawPet, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x78 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -3116,7 +3178,6 @@ pub fn read_reply_with_draw_pet(body: &[u8]) -> std::result::Result<ReplyWithDra
         field_12: r.read_d()?,
     })
 }
-
 
 // opcode 0x79, handler 0x5721a0 (ReplyLoadPetItems)
 // 'dd'@0x572286 + 'd'@0x572451 + 'dddddddd'@0x5725a8
@@ -3140,7 +3201,9 @@ pub struct ReplyLoadPetItemsStage3 {
     pub field_8: i32,
 }
 
-pub fn read_reply_load_pet_items(body: &[u8]) -> std::result::Result<ReplyLoadPetItemsStage1, GeneratedError> {
+pub fn read_reply_load_pet_items(
+    body: &[u8],
+) -> std::result::Result<ReplyLoadPetItemsStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x79 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -3151,7 +3214,6 @@ pub fn read_reply_load_pet_items(body: &[u8]) -> std::result::Result<ReplyLoadPe
         field_2: r.read_d()?,
     })
 }
-
 
 // opcode 0x7a, handler 0x560d40 (ReplyDepositPet)
 // 'd'@0x560de6 + 'dddd'@0x560e61
@@ -3166,7 +3228,9 @@ pub struct ReplyDepositPetStage2 {
     pub field_4: i32,
 }
 
-pub fn read_reply_deposit_pet(body: &[u8]) -> std::result::Result<ReplyDepositPetStage1, GeneratedError> {
+pub fn read_reply_deposit_pet(
+    body: &[u8],
+) -> std::result::Result<ReplyDepositPetStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x7a {
         return Err(GeneratedError::Unexpected(opcode));
@@ -3176,7 +3240,6 @@ pub fn read_reply_deposit_pet(body: &[u8]) -> std::result::Result<ReplyDepositPe
         field_1: r.read_d()?,
     })
 }
-
 
 // opcode 0x7b, handler 0x54b710 (ReplyGiveItemToPet)
 // 'd'@0x54b7c5 + 'dd'@0x54b7e8 + 'dd'@0x54b869 + 'dddd'@0x54b95c + 'd'@0x54b97a + 'dd'@0x54b99d + 'dd'@0x54b9fd + 'd'@0x54bb70 + 'dddd'@0x54bd13
@@ -3226,7 +3289,9 @@ pub struct ReplyGiveItemToPetStage9 {
     pub field_4: i32,
 }
 
-pub fn read_reply_give_item_to_pet(body: &[u8]) -> std::result::Result<ReplyGiveItemToPetStage1, GeneratedError> {
+pub fn read_reply_give_item_to_pet(
+    body: &[u8],
+) -> std::result::Result<ReplyGiveItemToPetStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x7b {
         return Err(GeneratedError::Unexpected(opcode));
@@ -3236,7 +3301,6 @@ pub fn read_reply_give_item_to_pet(body: &[u8]) -> std::result::Result<ReplyGive
         field_1: r.read_d()?,
     })
 }
-
 
 // opcode 0x7d, handler 0x54c1a0 (ReplyPetGetItem)
 // 'ddd'@0x54c25e + 'd'@0x54c39f + 'dd'@0x54c41b + 'ddd'@0x54c519
@@ -3261,7 +3325,9 @@ pub struct ReplyPetGetItemStage4 {
     pub field_3: i32,
 }
 
-pub fn read_reply_pet_get_item(body: &[u8]) -> std::result::Result<ReplyPetGetItemStage1, GeneratedError> {
+pub fn read_reply_pet_get_item(
+    body: &[u8],
+) -> std::result::Result<ReplyPetGetItemStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x7d {
         return Err(GeneratedError::Unexpected(opcode));
@@ -3273,7 +3339,6 @@ pub fn read_reply_pet_get_item(body: &[u8]) -> std::result::Result<ReplyPetGetIt
         field_3: r.read_d()?,
     })
 }
-
 
 // opcode 0x7e, handler 0x54c700 (ReplyPetDropItem)
 // 'ddd'@0x54c7be + 'd'@0x54c822
@@ -3287,7 +3352,9 @@ pub struct ReplyPetDropItemStage2 {
     pub field_1: i32,
 }
 
-pub fn read_reply_pet_drop_item(body: &[u8]) -> std::result::Result<ReplyPetDropItemStage1, GeneratedError> {
+pub fn read_reply_pet_drop_item(
+    body: &[u8],
+) -> std::result::Result<ReplyPetDropItemStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x7e {
         return Err(GeneratedError::Unexpected(opcode));
@@ -3299,7 +3366,6 @@ pub fn read_reply_pet_drop_item(body: &[u8]) -> std::result::Result<ReplyPetDrop
         field_3: r.read_d()?,
     })
 }
-
 
 // opcode 0x7f, handler 0x54cc60 (ReplyPetNameChange)
 // 'dd'@0x54cd0e + 'd'@0x54ce16 + 'S'@0x54cf04
@@ -3316,7 +3382,9 @@ pub struct ReplyPetNameChangeStage3 {
     pub field_1: String,
 }
 
-pub fn read_reply_pet_name_change(body: &[u8]) -> std::result::Result<ReplyPetNameChangeStage1, GeneratedError> {
+pub fn read_reply_pet_name_change(
+    body: &[u8],
+) -> std::result::Result<ReplyPetNameChangeStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x7f {
         return Err(GeneratedError::Unexpected(opcode));
@@ -3327,7 +3395,6 @@ pub fn read_reply_pet_name_change(body: &[u8]) -> std::result::Result<ReplyPetNa
         field_2: r.read_d()?,
     })
 }
-
 
 // opcode 0x80, handler 0x54cfd0 (ReplyPetUseItem)
 // 'dd'@0x54d07a + 'dd'@0x54d0e1
@@ -3341,7 +3408,9 @@ pub struct ReplyPetUseItemStage2 {
     pub field_2: i32,
 }
 
-pub fn read_reply_pet_use_item(body: &[u8]) -> std::result::Result<ReplyPetUseItemStage1, GeneratedError> {
+pub fn read_reply_pet_use_item(
+    body: &[u8],
+) -> std::result::Result<ReplyPetUseItemStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x80 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -3353,7 +3422,6 @@ pub fn read_reply_pet_use_item(body: &[u8]) -> std::result::Result<ReplyPetUseIt
     })
 }
 
-
 // opcode 0x81, handler 0x58cf00 (ReplySetAllianceCrest)
 // 'dd'@0x58cfc4
 pub struct ReplySetAllianceCrest {
@@ -3361,7 +3429,9 @@ pub struct ReplySetAllianceCrest {
     pub field_2: i32,
 }
 
-pub fn read_reply_set_alliance_crest(body: &[u8]) -> std::result::Result<ReplySetAllianceCrest, GeneratedError> {
+pub fn read_reply_set_alliance_crest(
+    body: &[u8],
+) -> std::result::Result<ReplySetAllianceCrest, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x81 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -3373,7 +3443,6 @@ pub fn read_reply_set_alliance_crest(body: &[u8]) -> std::result::Result<ReplySe
     })
 }
 
-
 // opcode 0x82, handler 0x58d3a0 (ReplyGetAllianceCrest)
 // 'ddd'@0x58d477
 pub struct ReplyGetAllianceCrest {
@@ -3382,7 +3451,9 @@ pub struct ReplyGetAllianceCrest {
     pub field_3: i32,
 }
 
-pub fn read_reply_get_alliance_crest(body: &[u8]) -> std::result::Result<ReplyGetAllianceCrest, GeneratedError> {
+pub fn read_reply_get_alliance_crest(
+    body: &[u8],
+) -> std::result::Result<ReplyGetAllianceCrest, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x82 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -3394,7 +3465,6 @@ pub fn read_reply_get_alliance_crest(body: &[u8]) -> std::result::Result<ReplyGe
         field_3: r.read_d()?,
     })
 }
-
 
 // opcode 0x84, handler 0x594260 (ReplyLoadAlliance)
 // 'dSdddd'@0x594367 + 'd'@0x594430
@@ -3411,7 +3481,9 @@ pub struct ReplyLoadAllianceStage2 {
     pub field_1: i32,
 }
 
-pub fn read_reply_load_alliance(body: &[u8]) -> std::result::Result<ReplyLoadAllianceStage1, GeneratedError> {
+pub fn read_reply_load_alliance(
+    body: &[u8],
+) -> std::result::Result<ReplyLoadAllianceStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x84 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -3426,7 +3498,6 @@ pub fn read_reply_load_alliance(body: &[u8]) -> std::result::Result<ReplyLoadAll
         field_6: r.read_d()?,
     })
 }
-
 
 // opcode 0x85, handler 0x546a10 (JobFinishSignal)
 // 'd'@0x546ac0
@@ -3445,7 +3516,6 @@ pub fn read_job_finish_signal(body: &[u8]) -> std::result::Result<JobFinishSigna
     })
 }
 
-
 // opcode 0x86, handler 0x546b80 (ReplyGetDbRelatedCounts)
 // 'dddd'@0x546c50
 pub struct ReplyGetDbRelatedCounts {
@@ -3455,7 +3525,9 @@ pub struct ReplyGetDbRelatedCounts {
     pub field_4: i32,
 }
 
-pub fn read_reply_get_db_related_counts(body: &[u8]) -> std::result::Result<ReplyGetDbRelatedCounts, GeneratedError> {
+pub fn read_reply_get_db_related_counts(
+    body: &[u8],
+) -> std::result::Result<ReplyGetDbRelatedCounts, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x86 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -3468,7 +3540,6 @@ pub fn read_reply_get_db_related_counts(body: &[u8]) -> std::result::Result<Repl
         field_4: r.read_d()?,
     })
 }
-
 
 // opcode 0x87, handler 0x560fa0 (RecipeMakeItem)
 // 'dddd'@0x561099 + 'dddddd'@0x5613c8 + 'dddddd'@0x561663
@@ -3497,7 +3568,9 @@ pub struct RecipeMakeItemStage3 {
     pub field_6: i32,
 }
 
-pub fn read_recipe_make_item(body: &[u8]) -> std::result::Result<RecipeMakeItemStage1, GeneratedError> {
+pub fn read_recipe_make_item(
+    body: &[u8],
+) -> std::result::Result<RecipeMakeItemStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x87 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -3510,7 +3583,6 @@ pub fn read_recipe_make_item(body: &[u8]) -> std::result::Result<RecipeMakeItemS
         field_4: r.read_d()?,
     })
 }
-
 
 // opcode 0x88, handler 0x5816b0 (PickItem)
 // 'dddddddh'@0x5817dc + 'dddh'@0x581810
@@ -3550,7 +3622,6 @@ pub fn read_pick_item(body: &[u8]) -> std::result::Result<PickItemStage1, Genera
     })
 }
 
-
 // opcode 0x8f, handler 0x5625a0 (ReplyPackageLoadTargetList)
 // 'dd'@0x56267e + 'dS'@0x56285f
 pub struct ReplyPackageLoadTargetListStage1 {
@@ -3563,7 +3634,9 @@ pub struct ReplyPackageLoadTargetListStage2 {
     pub field_2: String,
 }
 
-pub fn read_reply_package_load_target_list(body: &[u8]) -> std::result::Result<ReplyPackageLoadTargetListStage1, GeneratedError> {
+pub fn read_reply_package_load_target_list(
+    body: &[u8],
+) -> std::result::Result<ReplyPackageLoadTargetListStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x8f {
         return Err(GeneratedError::Unexpected(opcode));
@@ -3574,7 +3647,6 @@ pub fn read_reply_package_load_target_list(body: &[u8]) -> std::result::Result<R
         field_2: r.read_d()?,
     })
 }
-
 
 // opcode 0x90, handler 0x562a80 (ReplyPackageSendToTarget)
 // 'dd'@0x562b41 + 'dd'@0x562d16 + 'dd'@0x562e64
@@ -3593,7 +3665,9 @@ pub struct ReplyPackageSendToTargetStage3 {
     pub field_2: i32,
 }
 
-pub fn read_reply_package_send_to_target(body: &[u8]) -> std::result::Result<ReplyPackageSendToTargetStage1, GeneratedError> {
+pub fn read_reply_package_send_to_target(
+    body: &[u8],
+) -> std::result::Result<ReplyPackageSendToTargetStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x90 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -3604,7 +3678,6 @@ pub fn read_reply_package_send_to_target(body: &[u8]) -> std::result::Result<Rep
         field_2: r.read_d()?,
     })
 }
-
 
 // opcode 0x91, handler 0x57e850 (ReplyAddBlockList)
 // 'dd'@0x57e908 + 'd'@0x57ea6c + 'S'@0x57eab6 + 'd'@0x57eb34
@@ -3625,7 +3698,9 @@ pub struct ReplyAddBlockListStage4 {
     pub field_1: i32,
 }
 
-pub fn read_reply_add_block_list(body: &[u8]) -> std::result::Result<ReplyAddBlockListStage1, GeneratedError> {
+pub fn read_reply_add_block_list(
+    body: &[u8],
+) -> std::result::Result<ReplyAddBlockListStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x91 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -3636,7 +3711,6 @@ pub fn read_reply_add_block_list(body: &[u8]) -> std::result::Result<ReplyAddBlo
         field_2: r.read_d()?,
     })
 }
-
 
 // opcode 0x92, handler 0x563230 (ReplyDeleteBlockList)
 // 'dd'@0x5632e6 + 'S'@0x56346d
@@ -3649,7 +3723,9 @@ pub struct ReplyDeleteBlockListStage2 {
     pub field_1: String,
 }
 
-pub fn read_reply_delete_block_list(body: &[u8]) -> std::result::Result<ReplyDeleteBlockListStage1, GeneratedError> {
+pub fn read_reply_delete_block_list(
+    body: &[u8],
+) -> std::result::Result<ReplyDeleteBlockListStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x92 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -3660,7 +3736,6 @@ pub fn read_reply_delete_block_list(body: &[u8]) -> std::result::Result<ReplyDel
         field_2: r.read_d()?,
     })
 }
-
 
 // opcode 0x93, handler 0x563520 (ReplyBlockList)
 // 'dd'@0x5635e0 + 'dS'@0x563754
@@ -3674,7 +3749,9 @@ pub struct ReplyBlockListStage2 {
     pub field_2: String,
 }
 
-pub fn read_reply_block_list(body: &[u8]) -> std::result::Result<ReplyBlockListStage1, GeneratedError> {
+pub fn read_reply_block_list(
+    body: &[u8],
+) -> std::result::Result<ReplyBlockListStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x93 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -3685,7 +3762,6 @@ pub fn read_reply_block_list(body: &[u8]) -> std::result::Result<ReplyBlockListS
         field_2: r.read_d()?,
     })
 }
-
 
 // opcode 0x94, handler 0x563820 (ReplyWarehouseItemsEx)
 // 'ddddd'@0x563957 + 'dddddddd'@0x563e2f
@@ -3708,7 +3784,9 @@ pub struct ReplyWarehouseItemsExStage2 {
     pub field_8: i32,
 }
 
-pub fn read_reply_warehouse_items_ex(body: &[u8]) -> std::result::Result<ReplyWarehouseItemsExStage1, GeneratedError> {
+pub fn read_reply_warehouse_items_ex(
+    body: &[u8],
+) -> std::result::Result<ReplyWarehouseItemsExStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x94 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -3722,7 +3800,6 @@ pub fn read_reply_warehouse_items_ex(body: &[u8]) -> std::result::Result<ReplyWa
         field_5: r.read_d()?,
     })
 }
-
 
 // opcode 0x95, handler 0x564160 (ReplyWithdrawWarehouseItemsEx)
 // 'dddd'@0x564264 + 'd'@0x56443b + 'dddddddd'@0x564588
@@ -3748,7 +3825,9 @@ pub struct ReplyWithdrawWarehouseItemsExStage3 {
     pub field_8: i32,
 }
 
-pub fn read_reply_withdraw_warehouse_items_ex(body: &[u8]) -> std::result::Result<ReplyWithdrawWarehouseItemsExStage1, GeneratedError> {
+pub fn read_reply_withdraw_warehouse_items_ex(
+    body: &[u8],
+) -> std::result::Result<ReplyWithdrawWarehouseItemsExStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x95 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -3761,7 +3840,6 @@ pub fn read_reply_withdraw_warehouse_items_ex(body: &[u8]) -> std::result::Resul
         field_4: r.read_d()?,
     })
 }
-
 
 // opcode 0x96, handler 0x564b50 (ReplyDepositWarehouseItemsEx)
 // 'ddddd'@0x564c99 + 'dddddddd'@0x564f48 + 'dddddddd'@0x5650c8
@@ -3795,7 +3873,9 @@ pub struct ReplyDepositWarehouseItemsExStage3 {
     pub field_8: i32,
 }
 
-pub fn read_reply_deposit_warehouse_items_ex(body: &[u8]) -> std::result::Result<ReplyDepositWarehouseItemsExStage1, GeneratedError> {
+pub fn read_reply_deposit_warehouse_items_ex(
+    body: &[u8],
+) -> std::result::Result<ReplyDepositWarehouseItemsExStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x96 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -3810,7 +3890,6 @@ pub fn read_reply_deposit_warehouse_items_ex(body: &[u8]) -> std::result::Result
     })
 }
 
-
 // opcode 0x97, handler 0x565730 (ReplySetNextCastleSiege)
 // 'ddddd'@0x5657fb
 pub struct ReplySetNextCastleSiege {
@@ -3821,7 +3900,9 @@ pub struct ReplySetNextCastleSiege {
     pub field_5: i32,
 }
 
-pub fn read_reply_set_next_castle_siege(body: &[u8]) -> std::result::Result<ReplySetNextCastleSiege, GeneratedError> {
+pub fn read_reply_set_next_castle_siege(
+    body: &[u8],
+) -> std::result::Result<ReplySetNextCastleSiege, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x97 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -3836,7 +3917,6 @@ pub fn read_reply_set_next_castle_siege(body: &[u8]) -> std::result::Result<Repl
     })
 }
 
-
 // opcode 0x98, handler 0x565a40 (ReplyCreateAgitAuction)
 // 'dddSdddd'@0x565b74
 pub struct ReplyCreateAgitAuction {
@@ -3850,7 +3930,9 @@ pub struct ReplyCreateAgitAuction {
     pub field_8: i32,
 }
 
-pub fn read_reply_create_agit_auction(body: &[u8]) -> std::result::Result<ReplyCreateAgitAuction, GeneratedError> {
+pub fn read_reply_create_agit_auction(
+    body: &[u8],
+) -> std::result::Result<ReplyCreateAgitAuction, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x98 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -3868,7 +3950,6 @@ pub fn read_reply_create_agit_auction(body: &[u8]) -> std::result::Result<ReplyC
     })
 }
 
-
 // opcode 0x99, handler 0x565dc0 (ReplyCreateAgitBid)
 // 'dddddddd'@0x565ecc
 pub struct ReplyCreateAgitBid {
@@ -3882,7 +3963,9 @@ pub struct ReplyCreateAgitBid {
     pub field_8: i32,
 }
 
-pub fn read_reply_create_agit_bid(body: &[u8]) -> std::result::Result<ReplyCreateAgitBid, GeneratedError> {
+pub fn read_reply_create_agit_bid(
+    body: &[u8],
+) -> std::result::Result<ReplyCreateAgitBid, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x99 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -3900,7 +3983,6 @@ pub fn read_reply_create_agit_bid(body: &[u8]) -> std::result::Result<ReplyCreat
     })
 }
 
-
 // opcode 0x9a, handler 0x547190 (ReplySetAgitAuction)
 // 'dddddd'@0x547280
 pub struct ReplySetAgitAuction {
@@ -3912,7 +3994,9 @@ pub struct ReplySetAgitAuction {
     pub field_6: i32,
 }
 
-pub fn read_reply_set_agit_auction(body: &[u8]) -> std::result::Result<ReplySetAgitAuction, GeneratedError> {
+pub fn read_reply_set_agit_auction(
+    body: &[u8],
+) -> std::result::Result<ReplySetAgitAuction, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x9a {
         return Err(GeneratedError::Unexpected(opcode));
@@ -3927,7 +4011,6 @@ pub fn read_reply_set_agit_auction(body: &[u8]) -> std::result::Result<ReplySetA
         field_6: r.read_d()?,
     })
 }
-
 
 // opcode 0x9b, handler 0x586110 (ReplyLoadCastleGuard)
 // 'dd'@0x5861da + 'dhhddddd'@0x586263
@@ -3947,7 +4030,9 @@ pub struct ReplyLoadCastleGuardStage2 {
     pub field_8: i32,
 }
 
-pub fn read_reply_load_castle_guard(body: &[u8]) -> std::result::Result<ReplyLoadCastleGuardStage1, GeneratedError> {
+pub fn read_reply_load_castle_guard(
+    body: &[u8],
+) -> std::result::Result<ReplyLoadCastleGuardStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x9b {
         return Err(GeneratedError::Unexpected(opcode));
@@ -3958,7 +4043,6 @@ pub fn read_reply_load_castle_guard(body: &[u8]) -> std::result::Result<ReplyLoa
         field_2: r.read_d()?,
     })
 }
-
 
 // opcode 0x9c, handler 0x57ec20 (ReplyLoadAgitBid)
 // 'ddd'@0x57ed07 + 'dddd'@0x57eda8
@@ -3975,7 +4059,9 @@ pub struct ReplyLoadAgitBidStage2 {
     pub field_4: i32,
 }
 
-pub fn read_reply_load_agit_bid(body: &[u8]) -> std::result::Result<ReplyLoadAgitBidStage1, GeneratedError> {
+pub fn read_reply_load_agit_bid(
+    body: &[u8],
+) -> std::result::Result<ReplyLoadAgitBidStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x9c {
         return Err(GeneratedError::Unexpected(opcode));
@@ -3988,7 +4074,6 @@ pub fn read_reply_load_agit_bid(body: &[u8]) -> std::result::Result<ReplyLoadAgi
     })
 }
 
-
 // opcode 0x9d, handler 0x547380 (ReplyLoadControlTower)
 // 'Sdddd'@0x547457
 pub struct ReplyLoadControlTower {
@@ -3999,7 +4084,9 @@ pub struct ReplyLoadControlTower {
     pub field_5: i32,
 }
 
-pub fn read_reply_load_control_tower(body: &[u8]) -> std::result::Result<ReplyLoadControlTower, GeneratedError> {
+pub fn read_reply_load_control_tower(
+    body: &[u8],
+) -> std::result::Result<ReplyLoadControlTower, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x9d {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4013,7 +4100,6 @@ pub fn read_reply_load_control_tower(body: &[u8]) -> std::result::Result<ReplyLo
         field_5: r.read_d()?,
     })
 }
-
 
 // opcode 0x9e, handler 0x572c20 (ReplyLoadMercenary)
 // 'dd'@0x572d05 + 'dddddddd'@0x572d88
@@ -4033,7 +4119,9 @@ pub struct ReplyLoadMercenaryStage2 {
     pub field_8: i32,
 }
 
-pub fn read_reply_load_mercenary(body: &[u8]) -> std::result::Result<ReplyLoadMercenaryStage1, GeneratedError> {
+pub fn read_reply_load_mercenary(
+    body: &[u8],
+) -> std::result::Result<ReplyLoadMercenaryStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x9e {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4045,7 +4133,6 @@ pub fn read_reply_load_mercenary(body: &[u8]) -> std::result::Result<ReplyLoadMe
     })
 }
 
-
 // opcode 0x9f, handler 0x573270 (ReplySaveMercenary)
 // 'dd'@0x57331b
 pub struct ReplySaveMercenary {
@@ -4053,7 +4140,9 @@ pub struct ReplySaveMercenary {
     pub field_2: i32,
 }
 
-pub fn read_reply_save_mercenary(body: &[u8]) -> std::result::Result<ReplySaveMercenary, GeneratedError> {
+pub fn read_reply_save_mercenary(
+    body: &[u8],
+) -> std::result::Result<ReplySaveMercenary, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0x9f {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4065,7 +4154,6 @@ pub fn read_reply_save_mercenary(body: &[u8]) -> std::result::Result<ReplySaveMe
     })
 }
 
-
 // opcode 0xa0, handler 0x5660f0 (ReplyAgitPledgeAdena)
 // 'ddddd'@0x5661d2
 pub struct ReplyAgitPledgeAdena {
@@ -4076,7 +4164,9 @@ pub struct ReplyAgitPledgeAdena {
     pub field_5: i32,
 }
 
-pub fn read_reply_agit_pledge_adena(body: &[u8]) -> std::result::Result<ReplyAgitPledgeAdena, GeneratedError> {
+pub fn read_reply_agit_pledge_adena(
+    body: &[u8],
+) -> std::result::Result<ReplyAgitPledgeAdena, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xa0 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4091,7 +4181,6 @@ pub fn read_reply_agit_pledge_adena(body: &[u8]) -> std::result::Result<ReplyAgi
     })
 }
 
-
 // opcode 0xa1, handler 0x566400 (ReplyCancelAgitAuction)
 // 'dddd'@0x5664d4
 pub struct ReplyCancelAgitAuction {
@@ -4101,7 +4190,9 @@ pub struct ReplyCancelAgitAuction {
     pub field_4: i32,
 }
 
-pub fn read_reply_cancel_agit_auction(body: &[u8]) -> std::result::Result<ReplyCancelAgitAuction, GeneratedError> {
+pub fn read_reply_cancel_agit_auction(
+    body: &[u8],
+) -> std::result::Result<ReplyCancelAgitAuction, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xa1 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4114,7 +4205,6 @@ pub fn read_reply_cancel_agit_auction(body: &[u8]) -> std::result::Result<ReplyC
         field_4: r.read_d()?,
     })
 }
-
 
 // opcode 0xa2, handler 0x547550 (ReplyAgitCost)
 // 'dddddd'@0x547640
@@ -4143,7 +4233,6 @@ pub fn read_reply_agit_cost(body: &[u8]) -> std::result::Result<ReplyAgitCost, G
     })
 }
 
-
 // opcode 0xa3, handler 0x5666f0 (ReplyShowIntervalAnnounce)
 // 'ddd'@0x5667d6 + 'ddS'@0x5669be
 pub struct ReplyShowIntervalAnnounceStage1 {
@@ -4158,7 +4247,9 @@ pub struct ReplyShowIntervalAnnounceStage2 {
     pub field_3: String,
 }
 
-pub fn read_reply_show_interval_announce(body: &[u8]) -> std::result::Result<ReplyShowIntervalAnnounceStage1, GeneratedError> {
+pub fn read_reply_show_interval_announce(
+    body: &[u8],
+) -> std::result::Result<ReplyShowIntervalAnnounceStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xa3 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4170,7 +4261,6 @@ pub fn read_reply_show_interval_announce(body: &[u8]) -> std::result::Result<Rep
         field_3: r.read_d()?,
     })
 }
-
 
 // opcode 0xa4, handler 0x566ad0 (ReplySetIntervalAnnounce)
 // 'd'@0x566b99 + 'ddS'@0x566d2b
@@ -4184,7 +4274,9 @@ pub struct ReplySetIntervalAnnounceStage2 {
     pub field_3: String,
 }
 
-pub fn read_reply_set_interval_announce(body: &[u8]) -> std::result::Result<ReplySetIntervalAnnounceStage1, GeneratedError> {
+pub fn read_reply_set_interval_announce(
+    body: &[u8],
+) -> std::result::Result<ReplySetIntervalAnnounceStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xa4 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4194,7 +4286,6 @@ pub fn read_reply_set_interval_announce(body: &[u8]) -> std::result::Result<Repl
         field_1: r.read_d()?,
     })
 }
-
 
 // opcode 0xa5, handler 0x566e00 (ReplyDelIntervalAnnounce)
 // 'd'@0x566eb7 + 'dd'@0x567021
@@ -4207,7 +4298,9 @@ pub struct ReplyDelIntervalAnnounceStage2 {
     pub field_2: i32,
 }
 
-pub fn read_reply_del_interval_announce(body: &[u8]) -> std::result::Result<ReplyDelIntervalAnnounceStage1, GeneratedError> {
+pub fn read_reply_del_interval_announce(
+    body: &[u8],
+) -> std::result::Result<ReplyDelIntervalAnnounceStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xa5 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4217,7 +4310,6 @@ pub fn read_reply_del_interval_announce(body: &[u8]) -> std::result::Result<Repl
         field_1: r.read_d()?,
     })
 }
-
 
 // opcode 0xa6, handler 0x547720 (ReplyAgitAutoSell)
 // 'ddddd'@0x547802
@@ -4229,7 +4321,9 @@ pub struct ReplyAgitAutoSell {
     pub field_5: i32,
 }
 
-pub fn read_reply_agit_auto_sell(body: &[u8]) -> std::result::Result<ReplyAgitAutoSell, GeneratedError> {
+pub fn read_reply_agit_auto_sell(
+    body: &[u8],
+) -> std::result::Result<ReplyAgitAutoSell, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xa6 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4244,7 +4338,6 @@ pub fn read_reply_agit_auto_sell(body: &[u8]) -> std::result::Result<ReplyAgitAu
     })
 }
 
-
 // opcode 0xa7, handler 0x567100 (ReplyAgitBidCancel)
 // 'ddddddd'@0x5671fd
 pub struct ReplyAgitBidCancel {
@@ -4257,7 +4350,9 @@ pub struct ReplyAgitBidCancel {
     pub field_7: i32,
 }
 
-pub fn read_reply_agit_bid_cancel(body: &[u8]) -> std::result::Result<ReplyAgitBidCancel, GeneratedError> {
+pub fn read_reply_agit_bid_cancel(
+    body: &[u8],
+) -> std::result::Result<ReplyAgitBidCancel, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xa7 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4274,7 +4369,6 @@ pub fn read_reply_agit_bid_cancel(body: &[u8]) -> std::result::Result<ReplyAgitB
     })
 }
 
-
 // opcode 0xa8, handler 0x547900 (ReplyLoadIntervalAnnounce)
 // 'd'@0x5479c9 + 'ddS'@0x547a29
 pub struct ReplyLoadIntervalAnnounceStage1 {
@@ -4287,7 +4381,9 @@ pub struct ReplyLoadIntervalAnnounceStage2 {
     pub field_3: String,
 }
 
-pub fn read_reply_load_interval_announce(body: &[u8]) -> std::result::Result<ReplyLoadIntervalAnnounceStage1, GeneratedError> {
+pub fn read_reply_load_interval_announce(
+    body: &[u8],
+) -> std::result::Result<ReplyLoadIntervalAnnounceStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xa8 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4298,7 +4394,6 @@ pub fn read_reply_load_interval_announce(body: &[u8]) -> std::result::Result<Rep
     })
 }
 
-
 // opcode 0xaa, handler 0x57eef0 (ReplyGetCharDBIDByName)
 // 'dSdS'@0x57f004
 pub struct ReplyGetCharDBIDByName {
@@ -4308,7 +4403,9 @@ pub struct ReplyGetCharDBIDByName {
     pub field_4: String,
 }
 
-pub fn read_reply_get_char_d_b_i_d_by_name(body: &[u8]) -> std::result::Result<ReplyGetCharDBIDByName, GeneratedError> {
+pub fn read_reply_get_char_d_b_i_d_by_name(
+    body: &[u8],
+) -> std::result::Result<ReplyGetCharDBIDByName, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xaa {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4321,7 +4418,6 @@ pub fn read_reply_get_char_d_b_i_d_by_name(body: &[u8]) -> std::result::Result<R
         field_4: r.read_s()?,
     })
 }
-
 
 // opcode 0xab, handler 0x57f210 (ReplyAdminTool)
 // 'd'@0x57f2bf
@@ -4340,7 +4436,6 @@ pub fn read_reply_admin_tool(body: &[u8]) -> std::result::Result<ReplyAdminTool,
     })
 }
 
-
 // opcode 0xac, handler 0x547ba0 (ReplyLoadLastChangeResidence)
 // 'ddd'@0x547c58
 pub struct ReplyLoadLastChangeResidence {
@@ -4349,7 +4444,9 @@ pub struct ReplyLoadLastChangeResidence {
     pub field_3: i32,
 }
 
-pub fn read_reply_load_last_change_residence(body: &[u8]) -> std::result::Result<ReplyLoadLastChangeResidence, GeneratedError> {
+pub fn read_reply_load_last_change_residence(
+    body: &[u8],
+) -> std::result::Result<ReplyLoadLastChangeResidence, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xac {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4361,7 +4458,6 @@ pub fn read_reply_load_last_change_residence(body: &[u8]) -> std::result::Result
         field_3: r.read_d()?,
     })
 }
-
 
 // opcode 0xad, handler 0x567420 (ReplyMngComment)
 // 'ddddS'@0x5675ac + 'SS'@0x56776b
@@ -4378,7 +4474,9 @@ pub struct ReplyMngCommentStage2 {
     pub field_2: String,
 }
 
-pub fn read_reply_mng_comment(body: &[u8]) -> std::result::Result<ReplyMngCommentStage1, GeneratedError> {
+pub fn read_reply_mng_comment(
+    body: &[u8],
+) -> std::result::Result<ReplyMngCommentStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xad {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4393,7 +4491,6 @@ pub fn read_reply_mng_comment(body: &[u8]) -> std::result::Result<ReplyMngCommen
     })
 }
 
-
 // opcode 0xae, handler 0x547e20 (ReplyLoadDayPlayTime)
 // 'ddb'@0x547efd
 pub struct ReplyLoadDayPlayTime {
@@ -4402,7 +4499,9 @@ pub struct ReplyLoadDayPlayTime {
     pub field_3: Vec<u8>,
 }
 
-pub fn read_reply_load_day_play_time(body: &[u8]) -> std::result::Result<ReplyLoadDayPlayTime, GeneratedError> {
+pub fn read_reply_load_day_play_time(
+    body: &[u8],
+) -> std::result::Result<ReplyLoadDayPlayTime, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xae {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4414,7 +4513,6 @@ pub fn read_reply_load_day_play_time(body: &[u8]) -> std::result::Result<ReplyLo
         field_3: r.read_b(0)?.to_vec(),
     })
 }
-
 
 // opcode 0xaf, handler 0x582200 (ReplyBookMark)
 // 'ddd'@0x5822eb + 'dd'@0x5824ba + 'dSddd'@0x582612 + 'ddd'@0x5830ce + 'ddddd'@0x5831bc
@@ -4451,7 +4549,9 @@ pub struct ReplyBookMarkStage5 {
     pub field_5: i32,
 }
 
-pub fn read_reply_book_mark(body: &[u8]) -> std::result::Result<ReplyBookMarkStage1, GeneratedError> {
+pub fn read_reply_book_mark(
+    body: &[u8],
+) -> std::result::Result<ReplyBookMarkStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xaf {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4464,7 +4564,6 @@ pub fn read_reply_book_mark(body: &[u8]) -> std::result::Result<ReplyBookMarkSta
     })
 }
 
-
 // opcode 0xb0, handler 0x548150 (ReplySavePledgePower)
 // 'ddb'@0x548219
 pub struct ReplySavePledgePower {
@@ -4473,7 +4572,9 @@ pub struct ReplySavePledgePower {
     pub field_3: Vec<u8>,
 }
 
-pub fn read_reply_save_pledge_power(body: &[u8]) -> std::result::Result<ReplySavePledgePower, GeneratedError> {
+pub fn read_reply_save_pledge_power(
+    body: &[u8],
+) -> std::result::Result<ReplySavePledgePower, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xb0 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4485,7 +4586,6 @@ pub fn read_reply_save_pledge_power(body: &[u8]) -> std::result::Result<ReplySav
         field_3: r.read_b(0)?.to_vec(),
     })
 }
-
 
 // opcode 0xb1, handler 0x586840 (ReplyLoadTeamBattleAgit)
 // 'ddd'@0x586904 + 'dddd'@0x5869e8 + 'd'@0x586bdf + 'ddd'@0x586c0e
@@ -4512,7 +4612,9 @@ pub struct ReplyLoadTeamBattleAgitStage4 {
     pub field_3: i32,
 }
 
-pub fn read_reply_load_team_battle_agit(body: &[u8]) -> std::result::Result<ReplyLoadTeamBattleAgitStage1, GeneratedError> {
+pub fn read_reply_load_team_battle_agit(
+    body: &[u8],
+) -> std::result::Result<ReplyLoadTeamBattleAgitStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xb1 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4525,7 +4627,6 @@ pub fn read_reply_load_team_battle_agit(body: &[u8]) -> std::result::Result<Repl
     })
 }
 
-
 // opcode 0xb2, handler 0x548370 (ReplyNewTeamBattleAgitPledge)
 // 'ddddd'@0x548442
 pub struct ReplyNewTeamBattleAgitPledge {
@@ -4536,7 +4637,9 @@ pub struct ReplyNewTeamBattleAgitPledge {
     pub field_5: i32,
 }
 
-pub fn read_reply_new_team_battle_agit_pledge(body: &[u8]) -> std::result::Result<ReplyNewTeamBattleAgitPledge, GeneratedError> {
+pub fn read_reply_new_team_battle_agit_pledge(
+    body: &[u8],
+) -> std::result::Result<ReplyNewTeamBattleAgitPledge, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xb2 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4551,7 +4654,6 @@ pub fn read_reply_new_team_battle_agit_pledge(body: &[u8]) -> std::result::Resul
     })
 }
 
-
 // opcode 0xb3, handler 0x548720 (ReplyNewTeamBattleAgitMember)
 // 'ddd'@0x5487d8
 pub struct ReplyNewTeamBattleAgitMember {
@@ -4560,7 +4662,9 @@ pub struct ReplyNewTeamBattleAgitMember {
     pub field_3: i32,
 }
 
-pub fn read_reply_new_team_battle_agit_member(body: &[u8]) -> std::result::Result<ReplyNewTeamBattleAgitMember, GeneratedError> {
+pub fn read_reply_new_team_battle_agit_member(
+    body: &[u8],
+) -> std::result::Result<ReplyNewTeamBattleAgitMember, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xb3 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4573,7 +4677,6 @@ pub fn read_reply_new_team_battle_agit_member(body: &[u8]) -> std::result::Resul
     })
 }
 
-
 // opcode 0xb4, handler 0x548a10 (ReplyTeamBattleAgitStatus)
 // 'ddd'@0x548ac5
 pub struct ReplyTeamBattleAgitStatus {
@@ -4582,7 +4685,9 @@ pub struct ReplyTeamBattleAgitStatus {
     pub field_3: i32,
 }
 
-pub fn read_reply_team_battle_agit_status(body: &[u8]) -> std::result::Result<ReplyTeamBattleAgitStatus, GeneratedError> {
+pub fn read_reply_team_battle_agit_status(
+    body: &[u8],
+) -> std::result::Result<ReplyTeamBattleAgitStatus, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xb4 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4595,7 +4700,6 @@ pub fn read_reply_team_battle_agit_status(body: &[u8]) -> std::result::Result<Re
     })
 }
 
-
 // opcode 0xb5, handler 0x57f960 (ReplyChangeTimeLimit)
 // 'dddd'@0x57fa2a
 pub struct ReplyChangeTimeLimit {
@@ -4605,7 +4709,9 @@ pub struct ReplyChangeTimeLimit {
     pub field_4: i32,
 }
 
-pub fn read_reply_change_time_limit(body: &[u8]) -> std::result::Result<ReplyChangeTimeLimit, GeneratedError> {
+pub fn read_reply_change_time_limit(
+    body: &[u8],
+) -> std::result::Result<ReplyChangeTimeLimit, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xb5 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4619,7 +4725,6 @@ pub fn read_reply_change_time_limit(body: &[u8]) -> std::result::Result<ReplyCha
     })
 }
 
-
 // opcode 0xb6, handler 0x548be0 (ReplyUnregisterTeamBattleAgitPledge)
 // 'dd'@0x548c8b
 pub struct ReplyUnregisterTeamBattleAgitPledge {
@@ -4627,7 +4732,9 @@ pub struct ReplyUnregisterTeamBattleAgitPledge {
     pub field_2: i32,
 }
 
-pub fn read_reply_unregister_team_battle_agit_pledge(body: &[u8]) -> std::result::Result<ReplyUnregisterTeamBattleAgitPledge, GeneratedError> {
+pub fn read_reply_unregister_team_battle_agit_pledge(
+    body: &[u8],
+) -> std::result::Result<ReplyUnregisterTeamBattleAgitPledge, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xb6 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4639,7 +4746,6 @@ pub fn read_reply_unregister_team_battle_agit_pledge(body: &[u8]) -> std::result
     })
 }
 
-
 // opcode 0xb7, handler 0x548e20 (ReplyUnregisterTeamBattleAgitMember)
 // 'dd'@0x548ecb
 pub struct ReplyUnregisterTeamBattleAgitMember {
@@ -4647,7 +4753,9 @@ pub struct ReplyUnregisterTeamBattleAgitMember {
     pub field_2: i32,
 }
 
-pub fn read_reply_unregister_team_battle_agit_member(body: &[u8]) -> std::result::Result<ReplyUnregisterTeamBattleAgitMember, GeneratedError> {
+pub fn read_reply_unregister_team_battle_agit_member(
+    body: &[u8],
+) -> std::result::Result<ReplyUnregisterTeamBattleAgitMember, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xb7 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4658,7 +4766,6 @@ pub fn read_reply_unregister_team_battle_agit_member(body: &[u8]) -> std::result
         field_2: r.read_d()?,
     })
 }
-
 
 // opcode 0xb8, handler 0x549050 (ReplyMonRace)
 // 'd'@0x5490ff
@@ -4677,7 +4784,6 @@ pub fn read_reply_mon_race(body: &[u8]) -> std::result::Result<ReplyMonRace, Gen
     })
 }
 
-
 // opcode 0xb9, handler 0x58d7c0 (ReplyLoadSiegeAgit)
 // 'dd'@0x58d87a + 'ddd'@0x58d92e
 pub struct ReplyLoadSiegeAgitStage1 {
@@ -4691,7 +4797,9 @@ pub struct ReplyLoadSiegeAgitStage2 {
     pub field_3: i32,
 }
 
-pub fn read_reply_load_siege_agit(body: &[u8]) -> std::result::Result<ReplyLoadSiegeAgitStage1, GeneratedError> {
+pub fn read_reply_load_siege_agit(
+    body: &[u8],
+) -> std::result::Result<ReplyLoadSiegeAgitStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xb9 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4703,7 +4811,6 @@ pub fn read_reply_load_siege_agit(body: &[u8]) -> std::result::Result<ReplyLoadS
     })
 }
 
-
 // opcode 0xba, handler 0x58dcd0 (ReplyRegisterSiegeAgitPledge)
 // 'ddd'@0x58dd88
 pub struct ReplyRegisterSiegeAgitPledge {
@@ -4712,7 +4819,9 @@ pub struct ReplyRegisterSiegeAgitPledge {
     pub field_3: i32,
 }
 
-pub fn read_reply_register_siege_agit_pledge(body: &[u8]) -> std::result::Result<ReplyRegisterSiegeAgitPledge, GeneratedError> {
+pub fn read_reply_register_siege_agit_pledge(
+    body: &[u8],
+) -> std::result::Result<ReplyRegisterSiegeAgitPledge, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xba {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4725,7 +4834,6 @@ pub fn read_reply_register_siege_agit_pledge(body: &[u8]) -> std::result::Result
     })
 }
 
-
 // opcode 0xbb, handler 0x587e70 (ReplyUnregisterSiegeAgitPledge)
 // 'dd'@0x587f1e
 pub struct ReplyUnregisterSiegeAgitPledge {
@@ -4733,7 +4841,9 @@ pub struct ReplyUnregisterSiegeAgitPledge {
     pub field_2: i32,
 }
 
-pub fn read_reply_unregister_siege_agit_pledge(body: &[u8]) -> std::result::Result<ReplyUnregisterSiegeAgitPledge, GeneratedError> {
+pub fn read_reply_unregister_siege_agit_pledge(
+    body: &[u8],
+) -> std::result::Result<ReplyUnregisterSiegeAgitPledge, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xbb {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4745,7 +4855,6 @@ pub fn read_reply_unregister_siege_agit_pledge(body: &[u8]) -> std::result::Resu
     })
 }
 
-
 // opcode 0xbc, handler 0x5491a0 (ReplySetTeamBattleStatus)
 // 'ddd'@0x549255
 pub struct ReplySetTeamBattleStatus {
@@ -4754,7 +4863,9 @@ pub struct ReplySetTeamBattleStatus {
     pub field_3: i32,
 }
 
-pub fn read_reply_set_team_battle_status(body: &[u8]) -> std::result::Result<ReplySetTeamBattleStatus, GeneratedError> {
+pub fn read_reply_set_team_battle_status(
+    body: &[u8],
+) -> std::result::Result<ReplySetTeamBattleStatus, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xbc {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4767,7 +4878,6 @@ pub fn read_reply_set_team_battle_status(body: &[u8]) -> std::result::Result<Rep
     })
 }
 
-
 // opcode 0xbd, handler 0x549390 (ReplySetTeamBattleWinner)
 // 'dddd'@0x54944f
 pub struct ReplySetTeamBattleWinner {
@@ -4777,7 +4887,9 @@ pub struct ReplySetTeamBattleWinner {
     pub field_4: i32,
 }
 
-pub fn read_reply_set_team_battle_winner(body: &[u8]) -> std::result::Result<ReplySetTeamBattleWinner, GeneratedError> {
+pub fn read_reply_set_team_battle_winner(
+    body: &[u8],
+) -> std::result::Result<ReplySetTeamBattleWinner, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xbd {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4791,7 +4903,6 @@ pub fn read_reply_set_team_battle_winner(body: &[u8]) -> std::result::Result<Rep
     })
 }
 
-
 // opcode 0xbe, handler 0x567850 (ReplyUseRecipeItem)
 // 'dd'@0x567916
 pub struct ReplyUseRecipeItem {
@@ -4799,7 +4910,9 @@ pub struct ReplyUseRecipeItem {
     pub field_2: i32,
 }
 
-pub fn read_reply_use_recipe_item(body: &[u8]) -> std::result::Result<ReplyUseRecipeItem, GeneratedError> {
+pub fn read_reply_use_recipe_item(
+    body: &[u8],
+) -> std::result::Result<ReplyUseRecipeItem, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xbe {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4811,7 +4924,6 @@ pub fn read_reply_use_recipe_item(body: &[u8]) -> std::result::Result<ReplyUseRe
     })
 }
 
-
 // opcode 0xbf, handler 0x567c20 (ReplySaveRecipeBookInfo)
 // 'dd'@0x567cd4
 pub struct ReplySaveRecipeBookInfo {
@@ -4819,7 +4931,9 @@ pub struct ReplySaveRecipeBookInfo {
     pub field_2: i32,
 }
 
-pub fn read_reply_save_recipe_book_info(body: &[u8]) -> std::result::Result<ReplySaveRecipeBookInfo, GeneratedError> {
+pub fn read_reply_save_recipe_book_info(
+    body: &[u8],
+) -> std::result::Result<ReplySaveRecipeBookInfo, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xbf {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4831,7 +4945,6 @@ pub fn read_reply_save_recipe_book_info(body: &[u8]) -> std::result::Result<Repl
     })
 }
 
-
 // opcode 0xc0, handler 0x567e70 (ReplyDeleteRecipeItem)
 // 'dd'@0x567f25
 pub struct ReplyDeleteRecipeItem {
@@ -4839,7 +4952,9 @@ pub struct ReplyDeleteRecipeItem {
     pub field_2: i32,
 }
 
-pub fn read_reply_delete_recipe_item(body: &[u8]) -> std::result::Result<ReplyDeleteRecipeItem, GeneratedError> {
+pub fn read_reply_delete_recipe_item(
+    body: &[u8],
+) -> std::result::Result<ReplyDeleteRecipeItem, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xc0 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4850,7 +4965,6 @@ pub fn read_reply_delete_recipe_item(body: &[u8]) -> std::result::Result<ReplyDe
         field_2: r.read_d()?,
     })
 }
-
 
 // opcode 0xc1, handler 0x568100 (ReplyLoadRecipeItem)
 // 'dd'@0x5681bb + 'd'@0x56838f
@@ -4863,7 +4977,9 @@ pub struct ReplyLoadRecipeItemStage2 {
     pub field_1: i32,
 }
 
-pub fn read_reply_load_recipe_item(body: &[u8]) -> std::result::Result<ReplyLoadRecipeItemStage1, GeneratedError> {
+pub fn read_reply_load_recipe_item(
+    body: &[u8],
+) -> std::result::Result<ReplyLoadRecipeItemStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xc1 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4874,7 +4990,6 @@ pub fn read_reply_load_recipe_item(body: &[u8]) -> std::result::Result<ReplyLoad
         field_2: r.read_d()?,
     })
 }
-
 
 // opcode 0xc2, handler 0x568440 (ReplyRecipeShopMakeItem)
 // 'ddddd'@0x568565 + 'dddddd'@0x568929 + 'd'@0x568a04 + 'dddddd'@0x568a99 + 'dddddd'@0x568c33 + 'd'@0x569f4d + 'dddddd'@0x56a098 + 'dddddd'@0x56a361
@@ -4939,7 +5054,9 @@ pub struct ReplyRecipeShopMakeItemStage8 {
     pub field_6: i32,
 }
 
-pub fn read_reply_recipe_shop_make_item(body: &[u8]) -> std::result::Result<ReplyRecipeShopMakeItemStage1, GeneratedError> {
+pub fn read_reply_recipe_shop_make_item(
+    body: &[u8],
+) -> std::result::Result<ReplyRecipeShopMakeItemStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xc2 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -4953,7 +5070,6 @@ pub fn read_reply_recipe_shop_make_item(body: &[u8]) -> std::result::Result<Repl
         field_5: r.read_d()?,
     })
 }
-
 
 // opcode 0xc3, handler 0x56b2d0 (ReplyEquipHenna)
 // 'ddd'@0x56b3b7 + 'dddddd'@0x56b648 + 'dddddd'@0x56b754 + 'dddddd'@0x56bae4 + 'dddddd'@0x56bbe9
@@ -4999,7 +5115,9 @@ pub struct ReplyEquipHennaStage5 {
     pub field_6: i32,
 }
 
-pub fn read_reply_equip_henna(body: &[u8]) -> std::result::Result<ReplyEquipHennaStage1, GeneratedError> {
+pub fn read_reply_equip_henna(
+    body: &[u8],
+) -> std::result::Result<ReplyEquipHennaStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xc3 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -5011,7 +5129,6 @@ pub fn read_reply_equip_henna(body: &[u8]) -> std::result::Result<ReplyEquipHenn
         field_3: r.read_d()?,
     })
 }
-
 
 // opcode 0xc4, handler 0x56c000 (ReplyUnequipHenna)
 // 'ddd'@0x56c0de + 'dddddd'@0x56c367 + 'dddddd'@0x56c469 + 'dddddd'@0x56c9ef + 'dddddd'@0x56caf4
@@ -5057,7 +5174,9 @@ pub struct ReplyUnequipHennaStage5 {
     pub field_6: i32,
 }
 
-pub fn read_reply_unequip_henna(body: &[u8]) -> std::result::Result<ReplyUnequipHennaStage1, GeneratedError> {
+pub fn read_reply_unequip_henna(
+    body: &[u8],
+) -> std::result::Result<ReplyUnequipHennaStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xc4 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -5069,7 +5188,6 @@ pub fn read_reply_unequip_henna(body: &[u8]) -> std::result::Result<ReplyUnequip
         field_3: r.read_d()?,
     })
 }
-
 
 // opcode 0xc5, handler 0x54d310 (ReplyManMacro)
 // 'dddcdccdSSSccd'@0x54d53a
@@ -5114,7 +5232,6 @@ pub fn read_reply_man_macro(body: &[u8]) -> std::result::Result<ReplyManMacro, G
     })
 }
 
-
 // opcode 0xc6, handler 0x56cf10 (ReplyManMemo)
 // 'ddd'@0x56cfde
 pub struct ReplyManMemo {
@@ -5136,7 +5253,6 @@ pub fn read_reply_man_memo(body: &[u8]) -> std::result::Result<ReplyManMemo, Gen
     })
 }
 
-
 // opcode 0xc7, handler 0x56d340 (ReplyManPledgeBBS)
 // 'ddd'@0x56d406
 pub struct ReplyManPledgeBBS {
@@ -5145,7 +5261,9 @@ pub struct ReplyManPledgeBBS {
     pub field_3: i32,
 }
 
-pub fn read_reply_man_pledge_b_b_s(body: &[u8]) -> std::result::Result<ReplyManPledgeBBS, GeneratedError> {
+pub fn read_reply_man_pledge_b_b_s(
+    body: &[u8],
+) -> std::result::Result<ReplyManPledgeBBS, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xc7 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -5157,7 +5275,6 @@ pub fn read_reply_man_pledge_b_b_s(body: &[u8]) -> std::result::Result<ReplyManP
         field_3: r.read_d()?,
     })
 }
-
 
 // opcode 0xc8, handler 0x56d700 (ReplyManorBuySeed)
 // 'ddddddd'@0x56d837 + 'ddddd'@0x56dcae
@@ -5179,7 +5296,9 @@ pub struct ReplyManorBuySeedStage2 {
     pub field_5: i32,
 }
 
-pub fn read_reply_manor_buy_seed(body: &[u8]) -> std::result::Result<ReplyManorBuySeedStage1, GeneratedError> {
+pub fn read_reply_manor_buy_seed(
+    body: &[u8],
+) -> std::result::Result<ReplyManorBuySeedStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xc8 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -5195,7 +5314,6 @@ pub fn read_reply_manor_buy_seed(body: &[u8]) -> std::result::Result<ReplyManorB
         field_7: r.read_d()?,
     })
 }
-
 
 // opcode 0xc9, handler 0x56e880 (ReplyManorSellCrop)
 // 'dddddd'@0x56e9a4 + 'ddddd'@0x56ee1e
@@ -5216,7 +5334,9 @@ pub struct ReplyManorSellCropStage2 {
     pub field_5: i32,
 }
 
-pub fn read_reply_manor_sell_crop(body: &[u8]) -> std::result::Result<ReplyManorSellCropStage1, GeneratedError> {
+pub fn read_reply_manor_sell_crop(
+    body: &[u8],
+) -> std::result::Result<ReplyManorSellCropStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xc9 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -5232,7 +5352,6 @@ pub fn read_reply_manor_sell_crop(body: &[u8]) -> std::result::Result<ReplyManor
     })
 }
 
-
 // opcode 0xca, handler 0x549590 (ReplyManorInfoAndData)
 // 'ddddcbbb'@0x5496f7
 pub struct ReplyManorInfoAndData {
@@ -5246,7 +5365,9 @@ pub struct ReplyManorInfoAndData {
     pub field_8: Vec<u8>,
 }
 
-pub fn read_reply_manor_info_and_data(body: &[u8]) -> std::result::Result<ReplyManorInfoAndData, GeneratedError> {
+pub fn read_reply_manor_info_and_data(
+    body: &[u8],
+) -> std::result::Result<ReplyManorInfoAndData, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xca {
         return Err(GeneratedError::Unexpected(opcode));
@@ -5264,7 +5385,6 @@ pub fn read_reply_manor_info_and_data(body: &[u8]) -> std::result::Result<ReplyM
     })
 }
 
-
 // opcode 0xcc, handler 0x56f6e0 (ReplyClanBBSList)
 // 'dddd'@0x56f7b4
 pub struct ReplyClanBBSList {
@@ -5274,7 +5394,9 @@ pub struct ReplyClanBBSList {
     pub field_4: i32,
 }
 
-pub fn read_reply_clan_b_b_s_list(body: &[u8]) -> std::result::Result<ReplyClanBBSList, GeneratedError> {
+pub fn read_reply_clan_b_b_s_list(
+    body: &[u8],
+) -> std::result::Result<ReplyClanBBSList, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xcc {
         return Err(GeneratedError::Unexpected(opcode));
@@ -5288,7 +5410,6 @@ pub fn read_reply_clan_b_b_s_list(body: &[u8]) -> std::result::Result<ReplyClanB
     })
 }
 
-
 // opcode 0xcd, handler 0x592c00 (ReplyModAllianceNamePacket)
 // 'ddS'@0x592d1c
 pub struct ReplyModAllianceNamePacket {
@@ -5297,7 +5418,9 @@ pub struct ReplyModAllianceNamePacket {
     pub field_3: String,
 }
 
-pub fn read_reply_mod_alliance_name_packet(body: &[u8]) -> std::result::Result<ReplyModAllianceNamePacket, GeneratedError> {
+pub fn read_reply_mod_alliance_name_packet(
+    body: &[u8],
+) -> std::result::Result<ReplyModAllianceNamePacket, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xcd {
         return Err(GeneratedError::Unexpected(opcode));
@@ -5310,7 +5433,6 @@ pub fn read_reply_mod_alliance_name_packet(body: &[u8]) -> std::result::Result<R
     })
 }
 
-
 // opcode 0xce, handler 0x56f9c0 (ReplyManLoginMsgPacket)
 // 'ddd'@0x56fa83
 pub struct ReplyManLoginMsgPacket {
@@ -5319,7 +5441,9 @@ pub struct ReplyManLoginMsgPacket {
     pub field_3: i32,
 }
 
-pub fn read_reply_man_login_msg_packet(body: &[u8]) -> std::result::Result<ReplyManLoginMsgPacket, GeneratedError> {
+pub fn read_reply_man_login_msg_packet(
+    body: &[u8],
+) -> std::result::Result<ReplyManLoginMsgPacket, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xce {
         return Err(GeneratedError::Unexpected(opcode));
@@ -5332,7 +5456,6 @@ pub fn read_reply_man_login_msg_packet(body: &[u8]) -> std::result::Result<Reply
     })
 }
 
-
 // opcode 0xcf, handler 0x56fc50 (ReplyCreateSubJob)
 // 'dddddd'@0x56fd26
 pub struct ReplyCreateSubJob {
@@ -5344,7 +5467,9 @@ pub struct ReplyCreateSubJob {
     pub field_6: i32,
 }
 
-pub fn read_reply_create_sub_job(body: &[u8]) -> std::result::Result<ReplyCreateSubJob, GeneratedError> {
+pub fn read_reply_create_sub_job(
+    body: &[u8],
+) -> std::result::Result<ReplyCreateSubJob, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xcf {
         return Err(GeneratedError::Unexpected(opcode));
@@ -5360,7 +5485,6 @@ pub fn read_reply_create_sub_job(body: &[u8]) -> std::result::Result<ReplyCreate
     })
 }
 
-
 // opcode 0xd0, handler 0x56ffa0 (ReplyDeleteSubJob)
 // 'ddd'@0x570055
 pub struct ReplyDeleteSubJob {
@@ -5369,7 +5493,9 @@ pub struct ReplyDeleteSubJob {
     pub field_3: i32,
 }
 
-pub fn read_reply_delete_sub_job(body: &[u8]) -> std::result::Result<ReplyDeleteSubJob, GeneratedError> {
+pub fn read_reply_delete_sub_job(
+    body: &[u8],
+) -> std::result::Result<ReplyDeleteSubJob, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xd0 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -5381,7 +5507,6 @@ pub fn read_reply_delete_sub_job(body: &[u8]) -> std::result::Result<ReplyDelete
         field_3: r.read_d()?,
     })
 }
-
 
 // opcode 0xd1, handler 0x5702b0 (ReplyChangeSubJob)
 // 'ddddddffdddddd'@0x570409
@@ -5402,7 +5527,9 @@ pub struct ReplyChangeSubJob {
     pub field_14: i32,
 }
 
-pub fn read_reply_change_sub_job(body: &[u8]) -> std::result::Result<ReplyChangeSubJob, GeneratedError> {
+pub fn read_reply_change_sub_job(
+    body: &[u8],
+) -> std::result::Result<ReplyChangeSubJob, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xd1 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -5426,7 +5553,6 @@ pub fn read_reply_change_sub_job(body: &[u8]) -> std::result::Result<ReplyChange
     })
 }
 
-
 // opcode 0xd2, handler 0x5707d0 (ReplyLoadSubJob)
 // 'ddddddd'@0x5708f6 + 'dd'@0x570aca
 pub struct ReplyLoadSubJobStage1 {
@@ -5444,7 +5570,9 @@ pub struct ReplyLoadSubJobStage2 {
     pub field_2: i32,
 }
 
-pub fn read_reply_load_sub_job(body: &[u8]) -> std::result::Result<ReplyLoadSubJobStage1, GeneratedError> {
+pub fn read_reply_load_sub_job(
+    body: &[u8],
+) -> std::result::Result<ReplyLoadSubJobStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xd2 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -5460,7 +5588,6 @@ pub fn read_reply_load_sub_job(body: &[u8]) -> std::result::Result<ReplyLoadSubJ
         field_7: r.read_d()?,
     })
 }
-
 
 // opcode 0xd3, handler 0x570ec0 (ReplyEventAmount)
 // 'ddd'@0x570f93 + 'd'@0x571131 + 'dd'@0x571194
@@ -5479,7 +5606,9 @@ pub struct ReplyEventAmountStage3 {
     pub field_2: i32,
 }
 
-pub fn read_reply_event_amount(body: &[u8]) -> std::result::Result<ReplyEventAmountStage1, GeneratedError> {
+pub fn read_reply_event_amount(
+    body: &[u8],
+) -> std::result::Result<ReplyEventAmountStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xd3 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -5491,7 +5620,6 @@ pub fn read_reply_event_amount(body: &[u8]) -> std::result::Result<ReplyEventAmo
         field_3: r.read_d()?,
     })
 }
-
 
 // opcode 0xd4, handler 0x571280 (ReplyReloadSkill)
 // 'dd'@0x571344 + 'ddd'@0x57158a
@@ -5506,7 +5634,9 @@ pub struct ReplyReloadSkillStage2 {
     pub field_3: i32,
 }
 
-pub fn read_reply_reload_skill(body: &[u8]) -> std::result::Result<ReplyReloadSkillStage1, GeneratedError> {
+pub fn read_reply_reload_skill(
+    body: &[u8],
+) -> std::result::Result<ReplyReloadSkillStage1, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xd4 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -5518,7 +5648,6 @@ pub fn read_reply_reload_skill(body: &[u8]) -> std::result::Result<ReplyReloadSk
     })
 }
 
-
 // opcode 0xd5, handler 0x57fd30 (AdminToolAnnouncePacket)
 // 'SS'@0x57fe22
 pub struct AdminToolAnnouncePacket {
@@ -5526,7 +5655,9 @@ pub struct AdminToolAnnouncePacket {
     pub field_2: String,
 }
 
-pub fn read_admin_tool_announce_packet(body: &[u8]) -> std::result::Result<AdminToolAnnouncePacket, GeneratedError> {
+pub fn read_admin_tool_announce_packet(
+    body: &[u8],
+) -> std::result::Result<AdminToolAnnouncePacket, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xd5 {
         return Err(GeneratedError::Unexpected(opcode));
@@ -5537,7 +5668,6 @@ pub fn read_admin_tool_announce_packet(body: &[u8]) -> std::result::Result<Admin
         field_2: r.read_s()?,
     })
 }
-
 
 // opcode 0xd6, handler 0x549910 (ReplyExPacket)
 // 'h'@0x5499c8
@@ -5556,7 +5686,6 @@ pub fn read_reply_ex_packet(body: &[u8]) -> std::result::Result<ReplyExPacket, G
     })
 }
 
-
 // opcode 0xd7, handler 0x549a70 (ReplyDxPacket)
 // 'h'@0x549b28
 pub struct ReplyDxPacket {
@@ -5574,14 +5703,15 @@ pub fn read_reply_dx_packet(body: &[u8]) -> std::result::Result<ReplyDxPacket, G
     })
 }
 
-
 // opcode 0xd8, handler 0x549bd0 (ReplyQueryPacket)
 // 'h'@0x549c88
 pub struct ReplyQueryPacket {
     pub field_1: u16,
 }
 
-pub fn read_reply_query_packet(body: &[u8]) -> std::result::Result<ReplyQueryPacket, GeneratedError> {
+pub fn read_reply_query_packet(
+    body: &[u8],
+) -> std::result::Result<ReplyQueryPacket, GeneratedError> {
     let opcode = *body.first().ok_or(GeneratedError::Empty)?;
     if opcode != 0xd8 {
         return Err(GeneratedError::Unexpected(opcode));

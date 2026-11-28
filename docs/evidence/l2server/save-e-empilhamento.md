@@ -117,15 +117,38 @@ Detalhe que importa: **ganhar experiencia sem trocar de nivel nao salva** no ser
 oficial. Quem persiste exp sao a mudanca de nivel, a morte, o restart, o logout e o
 timer. Portado: nivel e logout. Falta o timer periodico.
 
+## Gravação periódica da ficha
+
+`L2Server.exe`, `User::TimerExpired` (0x845090). O ramo em 0x846145 testa se a
+sessão está conectada (`User+0x2950`) e a criatura está ativa
+(`[User+0x588]+0x50`). O contador em `User+0xc94` começa em zero
+(0x518e07). Em 0x846164–0x8461ab, o timer primeiro compara com 200.
+Abaixo do limite, incrementa. Ao atingir o limite, zera e chama
+`CDB::SendSaveCharacterInfo` em 0x84618a. São 201 ticks por gravação.
+
+`CConfig::Load` grava 666 ms em 0xc6b5a0 (0x4cd1b0). A entrada da criatura
+(0x519214–0x519258) agenda o primeiro tick com 666 ms mais
+`rand() % 666 + 1` ms. `CCreature::TimerExpired` 0x50d680 rearma o tick
+normal em 0x5116bb–0x5116c7. A ficha é gravada a cada 133.866 segundos, com
+o deslocamento inicial de 1 a 666 ms por personagem.
+
+No Aden, o timer começa após `EnterWorld` e termina com a sessão. Ele reutiliza
+o emissor 0x08 e roda no mesmo loop do cliente. O loop mantém a leitura parcial
+do pacote e seu timeout durante as gravações. Repetir `EnterWorld` mantém o
+prazo já agendado.
+
+O ramo oficial também chama `SaveSkillUsedTime` (0x4f19c0),
+`SaveInfectedSkills` (0x842f60) e `CheckSocailityFaint` (0x831e20).
+O segundo contador, em 0x8461b2–0x8461ea, dispara `SendSaveItemInfo`
+(0x539760) e `RequestLogCharInfo` (0x5243c0) após 1.001 ticks.
+Essas rotinas seguem pendentes no porte.
+
 ## O que ficou de fora, declarado
 
-- `cp` e `max_cp` vao zerados porque CP ainda nao e modelado. E o valor corrente de
-  verdade do que este servidor simula, nao um palpite.
-- `subjob0..3_class` vao como `-1`, que e o default do schema para "sem subclasse",
-  porque `read_loaded_character` ainda nao decodifica o trecho da resposta oficial
-  depois de `max_mp` (`S` + 9d + bloco + 8d + 2f + d). Gravar zero ali apagaria o
-  sentinela de quem tivesse subclasse. Subclasse nao e suportada, entao hoje nao ha
-  personagem afetado.
-- `equip` vai como veio do banco: trocar equipamento ainda nao altera estado do lado
-  servidor, so o visual do cliente.
-- Save periodico (`User::TimerExpired`) nao portado.
+- A alocação de dano de jogadores e criaturas controladas em CP continua
+  pendente em `CCreature::GotDamageBy` 0x513970. NPC sem mestre reduz HP diretamente. O carregamento e a gravação preservam
+  CP e CP máximo, conforme os campos 80 e 81 da resposta 0x32 do CacheD.
+- O Aden carrega `subjob_id` e `subjob0..3_class` do 0x32 do CacheD
+  e conserva esses campos no 0x08 de save. O fluxo de troca durante o
+  jogo continua em `CDB::RequestChangeSubJob` 0x533de0.
+- O estado de equipamento atualizado por 0x10, 0x11 e 0x14 segue nas 16 colunas do save. A projeção dos slots compostos está em [equipamento.md](equipamento.md).

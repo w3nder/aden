@@ -24,15 +24,11 @@ fn the_hand_written_writers_agree_with_the_generated_ones() {
     // Pacotes que existem escritos a mao e gerados do binario: os bytes tem que sair
     // iguais. Divergencia aqui significa que um dos dois esta errado.
     let hand = game::auto_attack_start(1234);
-    let made = s2c::auto_attack_start_packet(&s2c::AutoAttackStartPacket {
-        unresolved_2: 1234,
-    });
+    let made = s2c::auto_attack_start_packet(&s2c::AutoAttackStartPacket { unresolved_2: 1234 });
     assert_eq!(hand, made, "AutoAttackStart");
 
     let hand = game::auto_attack_stop(1234);
-    let made = s2c::auto_attack_stop_packet(&s2c::AutoAttackStopPacket {
-        unresolved_2: 1234,
-    });
+    let made = s2c::auto_attack_stop_packet(&s2c::AutoAttackStopPacket { unresolved_2: 1234 });
     assert_eq!(hand, made, "AutoAttackStop");
 
     let hand = game::delete_object(777);

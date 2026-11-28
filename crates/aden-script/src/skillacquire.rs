@@ -13,6 +13,7 @@ pub struct Acquire {
     pub skill_level: i32,
     pub get_lv: i32,
     pub lv_up_sp: i64,
+    pub item_needed: Vec<(String, i32)>,
     pub auto_get: bool,
 }
 
@@ -42,7 +43,11 @@ fn unbracket(value: &str) -> &str {
 }
 
 impl SkillAcquire {
-    pub fn load(path: &Path, classes: &HashMap<String, i32>, skills: &SkillData) -> Result<Self, Error> {
+    pub fn load(
+        path: &Path,
+        classes: &HashMap<String, i32>,
+        skills: &SkillData,
+    ) -> Result<Self, Error> {
         let text = read_utf16(path)?;
         Ok(Self::parse(&text, classes, skills))
     }
@@ -87,6 +92,17 @@ impl SkillAcquire {
                     "skill_name" => entry.skill_name = unbracket(value).to_owned(),
                     "get_lv" => entry.get_lv = value.parse().unwrap_or(0),
                     "lv_up_sp" => entry.lv_up_sp = value.parse().unwrap_or(0),
+                    "item_needed" => {
+                        entry.item_needed = value
+                            .trim_start_matches('{')
+                            .trim_end_matches('}')
+                            .split("};{")
+                            .filter_map(|pair| {
+                                let (item, count) = pair.split_once(';')?;
+                                Some((unbracket(item).to_owned(), count.parse().ok()?))
+                            })
+                            .collect();
+                    }
                     "auto_get" => entry.auto_get = value == "true",
                     _ => {}
                 }
@@ -149,6 +165,72 @@ impl SkillAcquire {
         out
     }
 
+    pub fn available(
+        &self,
+        class: i32,
+        kind: i32,
+        level: i32,
+        learned: &[(i32, i32)],
+    ) -> (Vec<(&Acquire, i32)>, Option<i32>) {
+        let entries = match kind {
+            0 => self.by_class.get(&class),
+            1 => self.by_section.get("fishing"),
+            _ => None,
+        }
+        .map_or(&[][..], Vec::as_slice);
+        let known: HashMap<_, _> = learned.iter().copied().collect();
+        let mut first = HashMap::<i32, i32>::new();
+        let mut maximum = HashMap::<i32, i32>::new();
+        let mut future = None;
+        for skill in entries {
+            let rank = first.entry(skill.skill_id).or_insert(skill.skill_level);
+            *rank = (*rank).min(skill.skill_level);
+            if skill.get_lv <= level {
+                let rank = maximum.entry(skill.skill_id).or_insert(skill.skill_level);
+                *rank = (*rank).max(skill.skill_level);
+            } else if !skill.auto_get {
+                future = Some(future.map_or(skill.get_lv, |v: i32| v.min(skill.get_lv)));
+            }
+        }
+        let mut offers = std::collections::BTreeMap::new();
+        for skill in entries.iter().filter(|skill| skill.get_lv <= level) {
+            let next = known
+                .get(&skill.skill_id)
+                .map_or(first[&skill.skill_id], |rank| rank.saturating_add(1));
+            if skill.skill_level == next {
+                offers.insert(skill.skill_id, (skill, maximum[&skill.skill_id]));
+            }
+        }
+        (offers.into_values().collect(), future)
+    }
+
+    pub fn level_loss_changes(
+        &self,
+        class_id: i32,
+        level: i32,
+        acquired: impl IntoIterator<Item = (i32, i32)>,
+    ) -> Vec<(i32, Option<i32>)> {
+        let mut acquired: HashMap<_, _> = acquired.into_iter().collect();
+        let mut changes = Vec::new();
+        for entry in self.by_class.get(&class_id).into_iter().flatten() {
+            if entry.auto_get || entry.get_lv <= level.saturating_add(10) {
+                continue;
+            }
+            let Some(&current) = acquired.get(&entry.skill_id) else {
+                continue;
+            };
+            if entry.skill_level == 1 {
+                acquired.remove(&entry.skill_id);
+                changes.push((entry.skill_id, None));
+            } else if entry.skill_level == current {
+                let reduced = current - 1;
+                acquired.insert(entry.skill_id, reduced);
+                changes.push((entry.skill_id, Some(reduced)));
+            }
+        }
+        changes
+    }
+
     /// A regra de CCreature::EnterWorld 0x518e4e..0x518f21 e de CCreature::LevelUp: para
     /// cada entrada da lista da classe, concede quando auto_get esta ligado e get_lv nao
     /// passa do nivel. O servidor oficial concede so em memoria, sem gravar no banco, e
@@ -174,6 +256,46 @@ impl SkillAcquire {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn level_loss_uses_the_ten_level_window_and_exact_acquired_rank() {
+        let tree = SkillAcquire {
+            by_class: HashMap::from([(
+                10,
+                vec![
+                    Acquire {
+                        skill_id: 1,
+                        skill_level: 1,
+                        get_lv: 21,
+                        ..Acquire::default()
+                    },
+                    Acquire {
+                        skill_id: 2,
+                        skill_level: 3,
+                        get_lv: 22,
+                        ..Acquire::default()
+                    },
+                    Acquire {
+                        skill_id: 3,
+                        skill_level: 2,
+                        get_lv: 20,
+                        ..Acquire::default()
+                    },
+                    Acquire {
+                        skill_id: 4,
+                        skill_level: 2,
+                        get_lv: 30,
+                        ..Acquire::default()
+                    },
+                ],
+            )]),
+            ..SkillAcquire::default()
+        };
+        assert_eq!(
+            tree.level_loss_changes(10, 10, [(1, 2), (2, 3), (3, 2), (4, 3)]),
+            [(1, None), (2, Some(2))]
+        );
+    }
 
     fn fixture() -> (HashMap<String, i32>, SkillData) {
         let skills = SkillData::parse(

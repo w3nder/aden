@@ -12,6 +12,7 @@ pub struct Config {
 #[derive(Debug, Deserialize)]
 pub struct Net {
     pub bind: String,
+    pub npc_bind: Option<String>,
     #[serde(default = "default_packet_size_offset")]
     pub packet_size_offset: u16,
 }
@@ -61,12 +62,11 @@ impl Config {
     pub fn load(path: &Path) -> Result<Self, ConfigError> {
         let name = path.display().to_string();
         let text = std::fs::read_to_string(path).map_err(|e| ConfigError::Io(name.clone(), e))?;
-        let mut config: Self =
-            toml::from_str(&text).map_err(|e| ConfigError::Parse(name, e))?;
-        if let Ok(url) = std::env::var("ADEN_DB_URL") {
-            if !url.is_empty() {
-                config.db.url = url;
-            }
+        let mut config: Self = toml::from_str(&text).map_err(|e| ConfigError::Parse(name, e))?;
+        if let Ok(url) = std::env::var("ADEN_DB_URL")
+            && !url.is_empty()
+        {
+            config.db.url = url;
         }
         Ok(config)
     }

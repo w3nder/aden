@@ -1,0 +1,17 @@
+# Equipamento do jogador no C4OFF
+
+O pedido 0x10 recebe o ID do objeto e o número do slot em `0x879cde`. O segundo valor segue para a função virtual de equipar em `0x879e83`. O número 18 solicita escolha automática. O 0x11 lê uma máscara e percorre em `0x8604a1` 18 potências de dois até a primeira correspondência. `User::UnequipItem(SlotType)` em `0x819960` consulta o objeto que ocupa a posição; por esse caminho, uma flecha na mão esquerda permanece equipada. O 0x14 recebe dois dwords em `0x86c9a5`.
+
+A tabela de saltos em `0x519ea0` pertence a `CCreature::EquipItem` em `0x5197c0`. Anéis e brincos ocupam primeiro o lado direito, depois o esquerdo; o terceiro substitui o direito. Armas de duas mãos ocupam simultaneamente mão direita e slot 14. Peça inteira (15) ocupa peito e esvazia pernas. Traje completo (17) esvazia os slots 6 a 15 e ocupa peito. Acessório de cabelo (16) corresponde à coluna de índice 15 no pacote de save. A partir dos IDs dos objetos e dos tipos de item no retorno do CacheD, o jogo identifica peças compostas pelo `slot_bit_type` do script.
+
+`CInventory::GetArrowByCrystal` em `0x615310` percorre a bolsa e retorna a primeira flecha com o grau da arma. `User::EquipItem` procura essa flecha ao vestir o arco. `User::UnequipItem(CItem*)` em `0x826a90` limpa a mão esquerda ao retirar o arco e remove a isca ao retirar uma vara de pesca.
+
+`User::EquipItem` em `0x8257c0` emite SystemMessage 49 para equipar ou 368 com valor de encantamento positivo. Ao remover, `0x826a90` emite 417 ou 1064. O parâmetro de item usa o tipo 3. `User::SendItemList` em `0x819c40` escreve a alteração do inventário como `0x27`; tanto o objeto vestido quanto objetos deslocados recebem tipo de alteração 2. A gravação periódica e a saída usam o mesmo `0x08` documentado em [save-e-empilhamento.md](save-e-empilhamento.md).
+
+O uso de item lê `default_action` na tabela de saltos em `0x4f9ffe`. A ação zero retorna em `0x4fbb82`, inclusive para objetos de missão e adena. Equipar tem código 2, busca entre os 18 slots e, se o item já estiver equipado, chama a remoção por slot em `0x4fa067`. A remoção interna por objeto também serve para objetos retirados do inventário pelo CacheD.
+
+O jogador só pode vestir itens com `equip_pet={0}`; o teste em `0x8257c0` consulta a primeira posição de `equip_pet` na definição, em +0xf0. Os quatro acessórios de cabelo com `can_equip_sex=2` exigem personagem feminino. As condições de sexo, herói, nobreza, castelo e clan hall passam por `User::CanEquip` (0x815900) e `User::EquipItem` (0x8257c0). A paridade desses estados sociais e das restrições de evento requer verificação separada.
+
+As tabelas do L2Server em `0xbf1e40`, `0xbf1f00` e `0xbf1fc0` separam ataque físico, ataque mágico e defesa por grau e tipo. Acima de +3, cada ponto adicional usa o dobro do incremento de arma ou o triplo do incremento defensivo. A peça equipada substitui a defesa base dos slots que cobre. O nível de encantamento vem da instância devolvida pelo CacheD. A regressão com o pacote oficial usa Full Plate Armor, Ice Bow, Elven Ring e Kite Shield.
+
+O uso da calculadora devolve `0xdc d` com o ID da classe do item. A ação `action_show_html` carrega a página do item e envia `0x0f d S d`. O primeiro inteiro identifica o interlocutor de `ChangeTalkTarget` (+0xcc8), e o último identifica a classe do item. O pedido de link do cliente leva o sufixo numérico associado à página. A regressão com o guia oficial segue o link até a segunda página e verifica os dois campos.

@@ -3,6 +3,10 @@
 Documento de retomada. Cada fase tem: fonte de verdade, entrega, e **como se prova que está certo**.
 Nenhuma fase fecha com "parece funcionar".
 
+A [auditoria de 26/11/2026](estado-do-porte.md) atualiza o inventário de lacunas
+a partir dos decompilados e do despacho Rust. As fases abaixo preservam o plano
+e o histórico de implementação.
+
 ## Material disponível (conferido em 2026-11-08)
 
 ### Binários oficiais C4 — `../C4L2OFF/`

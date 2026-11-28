@@ -1,6 +1,6 @@
 use aden_game::geo::{
-    Geo, OPEN_MASK, Zone, cell_height, cell_x_of, flat_cell, grid_center_x, grid_x_of,
-    sector_x_of, zone_x_of, zone_y_of,
+    Geo, OPEN_MASK, Zone, cell_height, cell_x_of, flat_cell, grid_center_x, grid_x_of, sector_x_of,
+    zone_x_of, zone_y_of,
 };
 use std::path::PathBuf;
 
@@ -55,8 +55,7 @@ fn every_zone_file_parses_with_its_declared_totals() {
             continue;
         }
         let bytes = std::fs::read(&path).unwrap();
-        let zone = Zone::parse(&name, &bytes)
-            .unwrap_or_else(|e| panic!("{name} nao parseou: {e}"));
+        let zone = Zone::parse(&name, &bytes).unwrap_or_else(|e| panic!("{name} nao parseou: {e}"));
         assert_eq!(zone.sectors.len(), 65536);
         cells += zone.cells.len();
         parsed += 1;
@@ -80,7 +79,11 @@ fn the_ground_is_found_where_the_orc_village_is() {
     assert!(ground.is_some(), "sem chao na vila orc");
     let z = ground.unwrap();
     assert!((-2000..2000).contains(&z), "altura implausivel: {z}");
-    assert_eq!(geo.loaded_zones(), 1, "carregou mais zonas do que precisava");
+    assert_eq!(
+        geo.loaded_zones(),
+        1,
+        "carregou mais zonas do que precisava"
+    );
 }
 
 #[test]

@@ -124,16 +124,15 @@ pub struct PathNodes {
 }
 
 fn section_slot(zone_x: i32, zone_y: i32, x: i32, y: i32) -> Option<usize> {
-    if !(ZONE_X_MIN..=ZONE_X_MAX).contains(&zone_x) || !(ZONE_Y_MIN..=ZONE_Y_MAX).contains(&zone_y) {
+    if !(ZONE_X_MIN..=ZONE_X_MAX).contains(&zone_x) || !(ZONE_Y_MIN..=ZONE_Y_MAX).contains(&zone_y)
+    {
         return None;
     }
     let zx = (zone_x - ZONE_X_MIN) as usize;
     let zy = (zone_y - ZONE_Y_MIN) as usize;
     let sx = ((x as u32) >> 8 & 0x7f) as usize;
     let sy = ((y as u32) >> 8 & 0x7f) as usize;
-    Some(
-        ((zx * ZONES_Y + zy) * SECTIONS_PER_SIDE + sx) * SECTIONS_PER_SIDE + sy,
-    )
+    Some(((zx * ZONES_Y + zy) * SECTIONS_PER_SIDE + sx) * SECTIONS_PER_SIDE + sy)
 }
 
 impl PathNodes {
@@ -141,8 +140,7 @@ impl PathNodes {
         let index_path = dir.join("pathnode.idx");
         let data_path = dir.join("pathnode.bin");
         let name = index_path.display().to_string();
-        let file =
-            File::open(&index_path).map_err(|e| Error::Io(name.clone(), e))?;
+        let file = File::open(&index_path).map_err(|e| Error::Io(name.clone(), e))?;
         let mut lines = BufReader::with_capacity(1 << 20, file).lines();
         let bad = |why: &str| Error::Format(name.clone(), why.to_owned());
 
@@ -196,13 +194,13 @@ impl PathNodes {
                     format!("zone {zone:?} outside X 10..29, Y 10..26"),
                 ));
             }
-            if let Some(previous) = last {
-                if zone <= previous {
-                    return Err(Error::Format(
-                        name.clone(),
-                        format!("zone {zone:?} does not follow {previous:?}"),
-                    ));
-                }
+            if let Some(previous) = last
+                && zone <= previous
+            {
+                return Err(Error::Format(
+                    name.clone(),
+                    format!("zone {zone:?} does not follow {previous:?}"),
+                ));
             }
             last = Some(zone);
             zones += 1;
@@ -271,7 +269,9 @@ impl PathNodes {
         if bytes != wanted {
             return Err(Error::Format(
                 data_name,
-                format!("{bytes} bytes, but the index declares {max_index} nodes, that is {wanted}"),
+                format!(
+                    "{bytes} bytes, but the index declares {max_index} nodes, that is {wanted}"
+                ),
             ));
         }
         Ok(Self {
@@ -339,6 +339,7 @@ impl PathNodes {
                         continue;
                     };
                     let angle = f64::from(node.y - centre_y).atan2(f64::from(node.x - centre_x));
+                    #[allow(clippy::approx_constant)]
                     let sector = (8 - (angle / -3.141592 * 8.0) as i32).clamp(0, 15) as usize;
                     let at = node.at();
                     let squared = {
@@ -348,8 +349,7 @@ impl PathNodes {
                         dx * dx + dy * dy + dz * dz
                     };
                     if squared <= NEAR_ZERO_SQUARED
-                        || (chosen[sector] != 0
-                            && distances[sector] * distances[sector] <= squared)
+                        || (chosen[sector] != 0 && distances[sector] * distances[sector] <= squared)
                     {
                         continue;
                     }

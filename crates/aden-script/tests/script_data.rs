@@ -79,7 +79,10 @@ fn spawns_carry_respawn() {
     };
     let spawns = NpcPos::load(&dir.join("npcpos.txt")).unwrap();
     let with_respawn = spawns.spawns.iter().filter(|s| s.respawn > 0).count();
-    assert!(with_respawn > 2000, "only {with_respawn} spawns with respawn");
+    assert!(
+        with_respawn > 2000,
+        "only {with_respawn} spawns with respawn"
+    );
 }
 
 #[test]
@@ -208,9 +211,16 @@ fn the_drop_lists_come_out_of_npcdata() {
     let kaboo = npcs.get("kaboo_orc").unwrap();
     assert!(!kaboo.corpse_drops.is_empty(), "{:?}", kaboo.corpse_drops);
     assert_eq!(kaboo.corpse_drops[0].item_name, "rp_leather");
-    assert!(kaboo.multi_drops.len() >= 3, "{:?}", kaboo.multi_drops.len());
     assert!(
-        kaboo.multi_drops[0].drops.iter().any(|d| d.item_name == "adena"),
+        kaboo.multi_drops.len() >= 3,
+        "{:?}",
+        kaboo.multi_drops.len()
+    );
+    assert!(
+        kaboo.multi_drops[0]
+            .drops
+            .iter()
+            .any(|d| d.item_name == "adena"),
         "o primeiro grupo do kaboo deveria ser adena"
     );
 
@@ -221,4 +231,34 @@ fn the_drop_lists_come_out_of_npcdata() {
         .count();
     println!("{with_drops} de {} npcs tem drop", npcs.by_name.len());
     assert!(with_drops > 1500, "so {with_drops} npcs com drop");
+}
+
+#[test]
+fn maker_areas_combine_polygons_and_apply_banned_zones_before_the_inclusion_test() {
+    use aden_script::npcpos::NpcPos;
+    let spawns = NpcPos::parse(
+        "npcpos",
+        "territory_begin [first] {{0;0;-10;10};{10;0;-10;10};{0;10;-10;10}} territory_end
+territory_begin [second] {{20;20;-5;5};{30;20;-5;5};{30;30;-5;5};{20;30;-5;5}} territory_end
+territory_begin [hole] {{21;21;0;5};{25;21;0;5};{25;25;0;5};{21;25;0;5}} territory_end
+npcmaker_ex_begin [first];[second] banned_territory={[hole]}
+npc_ex_begin [guard] pos={1;1;0;0} total=1 npc_end
+npcmaker_ex_end",
+    )
+    .unwrap();
+    let def = spawns.spawns[0].definition;
+    for (at, inside) in [
+        ([1, 1, -10], true),
+        ([1, 1, 10], true),
+        ([1, 1, 11], false),
+        ([9, 9, 0], false),
+        ([1, 0, 0], false),
+        ([25, 25, 1], false),
+        ([25, 25, -1], true),
+        ([29, 29, 0], true),
+    ] {
+        assert_eq!(spawns.in_my_territory(def, Some(at)), inside, "{at:?}");
+    }
+    assert!(!spawns.in_my_territory(def, None));
+    assert!(spawns.in_my_territory(usize::MAX, None));
 }

@@ -180,10 +180,14 @@ fn start() -> Harness {
         .spawn()
         .unwrap();
 
+    let auth = Internal::accept(&auth_listener);
+    let mut cached = Internal::accept(&cached_listener);
+    assert_eq!(cached.read(), [aden_proto::pledge::LOAD_ALL_ALLIANCES]);
+    assert_eq!(cached.read(), [aden_proto::pledge::LOAD_WARS]);
     Harness {
         _server: Server { child },
-        auth: Internal::accept(&auth_listener),
-        cached: Internal::accept(&cached_listener),
+        auth,
+        cached,
         client_port,
     }
 }

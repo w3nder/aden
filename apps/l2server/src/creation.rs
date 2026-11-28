@@ -1,8 +1,8 @@
 use aden_game::stats::{Attributes, Bonus, Equipped, OrgParam, SLOT_COUNT};
 use aden_proto::game::CharTemplate;
-use aden_script::itemdata::{IT_ACCESSARY, IT_ARMOR, IT_WEAPON, ItemData, Paperdoll};
 use aden_script::ai::AiScript;
 use aden_script::dataset::{DATA_FILES, DataSet, FString};
+use aden_script::itemdata::{ItemData, Paperdoll};
 use aden_script::nasc;
 use aden_script::npcdata::NpcData;
 use aden_script::npcpos::NpcPos;
@@ -21,8 +21,22 @@ pub const STAT_DEX: usize = 4;
 pub const STAT_WIT: usize = 5;
 pub const MAX_CHARACTERS: usize = 7;
 
+pub(crate) struct ElementalAttributes {
+    weapon: i32,
+    attack: Vec<i32>,
+    pub(crate) defence: [f64; aden_game::magic::ATTRIBUTE_TABLE_LEN],
+}
+
+impl ElementalAttributes {
+    pub(crate) fn against(&self, target: &Self, skill_attribute: i32) -> f64 {
+        aden_game::magic::resist_of(&target.defence, self.weapon)
+            * aden_game::magic::attribute_factor(&target.defence, &self.attack, skill_attribute)
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct ClassCreation {
+    pub kind: &'static str,
     pub class_id: i32,
     pub stats: [i32; STATS],
     pub wire_stats: [i32; STATS],
@@ -38,10 +52,9 @@ pub struct ClassCreation {
 
 #[derive(Debug, Clone, Default)]
 pub struct Creation {
+    pub setting: Setting,
     pub classes: Vec<ClassCreation>,
     pub templates: Vec<CharTemplate>,
-    pub item_slots: std::collections::HashMap<i32, i32>,
-    pub item_consume: std::collections::HashMap<i32, i32>,
     pub npcs: NpcData,
     pub spawns: NpcPos,
     pub items: ItemData,
@@ -51,11 +64,15 @@ pub struct Creation {
     pub data: DataSet,
     pub fstring: FString,
     pub ai_vm: nasc::Script,
+    pub quest_items: std::collections::HashMap<i32, Vec<i32>>,
+    pub categories: std::collections::HashMap<i64, std::collections::HashSet<i64>>,
     /// Todo o `[nome] = id` do manual_pch.txt: ids de classe para as secoes do
     /// skillacquire e ids de atributo para o `attribute = attr_wind` do skilldata.
     pub names: std::collections::HashMap<String, i32>,
     pub skills: aden_script::SkillData,
     pub acquire: aden_script::SkillAcquire,
+    pub makers: crate::makers::Makers,
+    pub spawn_points: aden_game::spawn::SpawnPoints,
     pub geo: Option<std::sync::Arc<aden_game::geo::Geo>>,
     pub paths: Option<std::sync::Arc<aden_game::path::PathNodes>>,
 }
@@ -78,8 +95,8 @@ impl Creation {
         let items = ItemData::load(&script_dir.join("Itemdata.txt")).map_err(|e| e.to_string())?;
         let npcs = NpcData::load(&script_dir.join("npcdata.txt")).map_err(|e| e.to_string())?;
         let spawns = NpcPos::load(&script_dir.join("npcpos.txt")).map_err(|e| e.to_string())?;
-        let skills =
-            aden_script::SkillData::load(&script_dir.join("skilldata.txt")).map_err(|e| e.to_string())?;
+        let skills = aden_script::SkillData::load(&script_dir.join("skilldata.txt"))
+            .map_err(|e| e.to_string())?;
         let class_ids = class_name_table(script_dir)?;
         let acquire = aden_script::SkillAcquire::load(
             &script_dir.join("skillacquire.txt"),
@@ -95,7 +112,10 @@ impl Creation {
             if acquire.unknown_skills.is_empty() {
                 String::new()
             } else {
-                format!(", {} nome(s) de skill nao resolvido(s)", acquire.unknown_skills.len())
+                format!(
+                    ", {} nome(s) de skill nao resolvido(s)",
+                    acquire.unknown_skills.len()
+                )
             }
         );
 
@@ -104,6 +124,21 @@ impl Creation {
             params: params.clone(),
             ..Self::default()
         };
+        let path = script_dir.join("quest_pch2.txt");
+        if path.exists() {
+            let text = aden_script::text::read_text(&path).map_err(|e| e.to_string())?;
+            let table =
+                aden_script::VarTable::parse("quest_pch2.txt", &text).map_err(|e| e.to_string())?;
+            for (id, values) in table.rows {
+                let id = i32::try_from(id).map_err(|e| e.to_string())?;
+                let classes = values
+                    .into_iter()
+                    .map(i32::try_from)
+                    .collect::<Result<Vec<_>, _>>()
+                    .map_err(|e| e.to_string())?;
+                out.quest_items.insert(id, classes);
+            }
+        }
         out.npcs = npcs;
         out.spawns = spawns;
         out.skills = skills;
@@ -194,11 +229,64 @@ impl Creation {
             );
             let started = std::time::Instant::now();
             let text = aden_script::text::read_utf16(&ai_obj).map_err(|e| e.to_string())?;
-            let lines = text.split(|c| c == '\n' || c == '\0').map(str::to_owned);
+            let lines = text.split(['\n', '\0']).map(str::to_owned);
             let mut wanted: Vec<&str> = nasc::DIALOGUE_EVENTS.to_vec();
             wanted.extend_from_slice(&nasc::COMBAT_EVENTS);
+            wanted.extend([
+                "TIMER_FIRED_EX",
+                "TIMER_FIRED",
+                "SPELLED",
+                "CLAN_SPELLED",
+                "PARTY_ATTACKED",
+                "PARTY_SPELLED",
+                "PARTY_DIED",
+                "NO_DESIRE",
+                "MOVE_TO_FINISHED",
+                "ON_START",
+                "ON_NPC_CREATED",
+                "ON_NPC_DELETED",
+                "ON_DB_NPC_INFO",
+                "ON_TIMER",
+                "ON_SCRIPT_EVENT",
+                "ATTACK_FINISHED",
+            ]);
             out.ai_vm =
                 nasc::Script::parse_events(lines, Some(&wanted)).map_err(|e| e.to_string())?;
+            let tables = aden_script::npcdata::ParameterBindingReport::load_tables(script_dir)
+                .map_err(|e| e.to_string())?;
+            if let Some(file) = out.data.files.get("categorydata.txt") {
+                for entry in file.of_kind("category_define") {
+                    let Some(id) = tables.last().and_then(|table| table.id(&entry.name)) else {
+                        return Err(format!("unknown category {}", entry.name));
+                    };
+                    let members = out.categories.entry(id).or_default();
+                    for member in entry.list("category") {
+                        let name = member.strip_prefix('@').unwrap_or(&member);
+                        if let Some(class) = tables.iter().find_map(|table| table.id(name)) {
+                            members.insert(class);
+                        } else {
+                            log::warn!("unresolved member {name} in category {}", entry.name);
+                        }
+                    }
+                }
+            }
+            let mut bindings = out.npcs.bind_ai_parameters(&out.ai_vm, &tables);
+            out.spawns
+                .bind_ai_parameters(&out.ai_vm, &out.npcs, &tables, &mut bindings);
+            for name in bindings.unknown_constants {
+                log::warn!("Undefined AI constant {name} resolved to -1");
+            }
+            let rejected = bindings.rejected;
+            if !rejected.is_empty() {
+                log::warn!(
+                    "AI parameter binding rejected {} assignments across {} class and parameter pairs",
+                    rejected.values().sum::<usize>(),
+                    rejected.len()
+                );
+                for ((class, name), count) in rejected {
+                    log::debug!("AI class {class} rejects parameter {name} on {count} assignments");
+                }
+            }
             let ops: usize = out
                 .ai_vm
                 .classes
@@ -208,13 +296,13 @@ impl Creation {
             log::info!(
                 "maquina do NASC: {} classe(s), {ops} instrucao(oes) de dialogo e combate, {} campo(s) de evento, em {:.1}s",
                 out.ai_vm.classes.len(),
-                out.ai_vm.event_fields.len(),
+                out.ai_vm
+                    .event_fields
+                    .values()
+                    .map(|fields| fields.len())
+                    .sum::<usize>(),
                 started.elapsed().as_secs_f64()
             );
-        }
-        for item in items.by_name.values() {
-            out.item_slots.insert(item.item_type, item.slot_bits as i32);
-            out.item_consume.insert(item.item_type, item.consume_type);
         }
         for (index, key) in BASE_CLASS_KEYS.iter().enumerate() {
             let class_id = BASE_CLASS_IDS[index];
@@ -231,9 +319,9 @@ impl Creation {
                 .recommended_stat
                 .get(*key)
                 .ok_or_else(|| format!("setting.txt has no recommended_stat for {key}"))?;
-            let hp = modifier(&params, *key, STAT_CON, recommended)?
+            let hp = modifier(&params, key, STAT_CON, recommended)?
                 * table(params.hp_at(class_id, START_LEVEL), key, "hp")?;
-            let mp = modifier(&params, *key, STAT_MEN, recommended)?
+            let mp = modifier(&params, key, STAT_MEN, recommended)?
                 * table(params.mp_at(class_id, START_LEVEL), key, "mp")?;
 
             let start_points = setting
@@ -276,6 +364,7 @@ impl Creation {
                     .ok_or_else(|| format!("PC_parameter.txt has no moving speed for F{kind}"))?,
             ];
             out.classes.push(ClassCreation {
+                kind,
                 class_id,
                 stats: *recommended,
                 wire_stats: {
@@ -295,26 +384,111 @@ impl Creation {
                 paperdoll: paperdoll.bytes(),
             });
         }
+        out.setting = setting;
         Ok(out)
-    }
-
-    pub fn consume_type_of(&self, item_type: i32) -> Option<i32> {
-        self.item_consume.get(&item_type).copied()
-    }
-
-    pub fn body_part_of(&self, item_type: i32) -> Option<i32> {
-        self.item_slots.get(&item_type).copied()
     }
 
     pub fn of_class(&self, class_id: i32) -> Option<&ClassCreation> {
         self.classes.iter().find(|c| c.class_id == class_id)
     }
 
+    pub fn player_template(&self, class_id: i32) -> Option<&ClassCreation> {
+        self.of_class(aden_script::setting::base_class_id(class_id)?)
+    }
+
     pub fn stats_of_class(&self, class_id: i32) -> Option<[i32; STATS]> {
-        self.classes
-            .iter()
-            .find(|c| c.class_id == class_id)
-            .map(|c| c.stats)
+        self.player_template(class_id).map(|c| c.stats)
+    }
+
+    pub fn npc_bonus(&self, npc: &aden_script::npcdata::Npc) -> Bonus {
+        let stats = [
+            npc.intellect,
+            npc.strength,
+            npc.constitution,
+            npc.mentality,
+            npc.dexterity,
+            npc.wit,
+        ];
+        self.bonus_of(npc.level, &stats)
+    }
+
+    pub fn npc_combat(&self, npc: &aden_script::npcdata::Npc) -> aden_game::stats::Stats {
+        use aden_game::{buff, stats};
+        let bonus = self.npc_bonus(npc);
+        let mut modifiers = stats::Modifiers {
+            base_hit_modify: npc.physical_hit_modify,
+            base_avoid_modify: npc.physical_avoid_modify,
+            ..Default::default()
+        };
+        for effect in self
+            .npc_passive_effects(npc)
+            .filter(|effect| {
+                matches!(
+                    effect.name.as_str(),
+                    "p_critical_rate"
+                        | "p_critical_damage"
+                        | "p_critical_rate_position_bonus"
+                        | "p_critical_damage_position"
+                        | "p_shield_defence_rate"
+                        | "p_physical_shield_defence"
+                        | "p_physical_shield_defence_angle_all"
+                ) || effect.scope() == "all"
+                    && matches!(
+                        effect.name.as_str(),
+                        "p_physical_defence"
+                            | "p_magical_defence"
+                            | "p_physical_attack"
+                            | "p_magical_attack"
+                            | "p_attack_speed"
+                            | "p_hit"
+                            | "p_avoid"
+                    )
+            })
+            .filter_map(buff::Effect::from_skill_effect)
+        {
+            effect.apply_skill_modifier(&mut modifiers);
+        }
+        Attributes {
+            level: npc.level,
+            stats: [
+                npc.intellect,
+                npc.strength,
+                npc.constitution,
+                npc.mentality,
+                npc.dexterity,
+                npc.wit,
+            ],
+            bonus,
+            org: OrgParam {
+                shield_defend: f64::from(npc.shield_defense),
+                shield_rate: f64::from(npc.shield_defense_rate),
+                base_p_attack: npc.base_physical_attack as i32,
+                base_m_attack: npc.base_magic_attack as i32,
+                p_defend: npc.base_defend as i32,
+                m_defend: npc.base_magic_defend as i32,
+                p_critical: f64::from(npc.base_critical),
+                attack_speed: npc.attack_speed,
+                ..Default::default()
+            },
+            modifiers,
+            ..Default::default()
+        }
+        .compute()
+    }
+
+    pub fn npc_speed(&self, npc: &aden_script::npcdata::Npc, running: bool) -> f64 {
+        let dexterity = self.npc_bonus(npc).dexterity;
+        let base = if running {
+            npc.run_speed
+        } else {
+            npc.walk_speed
+        };
+        aden_game::movement::speed(
+            dexterity,
+            f64::from(base),
+            0,
+            &aden_game::movement::SpeedMod::default(),
+        )
     }
 
     pub fn bonus_of(&self, level: i32, stats: &[i32; STATS]) -> Bonus {
@@ -333,6 +507,21 @@ impl Creation {
             mentality: pick(&p.men_bonus, stats[STAT_MEN]),
             dexterity: pick(&p.dex_bonus, stats[STAT_DEX]),
             wit: pick(&p.wit_bonus, stats[STAT_WIT]),
+        }
+    }
+
+    pub fn armor_type_of(&self, slots: &[i32]) -> i32 {
+        use aden_script::itemdata::{SLOT_CHEST, SLOT_LEGS, SLOT_ONE_PIECE};
+        let item = |slot: usize| slots.get(slot).and_then(|id| self.items.of_type(*id));
+        let Some(chest) = item(SLOT_CHEST) else {
+            return 0;
+        };
+        if chest.slot_bits & (1 << SLOT_ONE_PIECE) != 0
+            || item(SLOT_LEGS).is_some_and(|legs| legs.armor_type == chest.armor_type)
+        {
+            chest.armor_type
+        } else {
+            0
         }
     }
 
@@ -355,49 +544,89 @@ impl Creation {
         out
     }
 
-    pub fn org_of(&self, class_id: i32, sex: i32, slots: &[i32]) -> OrgParam {
+    fn org_of(&self, class_id: i32, sex: i32, slots: &[i32; 16], enchants: &[i32; 16]) -> OrgParam {
+        use aden_game::stats::{enchant_attack, enchant_defence};
+        use aden_script::itemdata::*;
         let base = self
-            .of_class(class_id)
+            .player_template(class_id)
             .map(|k| k.combat[usize::from(sex != 0)])
             .unwrap_or_default();
         let mut org = OrgParam {
             base_p_attack: base.physical_attack,
             base_m_attack: base.magic_attack,
-            p_defend: base.defend,
-            m_defend: base.magic_defend,
+            p_defend: base.defend.iter().sum(),
+            m_defend: base.magic_defend.iter().sum(),
             p_critical: f64::from(base.critical),
             attack_speed: base.attack_speed,
             ..OrgParam::default()
         };
-        let mut weapon = None;
-        for item_type in slots {
-            if *item_type <= 0 {
-                continue;
-            }
-            let Some(item) = self.items.of_type(*item_type) else {
+        let armour_slots = [
+            SLOT_CHEST,
+            SLOT_LEGS,
+            SLOT_HEAD,
+            SLOT_FEET,
+            SLOT_GLOVES,
+            SLOT_UNDERWEAR,
+            SLOT_BACK,
+        ];
+        let jewel_slots = [
+            SLOT_RIGHT_EAR,
+            SLOT_LEFT_EAR,
+            SLOT_RIGHT_FINGER,
+            SLOT_LEFT_FINGER,
+            SLOT_NECK,
+        ];
+        for (slot, &id) in slots.iter().enumerate() {
+            let Some(item) = self.items.of_type(id) else {
                 continue;
             };
+            let enchant = enchants[slot];
+            let defence_bonus = enchant_defence(item.crystal_type, enchant);
             match item.kind {
-                IT_WEAPON if weapon.is_none() => weapon = Some(item),
-                IT_ARMOR | IT_ACCESSARY => {
-                    org.p_defend += item.physical_defense as i32;
-                    org.m_defend += item.magical_defense as i32;
+                IT_WEAPON
+                    if slot == SLOT_RIGHT_HAND
+                        || slot == SLOT_BOTH_HAND && slots[SLOT_RIGHT_HAND] <= 0 =>
+                {
+                    let (physical, magical) = enchant_attack(&item, enchant);
+                    org.p_attack = (item.physical_damage as i32).saturating_add(physical);
+                    org.m_attack = (item.magical_damage as i32).saturating_add(magical);
+                    org.attack_speed = item.attack_speed;
+                    org.p_critical = f64::from(item.critical);
+                }
+                IT_ARMOR => {
+                    if let Some(index) = armour_slots.iter().position(|&s| s == slot) {
+                        org.p_defend -= base.defend[index];
+                    }
+                    if slot == SLOT_CHEST
+                        && item.slot_bits & (1 << SLOT_ONE_PIECE) != 0
+                        && slots[SLOT_LEGS] <= 0
+                    {
+                        org.p_defend -= base.defend[1];
+                    }
+                    if item.physical_defense as i32 != 0 {
+                        org.p_defend = org.p_defend.saturating_add(
+                            (item.physical_defense as i32).saturating_add(defence_bonus),
+                        );
+                    }
+                    if slot == SLOT_LEFT_HAND {
+                        org.shield_defend =
+                            f64::from(item.shield_defense) + f64::from(defence_bonus);
+                        org.shield_rate = f64::from(item.shield_defense_rate);
+                    }
+                }
+                IT_ACCESSARY => {
+                    if let Some(index) = jewel_slots.iter().position(|&s| s == slot) {
+                        org.m_defend -= base.magic_defend[index];
+                    }
+                    org.m_defend = org.m_defend.saturating_add(
+                        (item.magical_defense as i32).saturating_add(defence_bonus),
+                    );
                 }
                 _ => {}
             }
         }
-        // O fallback para o base quando a arma da zero fica em Attributes::compute,
-        // igual ao binario: ValidateOrgPAttack e ValidateOrgMAttack gravam o valor da
-        // arma e so trocam por base_* se o resultado for zero.
-        if let Some(item) = weapon {
-            org.p_attack = item.physical_damage as i32;
-            org.m_attack = item.magical_damage as i32;
-            org.attack_speed = item.attack_speed;
-            org.p_critical = f64::from(item.critical);
-        }
         org
     }
-
 
     pub fn html(&self, page: &str) -> Option<String> {
         let name = page.trim();
@@ -415,17 +644,18 @@ impl Creation {
         }
     }
 
-    pub fn greeting_of(&self, npc_name: &str) -> Option<String> {
+    pub fn greeting_of(&self, npc_name: &str, definition: usize) -> Option<String> {
         let npc = self.npcs.get(npc_name)?;
-        let page = self.ai.greeting(&npc.ai_class, &npc.ai_params)?;
-        let path = self.html_dir.join(&page);
-        match aden_script::text::read_utf16(&path) {
-            Ok(text) => Some(text.trim_start_matches('\u{feff}').to_owned()),
-            Err(e) => {
-                log::warn!("{npc_name}: {} nao abriu: {e}", path.display());
-                None
-            }
-        }
+        let (class, values) = self.spawns.ai_for(definition, npc);
+        let strings = values
+            .iter()
+            .filter_map(|(name, value)| match value {
+                nasc::Value::Text(text) => Some((name.clone(), text.clone())),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        let page = self.ai.greeting(class, &strings)?;
+        self.html(&page)
     }
 
     pub fn attributes_of(
@@ -434,12 +664,13 @@ impl Creation {
         sex: i32,
         level: i32,
         stats: &[i32; STATS],
-        slots: &[i32],
+        slots: &[i32; 16],
+        enchants: &[i32; 16],
     ) -> Attributes {
         Attributes {
             level,
             stats: *stats,
-            org: self.org_of(class_id, sex, slots),
+            org: self.org_of(class_id, sex, slots, enchants),
             bonus: self.bonus_of(level, stats),
             equipment: self.equipped_of(slots),
             ..Attributes::default()
@@ -495,8 +726,67 @@ fn class_name_table(script_dir: &Path) -> Result<std::collections::HashMap<Strin
 }
 
 impl Creation {
-    /// `attribute = attr_wind` no skilldata vira o id 11 pelo manual_pch. `attr_none` e
-    /// qualquer nome ausente caem em ATTRIBUTE_NONE, que o dano trata como neutro.
+    fn npc_passive_effects<'a>(
+        &'a self,
+        npc: &'a aden_script::npcdata::Npc,
+    ) -> impl Iterator<Item = &'a aden_script::skilldata::Effect> {
+        npc.skill_list
+            .iter()
+            .filter_map(|name| self.skills.of_name(name))
+            .filter(|skill| skill.operate_type == "P")
+            .flat_map(|skill| &skill.effects)
+    }
+
+    pub(crate) fn npc_elements(&self, npc: &aden_script::npcdata::Npc) -> ElementalAttributes {
+        self.elements(&npc.base_attack_type, self.npc_passive_effects(npc))
+    }
+
+    pub(crate) fn elements<'a>(
+        &self,
+        weapon_type: &str,
+        effects: impl Iterator<Item = &'a aden_script::skilldata::Effect>,
+    ) -> ElementalAttributes {
+        let weapon = match weapon_type {
+            "sword" => 1,
+            "blunt" => 2,
+            "dagger" => 3,
+            "pole" => 4,
+            "fist" => 5,
+            "bow" => 6,
+            "etc" => 7,
+            "dual" => 27,
+            "dualfist" => 28,
+            _ => 0,
+        };
+        let mut attributes = ElementalAttributes {
+            weapon,
+            attack: Vec::new(),
+            defence: [1.0; aden_game::magic::ATTRIBUTE_TABLE_LEN],
+        };
+        for effect in effects {
+            match effect.name.as_str() {
+                "p_defence_attribute" => {
+                    let index = self.attribute_id(effect.scope());
+                    if index > 0
+                        && let Some(value) = attributes.defence.get_mut(index as usize)
+                        && let Some(percent) = effect.number(1)
+                    {
+                        *value *= (100.0 + percent) / 100.0;
+                    }
+                }
+                "p_attack_attribute" => {
+                    let index = self.attribute_id(effect.scope());
+                    if index >= 8 && !attributes.attack.contains(&index) {
+                        attributes.attack.push(index);
+                    }
+                }
+                _ => {}
+            }
+        }
+        attributes.attack.sort_unstable();
+        attributes
+    }
+
     pub fn attribute_id(&self, name: &str) -> i32 {
         self.names
             .get(name)

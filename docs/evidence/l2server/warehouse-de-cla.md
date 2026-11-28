@@ -1,0 +1,21 @@
+# Depósito de clã
+
+No HTML de Norman há quatro ações independentes. As ações de clã são `deposit_pledge` e `withdraw_pledge`. No L2Server, as comparações ficam em 0x896c61 e 0x896efd. O NPC tem de ser o alvo próximo de quem abriu a página. Na ausência de CPledge, as duas ações emitem SystemMessage 709. O nível mínimo é 1 e a negativa é 710 (0x896e46, 0x8970e5).
+
+## Associação e privilégios
+
+`CDB::RequestLoadPledge(unsigned int)` em 0x51f450 envia o opcode 0x15 com o ID do clã. O CacheD chama `SendReplyToLoadPledge` (0x494aa0). Sua resposta 0x15 começa com `SddSd`: nome do clã, ID, ID e nome do líder e contagem de membros. Cada membro ocupa `dSdddd`: ID, nome, nível, classe, sexo e raça. O final contém os 19 dwords gravados no assemble que antecede 0x49506f. O nível está na posição 15, o emblema na posição 19. Os primeiros 18 campos também podem ser confrontados com CPledge::SendReplyToLoadPledge do C1. A procedure original lin_LoadPledgeMember limita a 40 personagens com conta positiva.
+
+`CWareHouseWithdraw::SendListEx` em 0x8a94dc testa o tipo 2. O líder pode consultar o depósito. Um membro precisa do bit 2 no primeiro byte dos poderes do personagem, em +0x8e8. Se faltar o bit, a mensagem é 794. A retirada em `CWareHouseWithdraw::RequestEx` exige o byte de líder em +0x320 e devolve a mensagem 236 aos demais (0x8abea8). O sinalizador de visualização e a condição de líder têm efeitos distintos. O CacheD transmite esses privilégios no campo 83 da seleção, em `Cached.exe` 0x473b80: são os 32 bytes de user_data.power_flag. A prova do emissor e do leitor está em docs/evidence/cached/load-selected-character.md.
+
+## Pedidos e respostas
+
+O depósito usa o menu comum. `deposit_pledge` chama a virtual +0x80 em 0x896ee3, que aponta para 0x8a9b50 na tabela 0xa9b3b8. A chamada de envio em 0x8aa5a8 produz `0x41 h=2 d=adena h=quantidade` e as linhas de 32 bytes que terminam no ID do banco. O pedido do cliente é 0x31. A operação passa pela virtual +0x98, em 0x8a6e8c. `CDB` em 0x52c060 emite 0xa6, seguido de seis dwords: tipo 2, ID do clã, ID do personagem, ID do jogador no mundo, limite 200 e quantidade de linhas incluindo a taxa. Cada linha traz ID do banco, tipo do item, quantidade, encantamento, dano e tipo de consumo. A última é a adena da taxa: 30 por linha de depósito, valor positivo (0x8a66cb).
+
+Na consulta, `withdraw_pledge` chama a virtual +0x88 em 0x897193. A ida ao CacheD é 0xa4 com tipo, clã, personagem, jogador no mundo e contexto em 0x52bca0. A resposta 0x94 traz tipo, clã, jogador no mundo, contexto, número de registros e os oito dwords de cada item. A lista vazia gera 282. O executável fornecido tem uma peculiaridade na lista de retirada: a chamada 0x564077 aponta para o literal ASCII `hcdhb` (0x9d60c8). O primeiro short é 0x42, o byte seguinte é 3 para o tipo de armazém 2. O início do pacote efetivamente emitido é `42 00 03`. É diferente do cabeçalho do menu pessoal. O cliente 656 ainda precisa ser observado com essa janela aberta.
+
+Ao confirmar a retirada, 0x32 utiliza o ID de banco. `CDB` em 0x52be60 envia 0xa5 com sete dwords antes das linhas: tipo, clã, personagem, jogador no mundo, capacidade de inventário, classe do NPC e número de linhas. As linhas têm seis dwords. Para a retirada, encantamento e dano viajam zerados no pedido (0x8ac37a). O CacheD recupera do item os valores persistidos.
+
+As respostas 0x95 e 0x96 são `tipo, clã, jogador no mundo, resultado, contagem`, seguidas por registros de oito dwords. A forma curta de erro de 0x95 termina em resultado. Sucesso é zero. Na falha de depósito por lotação, o resultado 2 gera mensagem 130 e 0x43 com -1 (0x564e1d). Cada registro carrega a quantidade movida. O L2Server abate os itens entregues e a taxa, ou soma a retirada ao item correspondente.
+
+A transação PostgreSQL bloqueia o personagem e o clã. Confere novamente associação, nível, líder, titularidade e quantidades, soma ou divide pilhas, debita a taxa e confirma o lote todo. No banco, o inventário tem warehouse 0 e char_id do personagem, o depósito tem warehouse 2 e char_id do clã. O teste do L2Server abre a janela com dois jogadores e distingue o acesso do membro do acesso do líder. O teste PostgreSQL cobre também falha de taxa com rollback e leitura do depósito depois de reiniciar o CacheD.

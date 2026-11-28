@@ -1,4 +1,5 @@
 [net]
+npc_bind = "127.0.0.1:2008"
 bind = "0.0.0.0:2010"
 packet_size_offset = 3
 

@@ -1,0 +1,13 @@
+# As classes do nucleo de jogo, em lote. Gera uma vez: o binario nao muda.
+# CCreature  atributos, nivel, combate, regen
+# CInventory item, peso, limite de slot
+# CItem      encantamento, spawn, drop
+# CSkillEffect_* os 180 efeitos de skill (Instant, Pump, CheckPumpCondition)
+# User       comportamento do jogador
+# CDB        a camada de persistencia inteira
+regex ^CCreature::
+regex ^CInventory::
+regex ^CItem::
+regex ^CSkillEffect_
+regex ^User::
+regex ^CDB::

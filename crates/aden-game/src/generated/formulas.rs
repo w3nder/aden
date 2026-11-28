@@ -15,28 +15,65 @@
 
 // ================= atributos 0x4dc000..0x4f0000
 // 0x4dbf60 escreve campo_4f8
-pub fn campo_4f8_at_4dbf60(men_bonus: f64, level_bonus: f64, campo_4e0: f64, campo_718: f64, campo_720: f64, campo_b90: f64) -> f64 {
+pub fn campo_4f8_at_4dbf60(
+    men_bonus: f64,
+    level_bonus: f64,
+    campo_4e0: f64,
+    campo_718: f64,
+    campo_720: f64,
+    campo_b90: f64,
+) -> f64 {
     (((men_bonus * (level_bonus * campo_4e0)) * campo_718) + campo_720) * campo_b90
 }
 // 0x4dc130 escreve p_critical
-pub fn p_critical_at_4dc130(dex_bonus: f64, org_p_critical: f64, campo_760: f64, campo_768: f64) -> f64 {
+pub fn p_critical_at_4dc130(
+    dex_bonus: f64,
+    org_p_critical: f64,
+    campo_760: f64,
+    campo_768: f64,
+) -> f64 {
     // 2 desvio(s) nao resolvido(s): o tronco reto sozinho nao e a formula completa
     ((dex_bonus * org_p_critical) * campo_760) + campo_768
 }
 // 0x4dcc20 escreve p_attack
-pub fn p_attack_at_4dcc20(level_bonus: f64, str_bonus: f64, org_p_attack: f64, campo_6c8: f64, campo_6d0: f64) -> f64 {
+pub fn p_attack_at_4dcc20(
+    level_bonus: f64,
+    str_bonus: f64,
+    org_p_attack: f64,
+    campo_6c8: f64,
+    campo_6d0: f64,
+) -> f64 {
     ((level_bonus * (str_bonus * org_p_attack)) * campo_6c8) + campo_6d0
 }
 // 0x4dcdb0 escreve p_defend
-pub fn p_defend_at_4dcdb0(level_bonus: f64, org_p_defend: f64, campo_6a0: f64, campo_6d8: f64, campo_6e0: f64) -> f64 {
+pub fn p_defend_at_4dcdb0(
+    level_bonus: f64,
+    org_p_defend: f64,
+    campo_6a0: f64,
+    campo_6d8: f64,
+    campo_6e0: f64,
+) -> f64 {
     ((level_bonus * (org_p_defend + campo_6a0)) * campo_6d8) + campo_6e0
 }
 // 0x4dcf20 escreve m_defend
-pub fn m_defend_at_4dcf20(level_bonus: f64, men_bonus: f64, org_m_defend: f64, campo_6a8: f64, campo_6f8: f64, campo_700: f64) -> f64 {
+pub fn m_defend_at_4dcf20(
+    level_bonus: f64,
+    men_bonus: f64,
+    org_m_defend: f64,
+    campo_6a8: f64,
+    campo_6f8: f64,
+    campo_700: f64,
+) -> f64 {
     ((level_bonus * (men_bonus * (org_m_defend + campo_6a8))) * campo_6f8) + campo_700
 }
 // 0x4dd0a0 escreve attack_speed
-pub fn attack_speed_at_4dd0a0(dex_bonus: f64, org_attack_speed: f64, campo_738: f64, campo_820: f64, campo_828: f64) -> f64 {
+pub fn attack_speed_at_4dd0a0(
+    dex_bonus: f64,
+    org_attack_speed: f64,
+    campo_738: f64,
+    campo_820: f64,
+    campo_828: f64,
+) -> f64 {
     // 5 desvio(s) nao resolvido(s): o tronco reto sozinho nao e a formula completa
     (((dex_bonus * org_attack_speed) * campo_738) * campo_820) + campo_828
 }
@@ -55,7 +92,14 @@ pub fn p_use_speed_at_4dd290(dex_bonus: f64, org_attack_speed: f64, campo_738: f
     (dex_bonus * (org_attack_speed / 333.0)) * campo_738
 }
 // 0x4e3c20 escreve p_hit
-pub fn p_hit_at_4e3c20(call_4e3a90: f64, call_4e3900: f64, level: f64, dexterity: f64, campo_7a0: f64, campo_750: f64) -> f64 {
+pub fn p_hit_at_4e3c20(
+    call_4e3a90: f64,
+    call_4e3900: f64,
+    level: f64,
+    dexterity: f64,
+    campo_7a0: f64,
+    campo_750: f64,
+) -> f64 {
     ((call_4e3a90 + (call_4e3900 + (level + ((dexterity).sqrt() * 6.0)))) * campo_7a0) + campo_750
 }
 // 0x4e3c20 escreve p_hit
@@ -63,17 +107,43 @@ pub fn p_hit_at_4e3c20_2(campo_998: f64, p_hit: f64, campo_9a0: f64) -> f64 {
     (campo_998 * p_hit) + campo_9a0
 }
 // 0x4e41d0 escreve m_use_speed
-pub fn m_use_speed_at_4e41d0(wit_bonus: f64, call_4e3250: f64, campo_740: f64, campo_748: f64) -> f64 {
+pub fn m_use_speed_at_4e41d0(
+    wit_bonus: f64,
+    call_4e3250: f64,
+    campo_740: f64,
+    campo_748: f64,
+) -> f64 {
     ((wit_bonus * (1.0 / call_4e3250)) * campo_740) + campo_748
 }
 // 0x4e4340 escreve speed
-pub fn speed_at_4e4340(dex_bonus: f64, base_speed: f64, campo_6c0: f64, stat_574: f64, call_4e3250: f64, campo_728: f64, campo_b50: f64, campo_730: f64, campo_b80: f64) -> f64 {
+pub fn speed_at_4e4340(
+    dex_bonus: f64,
+    base_speed: f64,
+    campo_6c0: f64,
+    stat_574: f64,
+    call_4e3250: f64,
+    campo_728: f64,
+    campo_b50: f64,
+    campo_730: f64,
+    campo_b80: f64,
+) -> f64 {
     // 4 desvio(s) nao resolvido(s): o tronco reto sozinho nao e a formula completa
-    ((((((dex_bonus * (base_speed + campo_6c0)) * ((stat_574 * 0.5) + 1.0)) / call_4e3250) * campo_728) * campo_b50) + campo_730) * campo_b80
+    ((((((dex_bonus * (base_speed + campo_6c0)) * ((stat_574 * 0.5) + 1.0)) / call_4e3250)
+        * campo_728)
+        * campo_b50)
+        + campo_730)
+        * campo_b80
 }
 // 0x4e7cb0 escreve m_attack
-pub fn m_attack_at_4e7cb0(level_bonus: f64, int_bonus: f64, org_m_attack: f64, campo_6e8: f64, campo_6f0: f64) -> f64 {
-    ((level_bonus * (level_bonus * (int_bonus * (int_bonus * org_m_attack)))) * campo_6e8) + campo_6f0
+pub fn m_attack_at_4e7cb0(
+    level_bonus: f64,
+    int_bonus: f64,
+    org_m_attack: f64,
+    campo_6e8: f64,
+    campo_6f0: f64,
+) -> f64 {
+    ((level_bonus * (level_bonus * (int_bonus * (int_bonus * org_m_attack)))) * campo_6e8)
+        + campo_6f0
 }
 
 // ================= dano_e_skill 0x7a0000..0x7c0000
@@ -383,4 +453,3 @@ pub fn campo_990_at_7bfe90(campo_10: f64, campo_990: f64) -> f64 {
 pub fn campo_988_at_7bfe90(campo_10: f64, campo_988: f64) -> f64 {
     ((campo_10 + 100.0) / 100.0) * campo_988
 }
-

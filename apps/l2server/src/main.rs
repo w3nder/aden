@@ -1,8 +1,29 @@
 mod authlink;
+mod board;
+mod chat;
 mod client;
+mod command_channel;
 mod config;
 mod creation;
+mod destroy;
+mod equipment;
+mod friends;
+mod inventory;
 mod link;
+mod makers;
+mod npcdb;
+mod party;
+mod player_stats;
+mod pledge;
+mod privates;
+mod quest_items;
+mod rooms;
+mod shop;
+mod spoil;
+mod trade;
+mod trainer;
+mod visibility;
+mod warehouse;
 
 use aden_game::world::World;
 use authlink::Channel;
@@ -43,9 +64,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             class.item_types.len(),
             class.combat[0].physical_attack,
             class.combat[0].attack_speed,
-            class.combat[0].defend,
+            class.combat[0].defend.iter().sum::<i32>(),
             class.combat[0].magic_attack,
-            class.combat[0].magic_defend,
+            class.combat[0].magic_defend.iter().sum::<i32>(),
             class.combat[0].critical
         );
     }
@@ -85,7 +106,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         "cached",
         config.net.cached_addr.clone(),
         size_offset,
-        |_| log::info!("cached ready"),
+        |link| {
+            if let Some(channel) = CHANNEL.get() {
+                channel.reset_pledge_links();
+            }
+            link.send(vec![aden_proto::pledge::LOAD_ALL_ALLIANCES]);
+            link.send(vec![aden_proto::pledge::LOAD_WARS]);
+            if let Some(channel) = CHANNEL.get() {
+                channel.world.clear_abandoning_quests();
+            }
+            log::info!("cached ready");
+        },
         |payload| async move {
             if let Some(channel) = CHANNEL.get() {
                 channel.handle_cached(payload);
@@ -93,17 +124,54 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
     );
 
+    let npc_db_link = config.net.npc_cached_addr.clone().map(|addr| {
+        link::spawn_with_greeting(
+            "npc-cached",
+            addr,
+            3,
+            Some(aden_proto::npcdb::Request::Version(aden_proto::npcdb::REVISION).packet()),
+            |link| {
+                if let Some(channel) = CHANNEL.get() {
+                    channel.npc_database.replay(&link);
+                }
+            },
+            |payload| async move {
+                if let Some(channel) = CHANNEL.get() {
+                    channel.npc_database_reply(&payload);
+                }
+            },
+        )
+    });
+
     let channel = Arc::new(Channel {
+        npc_database: npcdb::Database::with_link(npc_db_link),
         world: Arc::clone(&world),
         auth,
         cached,
         max_players: config.game.max_players,
+        spoil_rate: f64::from(config.game.spoil_rate) / 100.0,
+        party_exp_rate: f64::from(config.game.party_exp_rate) / 100.0,
+        pickups: Default::default(),
         creation,
         name_charset_code: config.game.name_charset_code,
+        initial_inventories: Default::default(),
+        shops: Default::default(),
+        trainers: Default::default(),
+        pledges: Default::default(),
+        warehouses: Default::default(),
+        trades: Default::default(),
+        character_visits: Default::default(),
+        player_views: Default::default(),
+        friends: Default::default(),
+        rooms: Default::default(),
+        command_channels: Default::default(),
     });
     CHANNEL
         .set(Arc::clone(&channel))
         .map_err(|_| "channel already set")?;
+
+    let npc_world = Arc::clone(&channel);
+    tokio::spawn(async move { npc_world.start_all_makers().await });
 
     let heartbeat = Arc::clone(&channel);
     let every = Duration::from_secs(config.game.ping_every_secs);

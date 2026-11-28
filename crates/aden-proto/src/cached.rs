@@ -1,5 +1,47 @@
 use crate::gs::{Field, Fields, GsError, assemble};
 
+pub const DB_REQUEST_DX: u8 = 0xf8;
+pub const DB_REPLY_DX: u8 = 0xd7;
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct NewbieCheck {
+    pub actor: i32,
+    pub character: i32,
+    pub account: i32,
+    pub level: i32,
+    pub newbie: i32,
+}
+
+impl NewbieCheck {
+    pub fn packet(self, opcode: u8) -> Vec<u8> {
+        assemble(&[
+            Field::C(opcode),
+            Field::H(0),
+            Field::D(self.actor),
+            Field::D(self.character),
+            Field::D(self.account),
+            Field::D(self.level),
+            Field::D(self.newbie),
+        ])
+    }
+
+    pub fn read_dx(payload: &[u8]) -> Result<Option<Self>, GsError> {
+        let mut fields = Fields::after_opcode(payload);
+        if fields.h()? != 0 {
+            return Ok(None);
+        }
+        Ok(Some(Self {
+            actor: fields.d()?,
+            character: fields.d()?,
+            account: fields.d()?,
+            level: fields.d()?,
+            newbie: fields.d()?,
+        }))
+    }
+}
+
+pub const DB_CHARACTER_LOGIN: u8 = 0x16;
+pub const DB_CHARACTER_LOGOUT: u8 = 0x17;
 pub const DB_LOAD_CHARACTER: u8 = 0x01;
 pub const DB_CREATE_CHARACTER: u8 = 0x02;
 pub const DB_CREATE_INIT_ITEMS: u8 = 0x05;
@@ -26,6 +68,11 @@ pub const WAREHOUSE_INVENTORY: i32 = 0;
 pub const DB_CHANGE_ITEM_DATA: u8 = 0x31;
 pub const ITEM_CHANGE_SET: i32 = 2;
 pub const ITEM_CHANGE_DELETE: i32 = 3;
+pub const DB_MANIPULATE_ITEM: u8 = 0x1f;
+pub const DB_MANIPULATED_ITEM: u8 = 0x1a;
+pub const DB_MANAGE_MACRO: u8 = 0xe0;
+pub const DB_MACRO_LIST: u8 = 0xc5;
+pub const DB_SET_SHORTCUT: u8 = 0x10;
 pub const DB_SHORTCUT_REQUEST: u8 = 0x0f;
 pub const DB_SHORTCUT_INFO: u8 = 0x0e;
 pub const DB_SKILL_LIST: u8 = 0x1c;
@@ -82,6 +129,56 @@ pub fn request_load_items(char_id: i32, socket_id: i32) -> Vec<u8> {
         Field::D(char_id),
         Field::D(socket_id),
     ])
+}
+
+pub const DB_LOADED_QUESTS: u8 = 0x17;
+pub const DB_SAVE_QUESTS: u8 = 0x18;
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct QuestSlot {
+    pub id: i32,
+    pub state: i32,
+    pub extended_state: i32,
+    pub journal: i32,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct QuestData {
+    pub slots: [QuestSlot; 16],
+    pub flags: [u8; 32],
+}
+
+impl QuestData {
+    pub fn packet(&self, opcode: u8, id: i32) -> Vec<u8> {
+        let mut out = assemble(&[Field::C(opcode), Field::D(id)]);
+        for slot in self.slots {
+            for value in [slot.id, slot.state, slot.extended_state, slot.journal] {
+                out.extend_from_slice(&value.to_le_bytes());
+            }
+        }
+        out.extend_from_slice(&self.flags);
+        out
+    }
+
+    pub fn read(packet: &[u8]) -> Result<(i32, Self), GsError> {
+        let mut fields = Fields::after_opcode(packet);
+        let id = fields.d()?;
+        let mut data = Self::default();
+        for slot in &mut data.slots {
+            *slot = QuestSlot {
+                id: fields.d()?,
+                state: fields.d()?,
+                extended_state: fields.d()?,
+                journal: fields.d()?,
+            };
+        }
+        data.flags.copy_from_slice(fields.bytes(32)?);
+        Ok((id, data))
+    }
+
+    pub fn flag(&self, quest: i64) -> bool {
+        u8::try_from(quest).is_ok_and(|id| self.flags[usize::from(id / 8)] & (1 << (id % 8)) != 0)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -166,6 +263,48 @@ pub struct SkillRecord {
     pub to_end_time: i32,
 }
 
+pub fn request_acquire_skill(char_id: i32, skill_id: i32, level: i32, may_down: bool) -> Vec<u8> {
+    assemble(&[
+        Field::C(0x27),
+        Field::D(char_id),
+        Field::D(skill_id),
+        Field::D(level),
+        Field::D(i32::from(may_down)),
+    ])
+}
+
+pub fn request_delete_skill(char_id: i32, skill_id: i32) -> Vec<u8> {
+    assemble(&[Field::C(0x3a), Field::D(char_id), Field::D(skill_id)])
+}
+
+pub const MAX_SAVED_SKILL_REUSE: usize = 128;
+
+pub fn request_save_skill_reuse(char_id: i32, entries: &[(i32, i32)]) -> Vec<u8> {
+    let mut fields = vec![
+        Field::C(0x7b),
+        Field::D(char_id),
+        Field::D(entries.len() as i32),
+    ];
+    for &(skill_id, end_time) in entries {
+        fields.extend([Field::D(skill_id), Field::D(end_time)]);
+    }
+    assemble(&fields)
+}
+
+pub fn read_save_skill_reuse(payload: &[u8]) -> Result<(i32, Vec<(i32, i32)>), GsError> {
+    let mut fields = Fields::after_opcode(payload);
+    let char_id = fields.d()?;
+    let count = fields.d()?;
+    if !(0..=MAX_SAVED_SKILL_REUSE as i32).contains(&count) {
+        return Err(GsError::Eof);
+    }
+    let mut entries = Vec::with_capacity(count as usize);
+    for _ in 0..count {
+        entries.push((fields.d()?, fields.d()?));
+    }
+    Ok((char_id, entries))
+}
+
 pub fn request_load_skill(char_id: i32, socket_id: i32) -> Vec<u8> {
     assemble(&[
         Field::C(DB_LOAD_SKILL),
@@ -243,6 +382,52 @@ pub struct NewItem {
     pub wished: i32,
     pub warehouse: i32,
     pub creature_object_id: i32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DestroyItem {
+    pub char_id: i32,
+    pub db_id: i32,
+    pub object_id: i32,
+    pub consume_type: i32,
+    pub actor: i32,
+    pub count: i32,
+}
+
+impl DestroyItem {
+    pub fn packet(&self) -> Vec<u8> {
+        assemble(&[
+            Field::C(0x28),
+            Field::D(self.char_id),
+            Field::D(self.db_id),
+            Field::D(self.object_id),
+            Field::D(self.consume_type),
+            Field::D(self.actor),
+            Field::D(self.count),
+        ])
+    }
+
+    pub fn read(payload: &[u8]) -> Result<Self, GsError> {
+        let mut f = Fields::after_opcode(payload);
+        Ok(Self {
+            char_id: f.d()?,
+            db_id: f.d()?,
+            object_id: f.d()?,
+            consume_type: f.d()?,
+            actor: f.d()?,
+            count: f.d()?,
+        })
+    }
+}
+
+pub fn request_delete_pet(actor: i32, char_id: i32, collar: i32, reason: i32) -> Vec<u8> {
+    assemble(&[
+        Field::C(0x88),
+        Field::D(actor),
+        Field::D(char_id),
+        Field::D(collar),
+        Field::D(reason),
+    ])
 }
 
 pub fn request_create_item(r: &NewItem) -> Vec<u8> {
@@ -357,6 +542,7 @@ pub const USE_ITEM_FAILED: i32 = -1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ShortcutRecord {
+    pub category: i32,
     pub slot: i32,
     pub kind: i32,
     pub id: i32,
@@ -365,16 +551,44 @@ pub struct ShortcutRecord {
 pub fn request_shortcut_info(char_id: i32, socket_id: i32, subjob_id: i32) -> Vec<u8> {
     assemble(&[
         Field::C(DB_SHORTCUT_REQUEST),
-        Field::D(char_id),
         Field::D(socket_id),
+        Field::D(char_id),
         Field::D(subjob_id),
     ])
 }
 
+pub fn request_set_shortcut(char_id: i32, subjob_id: i32, shortcut: ShortcutRecord) -> Vec<u8> {
+    assemble(&[
+        Field::C(DB_SET_SHORTCUT),
+        Field::D(char_id),
+        Field::D(subjob_id),
+        Field::D(shortcut.slot),
+        Field::D(shortcut.kind),
+        Field::D(shortcut.id),
+        Field::D(shortcut.category),
+        Field::Wide(""),
+    ])
+}
+
+pub fn read_set_shortcut(payload: &[u8]) -> Result<(i32, i32, ShortcutRecord, String), GsError> {
+    let mut fields = Fields::after_opcode(payload);
+    Ok((
+        fields.d()?,
+        fields.d()?,
+        ShortcutRecord {
+            slot: fields.d()?,
+            kind: fields.d()?,
+            id: fields.d()?,
+            category: fields.d()?,
+        },
+        fields.wide()?,
+    ))
+}
+
 pub fn shortcut_info(socket_id: i32, shortcuts: &[ShortcutRecord]) -> Vec<u8> {
-    let mut block = Vec::with_capacity(shortcuts.len() * 12);
+    let mut block = Vec::with_capacity(shortcuts.len() * 16);
     for s in shortcuts {
-        for value in [s.slot, s.kind, s.id] {
+        for value in [s.slot, s.kind, s.id, s.category] {
             block.extend_from_slice(&value.to_le_bytes());
         }
     }
@@ -396,7 +610,7 @@ pub fn read_shortcut_info(payload: &[u8]) -> Result<LoadedShortcuts, GsError> {
     let mut f = Fields::after_opcode(payload);
     let socket_id = f.d()?;
     let count = f.d()?;
-    if count < 0 {
+    if count < 0 || count as usize > f.remaining() / 16 {
         return Err(GsError::Eof);
     }
     let mut shortcuts = Vec::with_capacity(count as usize);
@@ -405,6 +619,7 @@ pub fn read_shortcut_info(payload: &[u8]) -> Result<LoadedShortcuts, GsError> {
             slot: f.d()?,
             kind: f.d()?,
             id: f.d()?,
+            category: f.d()?,
         });
     }
     Ok(LoadedShortcuts {
@@ -473,11 +688,73 @@ pub struct LoadedCharacter {
     pub face: i32,
     pub max_hp: f64,
     pub max_mp: f64,
+    pub cp: f64,
+    pub max_cp: f64,
+    pub subjob_id: i32,
     pub subjob_classes: [i32; 4],
+    pub nickname: String,
+    pub sociality: i32,
+    pub used_sulffrage: i32,
+    pub sociality_checked: [u16; 8],
+    pub name_color: i32,
+    pub pledge_power: [u8; 32],
+    pub pledge_dismiss: i32,
+    pub pledge_ousted: i32,
+    pub pledge_withdraw: i32,
 }
 
 pub fn read_loaded_character(block: &[u8]) -> Result<LoadedCharacter, GsError> {
+    Ok(parse_loaded_character(block)?.0)
+}
+
+pub fn change_character_pledge(block: &mut [u8], before: i32, after: i32) -> bool {
     let mut f = Fields::whole(block);
+    if f.wide().is_err() || f.d().is_err() || f.wide().is_err() || f.d().is_err() {
+        return false;
+    }
+    let offset = block.len() - f.remaining();
+    if f.d().ok() != Some(before) {
+        return false;
+    }
+    block[offset..offset + 4].copy_from_slice(&after.to_le_bytes());
+    if let Some(flags) = loaded_pledge_power_mut(block) {
+        flags.fill(0);
+    }
+    true
+}
+
+pub fn loaded_pledge_power_mut(block: &mut [u8]) -> Option<&mut [u8]> {
+    let offset = parse_loaded_character(block).ok()?.1.power?;
+    block.get_mut(offset..offset + 32)
+}
+
+#[derive(Default)]
+struct LoadedLayout {
+    title: Option<std::ops::Range<usize>>,
+    penalties: Option<usize>,
+    power: Option<usize>,
+}
+
+pub fn leave_character_pledge(block: &mut Vec<u8>, before: i32, ousted: bool, now: i32) -> bool {
+    let Ok((c, layout)) = parse_loaded_character(block) else {
+        return false;
+    };
+    if c.pledge_id != before || !change_character_pledge(block, before, 0) {
+        return false;
+    }
+    if let Some(start) = layout.penalties {
+        let offset = start + if ousted { 0 } else { 4 };
+        block[offset..offset + 4].copy_from_slice(&now.to_le_bytes());
+    }
+    if let Some(title) = layout.title {
+        block.drain(title);
+    }
+    true
+}
+
+fn parse_loaded_character(block: &[u8]) -> Result<(LoadedCharacter, LoadedLayout), GsError> {
+    let mut f = Fields::whole(block);
+    let mut layout = LoadedLayout::default();
     let mut out = LoadedCharacter {
         char_name: f.wide()?,
         char_id: f.d()?,
@@ -502,6 +779,8 @@ pub fn read_loaded_character(block: &[u8]) -> Result<LoadedCharacter, GsError> {
         pk: f.d()?,
         duel: f.d()?,
         pkpardon: f.d()?,
+        subjob_classes: [NO_SUBJOB_CLASS; 4],
+        name_color: 0x00ff_ffff,
         ..LoadedCharacter::default()
     };
     for slot in out.equip.iter_mut() {
@@ -515,13 +794,36 @@ pub fn read_loaded_character(block: &[u8]) -> Result<LoadedCharacter, GsError> {
     out.face = f.d()?;
     out.max_hp = f.f()?;
     out.max_mp = f.f()?;
-    Ok(out)
+    if f.remaining() != 0 {
+        let title_start = block.len() - f.remaining();
+        out.nickname = f.wide()?;
+        layout.title = Some(title_start..block.len() - f.remaining() - 2);
+        out.subjob_id = f.d()?;
+        f.bytes(6 * 4)?;
+        let social = crate::sociality::Record::read(&mut f)?;
+        out.sociality = social.received;
+        out.used_sulffrage = social.used;
+        out.sociality_checked = social.checked;
+        out.pledge_dismiss = f.d()?;
+        f.bytes(2 * 4)?;
+        layout.penalties = Some(block.len() - f.remaining());
+        out.pledge_ousted = f.d()?;
+        out.pledge_withdraw = f.d()?;
+        f.bytes(3 * 4)?;
+        out.cp = f.f()?;
+        out.max_cp = f.f()?;
+    }
+    if f.remaining() != 0 {
+        out.name_color = f.d()?;
+        layout.power = Some(block.len() - f.remaining());
+        out.pledge_power.copy_from_slice(f.bytes(32)?);
+        for class in &mut out.subjob_classes {
+            *class = f.d()?;
+        }
+    }
+    Ok((out, layout))
 }
 
-/// O schema usa -1 como "sem subclasse" em subjob0..3_class, e a resposta oficial do
-/// CacheD carrega as subclasses mais adiante num trecho que eu ainda nao decodifiquei
-/// ('S' + 9d + bloco + 8d + 2f + d depois de max_mp). Enquanto isso, o valor neutro e
-/// -1 e nao zero: gravar zero apagaria o sentinela de quem tivesse subclasse.
 pub const NO_SUBJOB_CLASS: i32 = -1;
 
 pub struct NewCharacter<'a> {
@@ -643,6 +945,45 @@ pub fn request_restore_char(char_id: i32) -> Vec<u8> {
     assemble(&[Field::C(DB_RESTORE_CHARACTER), Field::D(char_id)])
 }
 
+pub fn request_save_death_exp(char_id: i32, exp: i32) -> Vec<u8> {
+    assemble(&[Field::C(0x73), Field::D(char_id), Field::D(exp)])
+}
+
+pub fn request_character_login(char_id: i32, ip: [u8; 4]) -> Vec<u8> {
+    assemble(&[
+        Field::C(DB_CHARACTER_LOGIN),
+        Field::D(char_id),
+        Field::D(i32::from(ip[0])),
+        Field::D(i32::from(ip[1])),
+        Field::D(i32::from(ip[2])),
+        Field::D(i32::from(ip[3])),
+    ])
+}
+
+pub fn request_character_logout(
+    char_id: i32,
+    use_time: i32,
+    play_time: i32,
+    local_time: [u16; 8],
+    ip: [u8; 4],
+) -> Vec<u8> {
+    let mut stamp = [0; WEEK_TIME_STAMP_LEN];
+    for (word, bytes) in local_time.into_iter().zip(stamp.chunks_exact_mut(2)) {
+        bytes.copy_from_slice(&word.to_le_bytes());
+    }
+    assemble(&[
+        Field::C(DB_CHARACTER_LOGOUT),
+        Field::D(char_id),
+        Field::D(use_time),
+        Field::D(play_time),
+        Field::Bytes(&stamp),
+        Field::D(i32::from(ip[0])),
+        Field::D(i32::from(ip[1])),
+        Field::D(i32::from(ip[2])),
+        Field::D(i32::from(ip[3])),
+    ])
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CharacterList<'a> {
     pub socket_id: i32,
@@ -693,6 +1034,45 @@ pub fn read_character_list(payload: &[u8]) -> Result<CharacterList<'_>, GsError>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn saved_skill_reuse_uses_skill_id_and_absolute_seconds() {
+        let bytes = request_save_skill_reuse(17, &[(9, 256), (8, 257)]);
+        assert_eq!(
+            bytes,
+            [
+                0x7b, 17, 0, 0, 0, 2, 0, 0, 0, 9, 0, 0, 0, 0, 1, 0, 0, 8, 0, 0, 0, 1, 1, 0, 0
+            ]
+        );
+        assert_eq!(
+            read_save_skill_reuse(&bytes).unwrap(),
+            (17, vec![(9, 256), (8, 257)])
+        );
+        assert!(read_save_skill_reuse(&bytes[..bytes.len() - 1]).is_err());
+    }
+
+    #[test]
+    fn character_lifecycle_requests_match_the_official_layouts() {
+        assert_eq!(
+            request_character_login(7, [127, 0, 0, 1]),
+            [
+                0x16, 7, 0, 0, 0, 127, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0
+            ]
+        );
+        assert_eq!(
+            request_character_logout(
+                7,
+                15,
+                28,
+                [2026, 11, 4, 26, 10, 20, 30, 256],
+                [127, 0, 0, 1]
+            ),
+            [
+                0x17, 7, 0, 0, 0, 15, 0, 0, 0, 28, 0, 0, 0, 0xea, 0x07, 11, 0, 4, 0, 26, 0, 10, 0,
+                20, 0, 30, 0, 0, 1, 127, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0,
+            ]
+        );
+    }
 
     #[test]
     fn the_request_matches_the_official_three_field_format() {

@@ -32,7 +32,10 @@ pub struct Modifier {
 
 impl Default for Modifier {
     fn default() -> Self {
-        Self { per: 1.0, diff: 0.0 }
+        Self {
+            per: 1.0,
+            diff: 0.0,
+        }
     }
 }
 
@@ -63,6 +66,8 @@ impl Default for Bonus {
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct OrgParam {
+    pub shield_defend: f64,
+    pub shield_rate: f64,
     pub p_attack: i32,
     pub p_defend: i32,
     pub m_attack: i32,
@@ -73,8 +78,19 @@ pub struct OrgParam {
     pub base_m_attack: i32,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct MeleeModifiers {
+    pub critical_damage: Modifier,
+    pub critical_damage_position: [Modifier; 3],
+    pub critical_rate_position: [Modifier; 3],
+    pub shield_defence: Modifier,
+    pub shield_rate: Modifier,
+    pub shield_all_angles: bool,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Modifiers {
+    pub melee: MeleeModifiers,
     pub p_attack: Modifier,
     pub p_defend: Modifier,
     pub m_attack: Modifier,
@@ -91,6 +107,17 @@ pub struct Modifiers {
     pub p_critical: Modifier,
     pub p_use_speed_factor: f64,
     pub m_use_speed: Modifier,
+    pub reuse_delay: [Modifier; 3],
+    pub heal_effect: Modifier,
+    pub speed: Modifier,
+    pub max_hp: Modifier,
+    pub max_mp: Modifier,
+    pub max_cp: Modifier,
+    pub hp_regen: Modifier,
+    pub mp_regen: Modifier,
+    pub hp_regen_by_mode: [Modifier; 4],
+    pub mp_regen_by_mode: [Modifier; 4],
+    pub mp_cost: [Modifier; 3],
     /// Par 0x770 / 0x778 do CCreature, que CSkillEffect_p_magic_critical_rate::Pump
     /// (0x7c58e0) empurra. Entra na chance de critico magico de
     /// CSkillEffect_i_m_attack::Instant em 0x7a904e.
@@ -100,6 +127,7 @@ pub struct Modifiers {
 impl Default for Modifiers {
     fn default() -> Self {
         Self {
+            melee: MeleeModifiers::default(),
             p_attack: Modifier::default(),
             p_defend: Modifier::default(),
             m_attack: Modifier::default(),
@@ -116,6 +144,17 @@ impl Default for Modifiers {
             p_critical: Modifier::default(),
             p_use_speed_factor: 1.0,
             m_use_speed: Modifier::default(),
+            reuse_delay: [Modifier::default(); 3],
+            heal_effect: Modifier::default(),
+            speed: Modifier::default(),
+            max_hp: Modifier::default(),
+            max_mp: Modifier::default(),
+            max_cp: Modifier::default(),
+            hp_regen: Modifier::default(),
+            mp_regen: Modifier::default(),
+            hp_regen_by_mode: [Modifier::default(); 4],
+            mp_regen_by_mode: [Modifier::default(); 4],
+            mp_cost: [Modifier::default(); 3],
             m_critical_rate: Modifier::default(),
         }
     }
@@ -131,6 +170,10 @@ pub struct Equipped {
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Stats {
+    pub shield_defend: f64,
+    pub shield_rate: f64,
+    pub melee: MeleeModifiers,
+    pub dexterity_bonus: f64,
     pub p_attack: f64,
     pub p_defend: f64,
     pub m_attack: f64,
@@ -141,7 +184,40 @@ pub struct Stats {
     pub p_critical: f64,
     pub p_use_speed: f64,
     pub m_use_speed: f64,
+    pub reuse_delay: [Modifier; 3],
+    pub mp_cost: [Modifier; 3],
     pub m_critical_rate: Modifier,
+}
+
+pub fn enchant_defence(grade: i32, enchant: i32) -> i32 {
+    if !(1..=5).contains(&grade) {
+        return 0;
+    }
+    enchant
+        .clamp(0, 3)
+        .saturating_add(enchant.saturating_sub(3).max(0).saturating_mul(3))
+}
+
+pub fn enchant_attack(item: &aden_script::itemdata::Item, enchant: i32) -> (i32, i32) {
+    use aden_script::itemdata::*;
+    let Ok(grade @ 0..=5) = usize::try_from(item.crystal_type) else {
+        return (0, 0);
+    };
+    let physical = match item.weapon_type {
+        WEAPON_BOW => [0, 4, 6, 6, 8, 10],
+        WEAPON_DUAL | WEAPON_DUALFIST => [0, 2, 4, 4, 5, 6],
+        WEAPON_SWORD | WEAPON_BLUNT if item.slot_bits & (1 << SLOT_BOTH_HAND) != 0 => {
+            [0, 2, 4, 4, 5, 6]
+        }
+        _ => [0, 2, 3, 3, 4, 5],
+    };
+    let steps = enchant
+        .clamp(0, 3)
+        .saturating_add(enchant.saturating_sub(3).max(0).saturating_mul(2));
+    (
+        steps.saturating_mul(physical[grade]),
+        steps.saturating_mul([0, 2, 3, 3, 3, 4][grade]),
+    )
 }
 
 pub fn p_attack(bonus: &Bonus, org: i32, modifier: Modifier) -> f64 {
@@ -260,8 +336,7 @@ pub fn base_mp(
     item: f64,
     armor_mp: f64,
 ) -> f64 {
-    let value =
-        armor_mp + ((bonus.mentality * (org + add)) * modifier.per + modifier.diff);
+    let value = armor_mp + ((bonus.mentality * (org + add)) * modifier.per + modifier.diff);
     (item + value).max(BASE_VITAL_FLOOR)
 }
 
@@ -341,10 +416,10 @@ pub fn armor_avoid_modify(base: f64, equipment: &[Option<Equipped>]) -> f64 {
         if slot == SLOT_ONE_PIECE {
             continue;
         }
-        if let Some(item) = item {
-            if item.kind == ITEM_KIND_ARMOR {
-                total += item.avoid_modify;
-            }
+        if let Some(item) = item
+            && item.kind == ITEM_KIND_ARMOR
+        {
+            total += item.avoid_modify;
         }
     }
     total
@@ -419,6 +494,13 @@ impl Attributes {
             self.org.m_attack
         };
         Stats {
+            shield_defend: self.org.shield_defend * self.modifiers.melee.shield_defence.per
+                + self.modifiers.melee.shield_defence.diff,
+            shield_rate: self.org.shield_rate
+                * self.bonus.dexterity
+                * self.modifiers.melee.shield_rate.per,
+            melee: self.modifiers.melee,
+            dexterity_bonus: self.bonus.dexterity,
             p_attack: p_attack(&self.bonus, org_p_attack, self.modifiers.p_attack),
             p_defend: p_defend(
                 &self.bonus,
@@ -466,6 +548,8 @@ impl Attributes {
                 self.modifiers.m_use_speed,
             ),
             m_critical_rate: self.modifiers.m_critical_rate,
+            reuse_delay: self.modifiers.reuse_delay,
+            mp_cost: self.modifiers.mp_cost,
         }
     }
 }

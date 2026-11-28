@@ -345,24 +345,20 @@ pub fn read_load_skill(payload: &[u8]) -> Result<LoadSkillRequest, GameError> {
 pub async fn load_skill(
     store: &Store,
     request: &LoadSkillRequest,
-) -> Result<Vec<u8>, crate::db::DbError> {
-    let subjob = store
-        .class_and_subjob_of(request.char_id)
-        .await?
-        .map(|(_, subjob)| subjob)
-        .unwrap_or(0);
+) -> Result<Vec<Vec<u8>>, crate::db::DbError> {
+    let Some((_, subjob)) = store.class_and_subjob_of(request.char_id).await? else {
+        return Ok(vec![aden_proto::cached::skill_list(
+            request.socket_id,
+            request.char_id,
+            &[],
+        )]);
+    };
+    let blocks = store.blocks_of(request.char_id).await?;
     let skills = store.skills_of(request.char_id, subjob).await?;
-    log::info!(
-        "character {} has {} skill(s) for socket {}",
-        request.char_id,
-        skills.len(),
-        request.socket_id
-    );
-    Ok(aden_proto::cached::skill_list(
-        request.socket_id,
-        request.char_id,
-        &skills,
-    ))
+    Ok(vec![
+        aden_proto::friends::block_list(request.socket_id, &blocks),
+        aden_proto::cached::skill_list(request.socket_id, request.char_id, &skills),
+    ])
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -375,8 +371,8 @@ pub struct ShortcutRequest {
 pub fn read_shortcut_request(payload: &[u8]) -> Result<ShortcutRequest, GameError> {
     let mut r = aden_proto::Reader::new(&payload[1..]);
     Ok(ShortcutRequest {
-        char_id: r.read_d()?,
         socket_id: r.read_d()?,
+        char_id: r.read_d()?,
         subjob_id: r.read_d()?,
     })
 }
@@ -447,20 +443,7 @@ pub async fn create_item(
     store: &Store,
     request: &aden_proto::cached::NewItem,
 ) -> Result<Vec<u8>, crate::db::DbError> {
-    let item_db_id = store
-        .create_item(
-            request.char_id,
-            request.item_type,
-            request.amount,
-            request.enchant,
-            request.eroded,
-            request.bless,
-            request.ident,
-            request.wished,
-            request.warehouse,
-        )
-        .await
-        .unwrap_or(0);
+    let item_db_id = store.create_item(request).await.unwrap_or(0);
     log::info!(
         "character {} got item type {} x{} as id {item_db_id}",
         request.char_id,
@@ -729,17 +712,13 @@ pub async fn create_init_items(
 
     for item_type in &request.item_types {
         let item_id = store
-            .create_item(
-                request.char_id,
-                *item_type,
-                INIT_ITEM_AMOUNT,
-                0,
-                0,
-                0,
-                0,
-                0,
-                INVENTORY_WAREHOUSE,
-            )
+            .create_item(&aden_proto::cached::NewItem {
+                char_id: request.char_id,
+                item_type: *item_type,
+                amount: INIT_ITEM_AMOUNT,
+                warehouse: INVENTORY_WAREHOUSE,
+                ..Default::default()
+            })
             .await?;
         log::debug!("initial item {item_type} created as {item_id}");
     }
@@ -774,11 +753,14 @@ pub async fn create_init_items(
                     kind: SHORTCUT_TYPE_ITEM,
                     id: item_id,
                 },
+                "",
             )
             .await?;
     }
     for s in initial_shortcuts(class) {
-        store.set_shortcut(request.char_id, subjob_id, &s).await?;
+        store
+            .set_shortcut(request.char_id, subjob_id, &s, "")
+            .await?;
     }
 
     log::info!(

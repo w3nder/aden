@@ -66,7 +66,10 @@ fn parse_drop(raw: &str) -> Option<Drop> {
 }
 
 pub fn parse_drop_list(raw: &str) -> Vec<Drop> {
-    split_top(raw).iter().filter_map(|p| parse_drop(p)).collect()
+    split_top(raw)
+        .iter()
+        .filter_map(|p| parse_drop(p))
+        .collect()
 }
 
 /// `{ {{[adena];7;13;100}}; 100 }` por grupo: o primeiro elemento e a lista de itens e o
@@ -119,6 +122,7 @@ pub struct Npc {
     pub physical_hit_modify: f64,
     pub physical_avoid_modify: f64,
     pub base_attack_range: i32,
+    pub base_attack_type: String,
     pub base_rand_dam: i32,
     pub base_damage_range: [i32; 4],
     pub base_reuse_delay: i32,
@@ -126,6 +130,10 @@ pub struct Npc {
     pub shield_defense: i32,
     pub shield_defense_rate: i32,
     pub agro_range: i32,
+    pub clan_help_range: i32,
+    pub skill_list: Vec<String>,
+    pub clans: Vec<String>,
+    pub ignored_clan_members: Vec<String>,
     pub corpse_time: i32,
     pub acquire_exp_rate: f64,
     pub acquire_sp: i32,
@@ -135,9 +143,69 @@ pub struct Npc {
     pub multi_drops: Vec<DropGroup>,
     pub ai_class: String,
     pub ai_params: Vec<(String, String)>,
+    pub ai_values: HashMap<String, crate::nasc::Value>,
     pub slot_rhand: String,
     pub slot_lhand: String,
     pub slot_chest: String,
+}
+
+#[derive(Debug, Default)]
+pub struct ParameterBindingReport {
+    pub rejected: std::collections::BTreeMap<(String, String), usize>,
+    pub unknown_constants: std::collections::BTreeSet<String>,
+}
+
+impl ParameterBindingReport {
+    pub fn load_tables(dir: &Path) -> Result<Vec<crate::Pch>, Error> {
+        let mut tables = Vec::new();
+        for file in [
+            "manual_pch.txt",
+            "npc_pch.txt",
+            "item_pch.txt",
+            "skill_pch.txt",
+            "category_pch.txt",
+        ] {
+            let path = dir.join(file);
+            tables.push(crate::Pch::parse(
+                &path.display().to_string(),
+                &read_utf16(&path)?,
+            )?);
+        }
+        Ok(tables)
+    }
+
+    pub(crate) fn bind(
+        &mut self,
+        script: &crate::nasc::Script,
+        class: &str,
+        values: &mut HashMap<String, crate::nasc::Value>,
+        key: &str,
+        raw: &str,
+        tables: &[crate::Pch],
+    ) {
+        let resolved;
+        let value = if let Some(name) = raw.strip_prefix('@') {
+            let id = tables
+                .iter()
+                .find_map(|table| table.id(name))
+                .unwrap_or_else(|| {
+                    self.unknown_constants.insert(name.to_owned());
+                    -1
+                });
+            resolved = id.to_string();
+            resolved.as_str()
+        } else {
+            raw
+        };
+        if let Some(value) = script.bind_parameter(class, key, value) {
+            values.insert(key.to_owned(), value);
+        } else {
+            *self
+                .rejected
+                .entry((class.to_owned(), key.to_owned()))
+                .or_insert(0) += 1;
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -162,14 +230,9 @@ fn first_of_braced(value: &str) -> &str {
 }
 
 pub fn parse_npc_ai(value: &str) -> (String, Vec<(String, String)>) {
-    let inner = value.trim().trim_start_matches('{').trim_end_matches('}');
     let mut class = String::new();
     let mut params = Vec::new();
-    for part in inner.split(';') {
-        let part = part.trim();
-        if part.is_empty() {
-            continue;
-        }
+    for part in crate::dataset::split_braced(value) {
         if let Some((key, text)) = part.trim_matches(|c| c == '{' || c == '}').split_once('=') {
             let key = unbracket(key).to_owned();
             if !key.is_empty() {
@@ -178,10 +241,23 @@ pub fn parse_npc_ai(value: &str) -> (String, Vec<(String, String)>) {
             continue;
         }
         if class.is_empty() {
-            class = unbracket(part).to_owned();
+            class = unbracket(&part).to_owned();
         }
     }
     (class, params)
+}
+
+impl Npc {
+    pub fn helps(&self, victim: &Npc) -> bool {
+        if victim.clans.as_slice() == ["-1"] && self.class_id == victim.class_id {
+            return true;
+        }
+        victim
+            .clans
+            .iter()
+            .any(|clan| clan != "-1" && self.clans.contains(clan))
+            && !self.ignored_clan_members.contains(&victim.name)
+    }
 }
 
 impl NpcData {
@@ -197,7 +273,7 @@ impl NpcData {
             if !line.starts_with("npc_begin") {
                 continue;
             }
-            let fields: Vec<&str> = line.split_whitespace().collect();
+            let fields = crate::dataset::tokens(line);
             if fields.len() < 4 {
                 return Err(Error::Parse {
                     path: path.to_owned(),
@@ -212,7 +288,7 @@ impl NpcData {
             })?;
             let mut npc = Npc {
                 class_id,
-                name: unbracket(fields[3]).to_owned(),
+                name: unbracket(&fields[3]).to_owned(),
                 kind: fields[1].to_owned(),
                 ..Npc::default()
             };
@@ -230,11 +306,11 @@ impl NpcData {
                         npc.collision_height = first_of_braced(value).parse().unwrap_or(0.0)
                     }
                     "base_attack_speed" => npc.attack_speed = value.parse().unwrap_or(0),
-                    "npc_walk_speed" | "walk_speed" => {
-                        npc.walk_speed = value.parse::<f64>().unwrap_or(0.0) as i32
+                    "ground_low" | "npc_walk_speed" | "walk_speed" => {
+                        npc.walk_speed = first_of_braced(value).parse::<f64>().unwrap_or(0.0) as i32
                     }
-                    "npc_run_speed" | "run_speed" => {
-                        npc.run_speed = value.parse::<f64>().unwrap_or(0.0) as i32
+                    "ground_high" | "npc_run_speed" | "run_speed" => {
+                        npc.run_speed = first_of_braced(value).parse::<f64>().unwrap_or(0.0) as i32
                     }
                     "org_hp" => npc.org_hp = value.parse().unwrap_or(0.0),
                     "org_mp" => npc.org_mp = value.parse().unwrap_or(0.0),
@@ -254,20 +330,35 @@ impl NpcData {
                     "base_defend" => npc.base_defend = value.parse().unwrap_or(0.0),
                     "base_magic_defend" => npc.base_magic_defend = value.parse().unwrap_or(0.0),
                     "base_critical" => npc.base_critical = value.parse().unwrap_or(0),
-                    "physical_hit_modify" => {
-                        npc.physical_hit_modify = value.parse().unwrap_or(0.0)
-                    }
+                    "physical_hit_modify" => npc.physical_hit_modify = value.parse().unwrap_or(0.0),
                     "physical_avoid_modify" => {
                         npc.physical_avoid_modify = value.parse().unwrap_or(0.0)
                     }
+                    "base_attack_type" => npc.base_attack_type = value.to_owned(),
                     "base_attack_range" => npc.base_attack_range = value.parse().unwrap_or(0),
                     "base_rand_dam" => npc.base_rand_dam = value.parse().unwrap_or(0),
                     "base_reuse_delay" => npc.base_reuse_delay = value.parse().unwrap_or(0),
                     "hit_time_factor" => npc.hit_time_factor = value.parse().unwrap_or(0.0),
                     "shield_defense" => npc.shield_defense = value.parse().unwrap_or(0),
-                    "shield_defense_rate" => {
-                        npc.shield_defense_rate = value.parse().unwrap_or(0)
+                    "shield_defense_rate" => npc.shield_defense_rate = value.parse().unwrap_or(0),
+                    "skill_list" => {
+                        npc.skill_list = crate::dataset::split_braced(value)
+                            .into_iter()
+                            .map(|entry| entry.trim_start_matches('@').to_owned())
+                            .collect();
                     }
+                    "clan" | "ignore_clan_list" => {
+                        let names = crate::dataset::split_braced(value)
+                            .into_iter()
+                            .map(|name| name.trim_start_matches('@').to_owned())
+                            .collect();
+                        if key.trim() == "clan" {
+                            npc.clans = names;
+                        } else {
+                            npc.ignored_clan_members = names;
+                        }
+                    }
+                    "clan_help_range" => npc.clan_help_range = value.parse().unwrap_or(0),
                     "agro_range" => npc.agro_range = value.parse().unwrap_or(0),
                     "corpse_time" => npc.corpse_time = value.parse().unwrap_or(0),
                     "acquire_exp_rate" => npc.acquire_exp_rate = value.parse().unwrap_or(0.0),
@@ -282,11 +373,12 @@ impl NpcData {
                         npc.ai_params = params;
                     }
                     "base_damage_range" => {
-                        for (slot, text) in npc
-                            .base_damage_range
-                            .iter_mut()
-                            .zip(value.trim_start_matches('{').trim_end_matches('}').split(';'))
-                        {
+                        for (slot, text) in npc.base_damage_range.iter_mut().zip(
+                            value
+                                .trim_start_matches('{')
+                                .trim_end_matches('}')
+                                .split(';'),
+                        ) {
                             *slot = text.trim().parse().unwrap_or(0);
                         }
                     }
@@ -302,11 +394,28 @@ impl NpcData {
         Ok(out)
     }
 
+    pub fn bind_ai_parameters(
+        &mut self,
+        script: &crate::nasc::Script,
+        tables: &[crate::Pch],
+    ) -> ParameterBindingReport {
+        let mut report = ParameterBindingReport::default();
+        for npc in self.by_name.values_mut() {
+            npc.ai_values.clear();
+            for (key, raw) in &npc.ai_params {
+                report.bind(script, &npc.ai_class, &mut npc.ai_values, key, raw, tables);
+            }
+        }
+        report
+    }
+
     pub fn get(&self, name: &str) -> Option<&Npc> {
         self.by_name.get(name)
     }
 
     pub fn by_class_id(&self, class_id: i32) -> Option<&Npc> {
-        self.by_class.get(&class_id).and_then(|n| self.by_name.get(n))
+        self.by_class
+            .get(&class_id)
+            .and_then(|n| self.by_name.get(n))
     }
 }

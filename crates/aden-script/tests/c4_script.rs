@@ -329,14 +329,12 @@ fn auto_get_sai_do_skillacquire_oficial() {
     let pch = read_utf16(&dir.join("manual_pch.txt")).unwrap();
     for line in pch.lines() {
         let line = line.trim_start_matches('\u{feff}').trim();
-        if let Some(rest) = line.strip_prefix('[') {
-            if let Some((name, tail)) = rest.split_once(']') {
-                if let Some((_, value)) = tail.split_once('=') {
-                    if let Ok(id) = value.trim().parse::<i32>() {
-                        classes.insert(name.trim().to_owned(), id);
-                    }
-                }
-            }
+        if let Some(rest) = line.strip_prefix('[')
+            && let Some((name, tail)) = rest.split_once(']')
+            && let Some((_, value)) = tail.split_once('=')
+            && let Ok(id) = value.trim().parse::<i32>()
+        {
+            classes.insert(name.trim().to_owned(), id);
         }
     }
     let acquire =
@@ -365,4 +363,120 @@ fn auto_get_sai_do_skillacquire_oficial() {
         );
     }
     assert!(!acquire.by_class.is_empty());
+}
+
+#[test]
+#[ignore = "requires ADEN_SERVER_DIR"]
+fn restart_settings_cover_the_official_areas_groups_and_destinations() {
+    let setting = aden_script::Setting::load(&script_dir().join("setting.txt")).unwrap();
+    let groups = &setting.restart_groups;
+    let areas = &setting.restart_areas;
+    let names: std::collections::HashSet<_> = groups.iter().map(|g| &g.name).collect();
+
+    assert_eq!(groups.len(), 34);
+    assert_eq!(names.len(), groups.len());
+    assert_eq!(areas.len(), 89);
+    assert_eq!(groups.iter().map(|g| g.points.len()).sum::<usize>(), 416);
+    assert_eq!(
+        groups.iter().map(|g| g.chaotic_points.len()).sum::<usize>(),
+        492
+    );
+    assert_eq!(groups.iter().map(|g| g.maps.len()).sum::<usize>(), 112);
+    assert_eq!(
+        areas.iter().map(|g| g.destinations.len()).sum::<usize>(),
+        445
+    );
+    assert!(
+        areas
+            .iter()
+            .all(|a| a.vertices.len() >= 3
+                && a.destinations.values().all(|name| names.contains(name)))
+    );
+    let redirects: Vec<_> = groups
+        .iter()
+        .filter_map(|g| g.race_redirect.as_ref())
+        .collect();
+    assert_eq!(redirects.len(), 4);
+    assert!(redirects.iter().all(|(_, name)| names.contains(name)));
+}
+
+#[test]
+#[ignore = "requires ADEN_SERVER_DIR"]
+fn restart_lookup_checks_every_map_and_the_official_floran_route() {
+    use aden_script::Point;
+    let setting = aden_script::Setting::load(&script_dir().join("setting.txt")).unwrap();
+
+    for group in &setting.restart_groups {
+        for &[x, y] in &group.maps {
+            let position = Point {
+                x: (x - 10) * 32768 - 0x50000,
+                y: (y - 10) * 32768 - 0x40000,
+                z: i32::MAX,
+            };
+            for race in ["human", "elf", "darkelf", "orc", "dwarf"] {
+                let expected = match &group.race_redirect {
+                    Some((banned, name)) if banned == race => name,
+                    _ => &group.name,
+                };
+                assert_eq!(
+                    &setting.restart_group(race, position).unwrap().name,
+                    expected
+                );
+            }
+        }
+    }
+    let monster_race = setting
+        .restart_group(
+            "human",
+            Point {
+                x: 13000,
+                y: 182000,
+                z: -3496,
+            },
+        )
+        .unwrap();
+    assert_eq!(monster_race.name, "monster_race");
+    let floran = setting
+        .restart_groups
+        .iter()
+        .find(|g| g.name == "floran_town")
+        .unwrap();
+    let island = setting
+        .restart_groups
+        .iter()
+        .find(|g| g.name == "talking_island_town")
+        .unwrap();
+    let position = island.points[0];
+    assert_eq!(
+        setting.restart_points("human", position, false, 5),
+        island.points
+    );
+    assert_eq!(
+        setting.restart_points("human", position, true, 4),
+        island.chaotic_points
+    );
+    assert_eq!(
+        setting.restart_points("human", position, true, 5),
+        floran.chaotic_points
+    );
+}
+
+#[test]
+#[ignore = "requires ADEN_SERVER_DIR"]
+fn death_protection_matches_the_official_skill_data() {
+    let skills = aden_script::SkillData::load(&script_dir().join("skilldata.txt")).unwrap();
+    let protected: Vec<_> = skills
+        .by_id
+        .values()
+        .filter(|skill| skill.effect("p_preserve_abnormal").is_some())
+        .map(|skill| {
+            (
+                skill.skill_id,
+                skill.level,
+                skill.abnormal_type.as_str(),
+                skill.abnormal_time,
+            )
+        })
+        .collect();
+    assert_eq!(protected, [(1323, 1, "preserve_abnormal", 7400)]);
 }

@@ -113,7 +113,7 @@ pub fn split_braced(raw: &str) -> Vec<String> {
     out
 }
 
-fn tokens(line: &str) -> Vec<String> {
+pub(crate) fn tokens(line: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut depth = 0i32;
     let mut current = String::new();
@@ -129,10 +129,10 @@ fn tokens(line: &str) -> Vec<String> {
                 current.push(ch);
             }
             '=' if depth == 0 => {
-                if current.is_empty() {
-                    if let Some(previous) = out.pop() {
-                        current = previous;
-                    }
+                if current.is_empty()
+                    && let Some(previous) = out.pop()
+                {
+                    current = previous;
                 }
                 while chars.peek().is_some_and(|c| c.is_whitespace()) {
                     chars.next();
@@ -176,7 +176,14 @@ impl DataFile {
     }
 
     pub fn parse(file: &str, text: &str) -> Self {
-        let text = drop_block_comments(text);
+        let mut text = drop_block_comments(text);
+        if file.eq_ignore_ascii_case("categorydata.txt") {
+            text = text
+                .lines()
+                .map(strip_comment)
+                .collect::<Vec<_>>()
+                .join(" ");
+        }
         let mut out = Self {
             file: file.to_owned(),
             ..Self::default()
@@ -226,10 +233,10 @@ impl DataFile {
                     }
                     continue;
                 }
-                if entry.index.is_none() {
-                    if let Ok(value) = token.trim().parse::<i64>() {
-                        entry.index = Some(value);
-                    }
+                if entry.index.is_none()
+                    && let Ok(value) = token.trim().parse::<i64>()
+                {
+                    entry.index = Some(value);
                 }
             }
         }
@@ -285,8 +292,7 @@ impl DataSet {
             if !path.exists() {
                 continue;
             }
-            out.files
-                .insert((*name).to_owned(), DataFile::load(&path)?);
+            out.files.insert((*name).to_owned(), DataFile::load(&path)?);
         }
         Ok(out)
     }

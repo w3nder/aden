@@ -2,7 +2,14 @@ use crate::wire::{Reader, Writer};
 
 pub const C_PROTOCOL_VERSION: u8 = 0x00;
 pub const C_AUTH_LOGIN: u8 = 0x08;
+pub const C_LOGOUT: u8 = 0x09;
+pub const C_QUEST_LIST: u8 = 0x63;
+pub const C_QUEST_DESTROY: u8 = 0x64;
+
+pub const C_RESTART_POINT: u8 = 0x6d;
+pub const S_LOGOUT_OK: u8 = 0x7e;
 pub const C_CHARACTER_CREATE: u8 = 0x0b;
+pub const C_REQUEST_RESTART: u8 = 0x46;
 pub const C_CHARACTER_SELECTED: u8 = 0x0d;
 pub const C_ENTER_WORLD: u8 = 0x03;
 pub const C_REPLY_GAME_GUARD: u8 = 0xca;
@@ -11,11 +18,20 @@ pub const C_REMAIN_COOL_TIME: u8 = 0x9d;
 pub const C_REQUEST_ITEM_LIST: u8 = 0x0f;
 pub const C_REQUEST_SKILL_LIST: u8 = 0x3f;
 pub const C_ACTION: u8 = 0x04;
+pub const C_EQUIP_ITEM: u8 = 0x10;
 pub const C_USE_ITEM: u8 = 0x14;
 pub const S_INVENTORY_UPDATE: u8 = 0x27;
 pub const S_EQUIP_UPDATE: u8 = 0x4b;
 pub const EQUIP_CHANGE_EQUIP: i32 = 1;
 pub const EQUIP_CHANGE_UNEQUIP: i32 = 2;
+pub const C_SOCIAL_ACTION: u8 = 0x1b;
+pub const C_REQUEST_TARGET_CANCEL: u8 = 0x37;
+pub const C_START_ROTATING: u8 = 0x4a;
+pub const C_FINISH_ROTATING: u8 = 0x4b;
+pub const C_CHANGE_MOVE_TYPE: u8 = 0x1c;
+pub const C_CHANGE_WAIT_TYPE: u8 = 0x1d;
+pub const C_REQUEST_ACTION_USE: u8 = 0x45;
+pub const C_APPEARING: u8 = 0x30;
 pub const C_VALIDATE_POSITION: u8 = 0x48;
 pub const C_ATTACK: u8 = 0x0a;
 pub const C_SAY2: u8 = 0x38;
@@ -44,6 +60,13 @@ pub const S_CHAR_SELECTED: u8 = 0x15;
 pub const S_USER_INFO: u8 = 0x04;
 pub const S_SYSTEM_MESSAGE: u8 = 0x64;
 pub const S_STATUS_UPDATE: u8 = 0x0e;
+pub const C_MAKE_MACRO: u8 = 0xc1;
+pub const C_DELETE_MACRO: u8 = 0xc2;
+pub const S_MACRO_LIST: u8 = 0xe7;
+pub const C_SHORT_CUT_REGISTER: u8 = 0x33;
+pub const C_SHORT_CUT_USE: u8 = 0x34;
+pub const C_SHORT_CUT_DELETE: u8 = 0x35;
+pub const S_SHORT_CUT_REGISTER: u8 = 0x44;
 pub const S_SHORT_CUT_INIT: u8 = 0x45;
 pub const S_NPC_INFO: u8 = 0x16;
 pub const S_TARGET_SELECTED: u8 = 0x29;
@@ -68,6 +91,9 @@ pub const SAY_ALL: i32 = 0;
 pub const SAY_SHOUT: i32 = 1;
 pub const SAY_TELL: i32 = 2;
 pub const SAY_PARTY: i32 = 3;
+pub const SAY_PARTY_ROOM: i32 = 14;
+pub const SAY_COMMAND: i32 = 15;
+pub const SAY_COMMAND_LEADERS: i32 = 16;
 pub const SAY_CLAN: i32 = 4;
 pub const SAY_TRADE: i32 = 8;
 pub const SAY_ALLIANCE: i32 = 9;
@@ -86,8 +112,10 @@ pub const SHORTCUT_ITEM: i32 = 1;
 pub const SHORTCUT_SKILL: i32 = 2;
 pub const STATUS_CUR_HP: i32 = 0x09;
 pub const STATUS_MAX_HP: i32 = 0x0a;
-pub const STATUS_CUR_MP: i32 = 0x21;
-pub const STATUS_MAX_MP: i32 = 0x22;
+pub const STATUS_CUR_MP: i32 = 0x0b;
+pub const STATUS_MAX_MP: i32 = 0x0c;
+pub const STATUS_CUR_CP: i32 = 0x21;
+pub const STATUS_MAX_CP: i32 = 0x22;
 pub const S_ITEM_LIST: u8 = 0x1b;
 pub const S_SKILL_LIST: u8 = 0x58;
 pub const S_ENTER_WORLD_ECHO: u8 = 0xf9;
@@ -99,7 +127,6 @@ pub const ENTER_WORLD_STATE_CONSTANT: i32 = 0xb2586;
 pub const EX_ENTER_WORLD_CONSTANT: i32 = 0xc8;
 pub const USER_INFO_MIDDLE: usize = 71;
 pub const PAPERDOLL: usize = 16;
-pub const INVENTORY_LOAD_CONSTANT: i32 = 0x28;
 pub const COMBAT_FIELDS: usize = 10;
 pub const SPEED_FIELDS: usize = 8;
 pub const USER_INFO_FLAG_BYTES: usize = 32;
@@ -176,7 +203,7 @@ pub fn new_character_fail() -> Vec<u8> {
 #[derive(Debug, Clone, Default)]
 pub struct SelectedChar {
     pub name: String,
-    pub char_id: i32,
+    pub object_id: i32,
     pub session_id: i32,
     pub clan_id: i32,
     pub sex: i32,
@@ -201,7 +228,7 @@ pub fn char_selected(c: &SelectedChar) -> Vec<u8> {
     let mut w = Writer::new();
     w.write_c(S_CHAR_SELECTED);
     w.write_s(&c.name);
-    w.write_d(c.char_id);
+    w.write_d(c.object_id);
     w.write_s("");
     w.write_d(c.session_id);
     w.write_d(c.clan_id);
@@ -266,9 +293,12 @@ pub struct UserInfoData {
     pub hp: i32,
     pub max_mp: i32,
     pub mp: i32,
+    pub max_cp: i32,
+    pub cp: i32,
     pub sp: i32,
     pub load: i32,
     pub max_load: i32,
+    pub attack_range: i32,
     pub equip: [i32; PAPERDOLL],
     pub equip_type: [i32; PAPERDOLL],
     pub combat: [i32; COMBAT_FIELDS],
@@ -285,7 +315,9 @@ pub struct UserInfoData {
     pub title: String,
     pub clan_id: i32,
     pub inventory_limit: i32,
+    pub pledge_power: crate::pledge::Power,
     pub cubics: Vec<u16>,
+    pub party_wanted: bool,
 }
 
 pub fn user_info(u: &UserInfoData) -> Vec<u8> {
@@ -312,7 +344,7 @@ pub fn user_info(u: &UserInfoData) -> Vec<u8> {
     w.write_d(u.sp);
     w.write_d(u.load);
     w.write_d(u.max_load);
-    w.write_d(u.inventory_limit);
+    w.write_d(u.attack_range);
     for slot in u.equip {
         w.write_d(slot);
     }
@@ -352,17 +384,18 @@ pub fn user_info(u: &UserInfoData) -> Vec<u8> {
         cubics.extend_from_slice(&id.to_le_bytes());
     }
     w.write_b(&cubics);
-    w.write_c(0);
+    w.write_c(u8::from(u.party_wanted));
     w.write_d(0);
     w.write_c(0);
-    w.write_b(&[0u8; USER_INFO_FLAG_BYTES]);
+    w.write_b(&u.pledge_power);
     w.write_h(0);
     w.write_h(0);
     w.write_d(0);
-    w.write_h(0);
-    for _ in 0..4 {
-        w.write_d(0);
-    }
+    w.write_h(u.inventory_limit as u16);
+    w.write_d(0);
+    w.write_d(0);
+    w.write_d(u.max_cp);
+    w.write_d(u.cp);
     w.write_c(0);
     w.write_c(0);
     w.write_d(0);
@@ -371,6 +404,88 @@ pub fn user_info(u: &UserInfoData) -> Vec<u8> {
     }
     for _ in 0..4 {
         w.write_d(0);
+    }
+    w.into_bytes()
+}
+
+pub const S_CHAR_INFO: u8 = 0x03;
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CharAppearance {
+    pub base_class: i32,
+    pub standing: bool,
+    pub running: bool,
+    pub in_combat: bool,
+    pub dead: bool,
+    pub sociality: i32,
+    pub weapon_enchant: i32,
+    pub name_color: i32,
+}
+
+pub fn char_info(u: &UserInfoData, appearance: &CharAppearance) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_CHAR_INFO);
+    for value in [u.x, u.y, u.z, 0, u.object_id] {
+        w.write_d(value);
+    }
+    w.write_s(&u.name);
+    for value in [u.race, u.sex, appearance.base_class] {
+        w.write_d(value);
+    }
+    for slot in [0, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] {
+        w.write_d(u.equip_type[slot]);
+    }
+    for value in [u.pvp_flag, u.karma, u.combat[7], u.combat[8], 0, 0] {
+        w.write_d(value);
+    }
+    for speed in u.speeds {
+        w.write_d(speed);
+    }
+    for value in [
+        u.move_multiplier,
+        u.attack_multiplier,
+        u.collision_radius,
+        u.collision_height,
+    ] {
+        w.write_f(value);
+    }
+    for value in [u.hair_shape, u.hair_color, u.face] {
+        w.write_d(value);
+    }
+    w.write_s(&u.title);
+    for value in [u.clan_id, 0, 0, 0, 0] {
+        w.write_d(value);
+    }
+    for flag in [
+        appearance.standing,
+        appearance.running,
+        appearance.in_combat,
+        appearance.dead,
+        false,
+        false,
+        false,
+    ] {
+        w.write_c(u8::from(flag));
+    }
+    w.write_h(u.cubics.len() as u16);
+    for &id in &u.cubics {
+        w.write_h(id);
+    }
+    w.write_c(u8::from(u.party_wanted));
+    w.write_d(0);
+    w.write_c(0);
+    w.write_h(appearance.sociality as u16);
+    for value in [0, u.class_id, 0] {
+        w.write_d(value);
+    }
+    w.write_c(appearance.weapon_enchant as u8);
+    w.write_c(0);
+    w.write_d(0);
+    for _ in 0..3 {
+        w.write_c(0);
+    }
+    for value in [0, 0, 0, appearance.name_color] {
+        w.write_d(value);
     }
     w.into_bytes()
 }
@@ -409,7 +524,10 @@ pub fn read_use_item_request(body: &[u8]) -> Result<i32, GameError> {
     if opcode != C_USE_ITEM {
         return Err(GameError::Unexpected(opcode));
     }
-    Ok(Reader::new(&body[1..]).read_d()?)
+    let mut reader = Reader::new(&body[1..]);
+    let object_id = reader.read_d()?;
+    reader.read_d()?;
+    Ok(object_id)
 }
 
 pub fn loaded_character_equip_offset(block: &[u8]) -> Option<usize> {
@@ -435,6 +553,18 @@ pub fn loaded_character_equip_offset(block: &[u8]) -> Option<usize> {
     at += 8 * 2;
     at += 4 * 7;
     Some(at)
+}
+
+pub fn equipment_message(item: i32, enchant: i32, equipped: bool) -> Vec<u8> {
+    let item = SysParam::Item(item);
+    if enchant > 0 {
+        system_message_with(
+            if equipped { 0x170 } else { 0x428 },
+            &[SysParam::Number(enchant), item],
+        )
+    } else {
+        system_message_with(if equipped { 0x31 } else { 0x1a1 }, &[item])
+    }
 }
 
 pub fn equip_update(change: i32, object_id: i32, body_part: i32) -> Vec<u8> {
@@ -508,10 +638,22 @@ pub fn magic_skill_use(p: &MagicSkillUse) -> Vec<u8> {
 }
 
 pub fn magic_skill_launched(caster: i32, skill_id: i32, skill_level: i32, target: i32) -> Vec<u8> {
+    magic_skill_launched_at(caster, skill_id, skill_level, &[target])
+}
+
+pub fn magic_skill_launched_at(
+    caster: i32,
+    skill_id: i32,
+    skill_level: i32,
+    targets: &[i32],
+) -> Vec<u8> {
     let mut w = Writer::new();
     w.write_c(S_MAGIC_SKILL_LAUNCHED);
-    for value in [caster, skill_id, skill_level, 1, target] {
+    for value in [caster, skill_id, skill_level, targets.len() as i32] {
         w.write_d(value);
+    }
+    for &id in targets {
+        w.write_d(id);
     }
     w.into_bytes()
 }
@@ -644,12 +786,64 @@ pub fn read_wide_string_request(body: &[u8], expected: u8) -> Result<String, Gam
 
 pub const BYPASS_PREFIX: &str = "-h ";
 pub const BYPASS_MENU_SELECT: &str = "menu_select";
+pub const BYPASS_QUEST_CHOICE: &str = "quest_choice";
+pub const BYPASS_QUEST_ACCEPT: &str = "quest_accept";
 pub const BYPASS_TALK_SELECT: &str = "talk_select";
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Bypass {
     pub command: String,
     pub arguments: Vec<(String, String)>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct HtmlActions {
+    pub deposit: bool,
+    pub withdraw: bool,
+    pub create_pledge: bool,
+    pub deposit_pledge: bool,
+    pub withdraw_pledge: bool,
+    pub links: Vec<String>,
+    pub quests: Vec<i32>,
+    pub choices: Vec<(i32, i32)>,
+}
+
+impl HtmlActions {
+    pub fn read(html: &str) -> Self {
+        let mut actions = Self::default();
+        let mut parts = html.split('"');
+        while let (Some(prefix), Some(value)) = (parts.next(), parts.next()) {
+            if !prefix.trim_end().to_ascii_lowercase().ends_with("action=") {
+                continue;
+            }
+            if let Some(page) = value.strip_prefix("link ") {
+                actions.links.push(page.trim().to_owned());
+            } else if let Some(command) = value.strip_prefix("bypass ") {
+                let bypass = parse_bypass(command);
+                match bypass.command.as_str() {
+                    "create_pledge" => actions.create_pledge = true,
+                    "deposit_pledge" => actions.deposit_pledge = true,
+                    "withdraw_pledge" => actions.withdraw_pledge = true,
+                    "deposit" => actions.deposit = true,
+                    "withdraw" => actions.withdraw = true,
+                    BYPASS_QUEST_ACCEPT => {
+                        if let Some(id) = bypass.int32("quest_id") {
+                            actions.quests.push(id);
+                        }
+                    }
+                    BYPASS_QUEST_CHOICE => {
+                        if let (Some(code), Some(option)) =
+                            (bypass.int32("choice"), bypass.int32("option"))
+                        {
+                            actions.choices.push((code, option));
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        actions
+    }
 }
 
 pub fn parse_bypass(raw: &str) -> Bypass {
@@ -669,6 +863,10 @@ pub fn parse_bypass(raw: &str) -> Bypass {
 }
 
 impl Bypass {
+    pub fn int32(&self, key: &str) -> Option<i32> {
+        self.int(key).and_then(|n| i32::try_from(n).ok())
+    }
+
     pub fn int(&self, key: &str) -> Option<i64> {
         self.arguments
             .iter()
@@ -764,6 +962,14 @@ pub fn get_item(taker_id: i32, object_id: i32, at: [i32; 3]) -> Vec<u8> {
     w.into_bytes()
 }
 
+pub fn restart_response() -> Vec<u8> {
+    let mut packet = Writer::new();
+    packet.write_c(0x5f);
+    packet.write_d(1);
+    packet.write_s("ok merong~ khaha");
+    packet.into_bytes()
+}
+
 pub fn say(object_id: i32, kind: i32, name: &str, text: &str) -> Vec<u8> {
     let mut w = Writer::new();
     w.write_c(S_SAY2);
@@ -794,12 +1000,23 @@ pub fn delete_object(object_id: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
+pub fn show_calculator(item_type: i32) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(0xdc);
+    w.write_d(item_type);
+    w.into_bytes()
+}
+
 pub fn npc_html_message(object_id: i32, html: &str) -> Vec<u8> {
+    item_html_message(object_id, html, 0)
+}
+
+pub fn item_html_message(object_id: i32, html: &str, item_type: i32) -> Vec<u8> {
     let mut w = Writer::new();
     w.write_c(S_NPC_HTML_MESSAGE);
     w.write_d(object_id);
     w.write_s(html);
-    w.write_d(0);
+    w.write_d(item_type);
     w.into_bytes()
 }
 
@@ -960,18 +1177,29 @@ pub struct ShortcutEntry {
     pub character_type: i32,
 }
 
+fn write_shortcut(w: &mut Writer, e: &ShortcutEntry) {
+    w.write_d(e.kind);
+    w.write_d(e.slot);
+    w.write_d(e.id);
+    if e.kind == SHORTCUT_SKILL {
+        w.write_d(e.level);
+    }
+    w.write_d(e.character_type);
+}
+
+pub fn short_cut_register(entry: &ShortcutEntry) -> Vec<u8> {
+    let mut w = Writer::new();
+    w.write_c(S_SHORT_CUT_REGISTER);
+    write_shortcut(&mut w, entry);
+    w.into_bytes()
+}
+
 pub fn short_cut_init(entries: &[ShortcutEntry]) -> Vec<u8> {
     let mut w = Writer::new();
     w.write_c(S_SHORT_CUT_INIT);
     w.write_d(entries.len() as i32);
     for e in entries {
-        w.write_d(e.kind);
-        w.write_d(e.slot);
-        w.write_d(e.id);
-        if e.kind == SHORTCUT_SKILL {
-            w.write_d(e.level);
-        }
-        w.write_d(e.character_type);
+        write_shortcut(&mut w, e);
     }
     w.into_bytes()
 }
@@ -997,6 +1225,7 @@ pub const SYS_NOT_ENOUGH_MP: i32 = 24;
 /// CSkillEffect_i_m_attack::Instant manda esta em 0x7a9096 quando o critico magico
 /// passa, junto com i_m_attack_by_hp, i_m_attack_by_dist, i_m_attack_over_hit e
 /// i_death_link.
+pub const SYS_CANNOT_LOG_OUT_DURING_COMBAT: i32 = 101;
 pub const SYS_MAGIC_CRITICAL: i32 = 1280;
 
 /// Os tres helpers do servidor dao o formato exato:
@@ -1017,6 +1246,8 @@ pub const SYSMSG_PARAM_NPC: i32 = 2;
 pub enum SysParam<'a> {
     Number(i32),
     Npc(i32),
+    Skill(i32, i32),
+    Item(i32),
     Text(&'a str),
 }
 
@@ -1042,6 +1273,15 @@ pub fn system_message_with(id: i32, params: &[SysParam<'_>]) -> Vec<u8> {
             SysParam::Npc(value) => {
                 w.write_d(SYSMSG_PARAM_NPC);
                 w.write_d(*value);
+            }
+            SysParam::Item(id) => {
+                w.write_d(3);
+                w.write_d(*id);
+            }
+            SysParam::Skill(id, rank) => {
+                w.write_d(4);
+                w.write_d(*id);
+                w.write_d(*rank);
             }
             SysParam::Text(value) => {
                 w.write_d(SYSMSG_PARAM_TEXT);
@@ -1178,11 +1418,23 @@ pub fn ex_enter_world(values: [i32; 7]) -> Vec<u8> {
     w.into_bytes()
 }
 
-pub fn cool_time(count: i32, block: &[u8]) -> Vec<u8> {
+pub struct SkillCoolTime {
+    pub id: i32,
+    pub level: i32,
+    pub total_seconds: i32,
+    pub remaining_seconds: i32,
+}
+
+pub fn cool_time(entries: &[SkillCoolTime]) -> Vec<u8> {
     let mut w = Writer::new();
     w.write_c(S_COOL_TIME);
-    w.write_d(count);
-    w.write_b(block);
+    w.write_d(entries.len() as i32);
+    for entry in entries {
+        w.write_d(entry.id);
+        w.write_d(entry.level);
+        w.write_d(entry.total_seconds);
+        w.write_d(entry.remaining_seconds);
+    }
     w.into_bytes()
 }
 
@@ -1300,15 +1552,32 @@ pub fn check_character_name(name: &str, charset_code: i32) -> bool {
     } else {
         NAME_MAX_DEFAULT
     };
-    let units = name.encode_utf16().count();
-    if units < 1 || units > max {
-        return false;
+    let mut width = 0;
+    for unit in name.encode_utf16() {
+        width += match unit {
+            0x30..=0x39 | 0x41..=0x5a | 0x61..=0x7a => 1,
+            0xac00..=0xd7a3 if charset_code == 0 => 2,
+            0x3041..=0x3096 | 0x30a1..=0x30fc | 0x4e00..=0x9fa5
+                if (2..=4).contains(&charset_code) =>
+            {
+                2
+            }
+            0x0e01..=0x0e7f if charset_code == NAME_CHARSET_CODE_WIDE => 2,
+            _ => return false,
+        };
+        if width > max {
+            return false;
+        }
     }
-    name.chars().all(|c| c.is_ascii_alphanumeric())
+    width != 0
 }
 
 pub fn clamp_appearance(value: i32) -> i32 {
-    if value < 0 || value > 100 { 0 } else { value }
+    if !(0..=100).contains(&value) {
+        0
+    } else {
+        value
+    }
 }
 
 pub fn read_character_slot(body: &[u8], expected: u8) -> Result<i32, GameError> {
@@ -1480,6 +1749,74 @@ pub const CHAR_ENTRY_FIXED_TAIL: usize = CHAR_ENTRY_FIXED - 4;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn skill_reuse_packets_match_the_binary_field_order() {
+        let list = cool_time(&[SkillCoolTime {
+            id: 16,
+            level: 2,
+            total_seconds: 8,
+            remaining_seconds: 3,
+        }]);
+        assert_eq!(
+            list,
+            [
+                0xc1, 1, 0, 0, 0, 16, 0, 0, 0, 2, 0, 0, 0, 8, 0, 0, 0, 3, 0, 0, 0
+            ]
+        );
+        let blocked = system_message_with(0x30, &[SysParam::Skill(16, 2)]);
+        assert_eq!(
+            blocked,
+            [
+                0x64, 0x30, 0, 0, 0, 1, 0, 0, 0, 4, 0, 0, 0, 16, 0, 0, 0, 2, 0, 0, 0
+            ]
+        );
+    }
+
+    #[test]
+    fn user_info_writes_maximum_cp_before_current_cp() {
+        let body = user_info(&UserInfoData {
+            max_cp: 512,
+            cp: 145,
+            cubics: vec![7, 9],
+            ..UserInfoData::default()
+        });
+        assert_eq!(
+            &body[body.len() - 33..body.len() - 25],
+            &[0, 2, 0, 0, 145, 0, 0, 0]
+        );
+    }
+
+    #[test]
+    fn character_names_follow_the_official_charset_boundaries() {
+        for (code, first, last) in [
+            (0, 0xac00, 0xd7a3),
+            (2, 0x3041, 0x3096),
+            (2, 0x30a1, 0x30fc),
+            (2, 0x4e00, 0x9fa5),
+            (3, 0x4e00, 0x9fa5),
+            (4, 0x4e00, 0x9fa5),
+            (5, 0x0e01, 0x0e7f),
+        ] {
+            let accepts =
+                |unit| check_character_name(&char::from_u32(unit).unwrap().to_string(), code);
+            assert!(!accepts(first - 1));
+            assert!(accepts(first));
+            assert!(accepts(last));
+            assert!(!accepts(last + 1));
+        }
+        assert!(check_character_name("Hero", 1));
+        assert!(!check_character_name("한", 1));
+        assert!(!check_character_name("😀", 2));
+    }
+
+    #[test]
+    fn ascii_and_non_ascii_consume_different_name_widths() {
+        assert!(check_character_name(&format!("{}ab", "한".repeat(7)), 0));
+        assert!(!check_character_name(&format!("{}abc", "한".repeat(7)), 0));
+        assert!(check_character_name(&"ก".repeat(12), 5));
+        assert!(!check_character_name(&"ก".repeat(13), 5));
+    }
 
     #[test]
     fn key_packet_has_the_shape_the_emitter_writes() {

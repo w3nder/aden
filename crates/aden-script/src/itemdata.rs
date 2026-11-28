@@ -98,6 +98,25 @@ pub const WEAPON_POLE: i32 = 5;
 pub const WEAPON_FIST: i32 = 6;
 pub const WEAPON_DUAL: i32 = 7;
 pub const WEAPON_DUALFIST: i32 = 8;
+pub const WEAPON_FISHING_ROD: i32 = 10;
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Ammunition {
+    #[default]
+    None,
+    Arrow,
+    Lure,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ItemAction {
+    #[default]
+    None,
+    Equip,
+    Calculator,
+    ShowHtml,
+    Other,
+}
 
 pub const ARMOR_TYPES: [&str; 4] = ["none", "light", "heavy", "magic"];
 
@@ -122,6 +141,14 @@ pub struct Item {
     pub item_type: i32,
     pub slot_bits: u32,
     pub consume_type: i32,
+    pub ammunition: Ammunition,
+    pub default_action: ItemAction,
+    pub equip_pet: bool,
+    pub pet_collar: bool,
+    pub destructible: bool,
+    pub tradable: bool,
+    pub castle_guard: bool,
+    pub equip_gender: Option<i32>,
     pub kind: i32,
     pub crystal_type: i32,
     pub weapon_type: i32,
@@ -142,17 +169,29 @@ pub struct Item {
     pub mp_consume: i32,
     pub mp_bonus: i32,
     pub weight: i32,
+    pub default_price: i32,
     pub can_penetrate: bool,
     pub damage_range: [i32; 4],
 }
 
 #[derive(Debug, Clone, Default)]
 pub struct ItemData {
+    pub html_pages: HashMap<i32, String>,
     pub by_name: HashMap<String, Item>,
     pub by_type: HashMap<i32, Item>,
 }
 
 impl Item {
+    pub fn game_consume_type(&self) -> Option<i32> {
+        match self.consume_type {
+            CONSUME_TYPE_NORMAL => Some(0),
+            CONSUME_TYPE_CHARGE => Some(1),
+            CONSUME_TYPE_STACKABLE => Some(2),
+            CONSUME_TYPE_ASSET => Some(3),
+            _ => None,
+        }
+    }
+
     pub fn stacks(&self) -> bool {
         self.consume_type == CONSUME_TYPE_ASSET || self.consume_type == CONSUME_TYPE_STACKABLE
     }
@@ -198,6 +237,7 @@ impl ItemData {
                 kind: code_of(&ITEM_KINDS, fields[1]),
                 ..Item::default()
             };
+            let mut html = None;
             for field in fields[4..].iter().flat_map(|f| f.split_whitespace()) {
                 let Some((key, value)) = field.split_once('=') else {
                     continue;
@@ -211,6 +251,37 @@ impl ItemData {
                             "consume_type_charge" => CONSUME_TYPE_CHARGE,
                             "consume_type_stackable" => CONSUME_TYPE_STACKABLE,
                             _ => CONSUME_TYPE_INVALID,
+                        }
+                    }
+                    "is_trade" => item.tradable = value == "1",
+                    "is_destruct" => item.destructible = value == "1",
+                    "equip_pet" => {
+                        item.equip_pet =
+                            unbrace(value).split(';').any(|id| !matches!(id, "" | "0"));
+                    }
+                    "can_equip_sex" => {
+                        item.equip_gender = match value {
+                            "1" => Some(0),
+                            "2" => Some(1),
+                            _ => None,
+                        };
+                    }
+                    "default_action" => {
+                        item.default_action = match value {
+                            "action_none" => ItemAction::None,
+                            "action_equip" => ItemAction::Equip,
+                            "action_calc" => ItemAction::Calculator,
+                            "action_show_html" => ItemAction::ShowHtml,
+                            _ => ItemAction::Other,
+                        };
+                    }
+                    "etcitem_type" => {
+                        item.pet_collar = value == "pet_collar";
+                        item.castle_guard = value == "castle_guard";
+                        item.ammunition = match value {
+                            "arrow" => Ammunition::Arrow,
+                            "lure" => Ammunition::Lure,
+                            _ => Ammunition::None,
                         }
                     }
                     "crystal_type" => item.crystal_type = code_of(&CRYSTAL_TYPES, value),
@@ -231,6 +302,8 @@ impl ItemData {
                     "reuse_delay" => item.reuse_delay = value.parse().unwrap_or(0),
                     "mp_consume" => item.mp_consume = value.parse().unwrap_or(0),
                     "mp_bonus" => item.mp_bonus = value.parse().unwrap_or(0),
+                    "html" => html = Some(unbracket(value)),
+                    "default_price" => item.default_price = value.parse().unwrap_or(0),
                     "weight" => item.weight = value.parse().unwrap_or(0),
                     "can_penetrate" => item.can_penetrate = value != "0",
                     "damage_range" => {
@@ -258,6 +331,11 @@ impl ItemData {
                     }
                     _ => {}
                 }
+            }
+            if item.default_action == ItemAction::ShowHtml
+                && let Some(page) = html
+            {
+                out.html_pages.insert(item.item_type, page.to_owned());
             }
             out.by_type.insert(item.item_type, item);
             out.by_name.insert(name, item);

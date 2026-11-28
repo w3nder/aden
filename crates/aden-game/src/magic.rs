@@ -1,3 +1,61 @@
+#[derive(Clone, Copy)]
+pub struct CastCost {
+    pub initial_mp: i32,
+    pub impact_mp: i32,
+    pub hp: i32,
+}
+
+impl CastCost {
+    pub fn of(skill: &aden_script::Skill, stats: &crate::stats::Stats) -> Self {
+        let base = f64::from(skill.mp_consume2);
+        let impact_mp = usize::try_from(skill.is_magic)
+            .ok()
+            .and_then(|kind| stats.mp_cost.get(kind))
+            .map_or(skill.mp_consume2, |modifier| {
+                (base * modifier.per + modifier.diff) as i32
+            });
+        Self {
+            initial_mp: skill.mp_consume1,
+            impact_mp,
+            hp: skill.hp_consume,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CastTiming {
+    pub advertised_ms: i32,
+    pub windup_ms: u64,
+    pub hit_delay_ms: u64,
+    pub recovery_ms: u64,
+}
+
+impl CastTiming {
+    pub fn of(skill: &aden_script::Skill, stats: &crate::stats::Stats) -> Self {
+        let speed = match skill.is_magic {
+            0 => stats.p_use_speed,
+            1 => stats.m_use_speed,
+            _ => 1.0,
+        }
+        .max(0.01);
+        let total = skill.skill_hit_time * 1000.0 / speed;
+        let tail = if (1312..=1314).contains(&skill.skill_id) {
+            0.0
+        } else {
+            (skill.skill_hit_cancel_time * 1000.0 / speed).max(500.0)
+        };
+        let first = (total - tail) as i32;
+        let second = (total as i32).saturating_sub(first);
+        let cool = (skill.skill_cool_time * 1000.0 / speed) as i32;
+        Self {
+            advertised_ms: total as i32,
+            windup_ms: if first >= 10 { first as u64 } else { 0 },
+            hit_delay_ms: if second >= 80 { second as u64 } else { 0 },
+            recovery_ms: if cool >= 80 { cool as u64 } else { 0 },
+        }
+    }
+}
+
 /// Dano magico portado de CSkillEffect_i_m_attack::Instant, L2Server.exe
 /// 0x7a8c20..0x7a9437. O nucleo esta em 0x7a90a7..0x7a90f5:
 ///
@@ -30,6 +88,30 @@ pub enum Resist {
     Full,
 }
 
+pub fn magic_resistance(
+    target_level: i32,
+    magic_level: i32,
+    target_wit: f64,
+    caster_wit: f64,
+    over_grade_weapon: bool,
+    mut roll: impl FnMut() -> f64,
+) -> Resist {
+    let grade_penalty = if over_grade_weapon { 160.0 } else { 0.0 };
+    let level = (f64::from(target_level) - f64::from(magic_level)) * 7.0;
+    let chance = |offset: f64, minimum: f64| {
+        let value = (level + offset + grade_penalty) * (target_wit * target_wit)
+            / (caster_wit * caster_wit);
+        value.clamp(minimum, 95.0)
+    };
+    if chance(-130.0, 0.0) > roll() {
+        Resist::Full
+    } else if chance(-100.0, 1.0) > roll() {
+        Resist::Partial
+    } else {
+        Resist::None
+    }
+}
+
 pub fn damage(m_atk: f64, m_def: f64, power: f64, attribute: f64) -> f64 {
     if m_def <= 0.0 {
         return 0.0;
@@ -38,24 +120,20 @@ pub fn damage(m_atk: f64, m_def: f64, power: f64, attribute: f64) -> f64 {
 }
 
 pub fn apply(base: f64, resist: Resist, critical: bool, pvp_rate: f64) -> f64 {
+    let scaled = base * pvp_rate;
     let mut out = match resist {
         Resist::Full => FULL_RESIST_DAMAGE,
-        Resist::Partial => base * PARTIAL_RESIST,
-        Resist::None => base,
+        Resist::Partial => scaled * PARTIAL_RESIST,
+        Resist::None => scaled,
     };
-    out *= pvp_rate;
     if critical {
         out *= CRITICAL_MULTIPLIER;
     }
     out
 }
 
-/// 0x7a904e..0x7a906f: a chance e `nivel * 0.5 * [caster+0x770] + [caster+0x778]`,
-/// comparada contra `rand()/32767 * 100`. Os dois campos vem do motor de atributos e eu
-/// ainda nao portei quem os escreve, entao quem chama passa o que tiver; com fator zero
-/// a chance fica no termo aditivo, que e o que um personagem sem bonus tem.
-pub fn critical_chance(caster_level: f64, rate_factor: f64, rate_add: f64) -> f64 {
-    caster_level * 0.5 * rate_factor + rate_add
+pub fn critical_chance(caster_wit_bonus: f64, rate_factor: f64, rate_add: f64) -> f64 {
+    caster_wit_bonus * 0.5 * rate_factor + rate_add
 }
 
 pub fn rolls_critical(chance: f64, roll: f64) -> bool {
@@ -73,8 +151,27 @@ mod tests {
     }
 
     #[test]
+    fn magic_resistance_uses_wit_level_difference_two_rolls_and_native_limits() {
+        let chance = |target, magic, wit, over_grade, rolls: [f64; 2]| {
+            let mut rolls = rolls.into_iter();
+            magic_resistance(target, magic, wit, 1.0, over_grade, || {
+                rolls.next().unwrap()
+            })
+        };
+        assert_eq!(chance(20, 20, 1., false, [0., 1.]), Resist::None);
+        assert_eq!(chance(20, 20, 1., false, [0., 0.99]), Resist::Partial);
+        assert_eq!(chance(40, 20, 1., false, [9.99, 99.]), Resist::Full);
+        assert_eq!(chance(40, 20, 1., false, [10., 39.99]), Resist::Partial);
+        assert_eq!(chance(40, 20, 0.5, false, [2.5, 10.]), Resist::None);
+        assert_eq!(chance(20, 20, 1., true, [29., 99.]), Resist::Full);
+        assert_eq!(chance(80, 1, 1., false, [95., 95.]), Resist::None);
+        assert_eq!(critical_chance(1.2, 2., 3.), 4.2);
+    }
+
+    #[test]
     fn a_full_resist_leaves_one_point_not_zero() {
         assert_eq!(apply(5000.0, Resist::Full, false, 1.0), 1.0);
+        assert_eq!(apply(5000.0, Resist::Full, true, 0.5), 4.0);
     }
 
     #[test]
@@ -235,7 +332,7 @@ pub fn resist_of(table: &[f64], attribute: i32) -> f64 {
 pub fn attribute_bonus(target_resist: &[f64], caster_attributes: &[i32]) -> f64 {
     let mut out = 1.0;
     for attribute in caster_attributes {
-        if ATTRIBUTE_SKIP.contains(attribute) {
+        if *attribute < 8 || ATTRIBUTE_SKIP.contains(attribute) {
             continue;
         }
         out *= resist_of(target_resist, *attribute);
@@ -293,10 +390,8 @@ mod attribute_tests {
     }
 }
 
-/// O sorteio de 0x7a9027..0x7a9049: `rand() / 32767.0 * 100.0`. O divisor e o RAND_MAX
-/// do runtime da Microsoft, que e o que o binario usa.
-pub const RAND_MAX: f64 = 32767.0;
+pub use crate::combat::ROLL_MAX as RAND_MAX;
 
 pub fn critical_roll() -> f64 {
-    f64::from(rand::random::<u16>().min(32767)) / RAND_MAX * 100.0
+    crate::combat::percent_roll(crate::combat::roll())
 }

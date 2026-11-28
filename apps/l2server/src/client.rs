@@ -1,4 +1,4 @@
-use crate::authlink::Channel;
+use crate::authlink::{Channel, RestartOutcome};
 use crate::creation::MAX_CHARACTERS;
 use aden_crypto::GameCrypt;
 use aden_game::world::{Outbound, Session};
@@ -11,6 +11,10 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::net::tcp::OwnedReadHalf;
 use tokio::sync::mpsc;
+use tokio::time::{Instant, Interval, MissedTickBehavior};
+
+use aden_game::world::CREATURE_TICK_MS;
+const CHARACTER_SAVE_PERIOD: Duration = Duration::from_millis(CREATURE_TICK_MS * 201);
 
 pub const LOGIN_REJECTED: u8 = 0x14;
 
@@ -40,7 +44,7 @@ pub async fn serve(
     let (reader, writer) = stream.into_split();
     let pump = tokio::spawn(write_loop(writer, outbox));
 
-    let account_id = read_loop(
+    let (account_id, character_id) = read_loop(
         reader,
         peer,
         socket_id,
@@ -51,9 +55,16 @@ pub async fn serve(
     )
     .await;
 
-    channel.save_character(socket_id, "saida do mundo");
+    if let Some(char_id) = character_id {
+        channel.end_character_visit(socket_id, char_id);
+    }
     let _ = mailbox.send(Outbound::Close);
     let _ = pump.await;
+    channel.forget_shop(socket_id);
+    channel.forget_trainer(socket_id);
+    channel.cancel_trade(socket_id);
+    channel.forget_warehouse(socket_id);
+    channel.forget_player_pledge(socket_id);
     channel.world.close_socket(socket_id, account_id);
     if let Some(account_id) = account_id {
         channel.quit_game(account_id, 0);
@@ -99,26 +110,54 @@ async fn read_loop(
     channel: &Arc<Channel>,
     timeout: Duration,
     key_packet_tail: i32,
-) -> Option<i32> {
+) -> (Option<i32>, Option<i32>) {
+    let mut character_id = None;
     let mut crypt: Option<GameCrypt> = None;
     let mut account_id = None;
     let mut last_opcode = 0u8;
+    let mut character_save = None;
+    let mut creature_ticks = None;
+    let mut pulse = 0;
     loop {
-        let body = match tokio::time::timeout(timeout, read_frame(&mut reader)).await {
+        let read = tokio::time::timeout(timeout, read_frame(&mut reader));
+        tokio::pin!(read);
+        let result = loop {
+            tokio::select! {
+                result = &mut read => break result,
+                () = wait_for_tick(&mut creature_ticks) => {
+                    channel.room_tick(socket_id);
+                    pulse = (pulse + 1) % 5;
+                    if pulse == 0 {
+                        channel.regenerate_player(socket_id);
+                    }
+                }
+                () = wait_for_tick(&mut character_save) => {
+                    if account_id
+                        .and_then(|id| channel.world.session_of(id))
+                        .is_some_and(|session| session.socket_id == socket_id)
+                    {
+                        channel.save_character(socket_id, "periodic save");
+                        channel.save_skill_reuse(socket_id);
+                        channel.save_abnormals(socket_id);
+                    }
+                }
+            }
+        };
+        let body = match result {
             Ok(Ok(Some(mut body))) => {
                 if let Some(crypt) = crypt.as_mut() {
                     crypt.decrypt(&mut body);
                 }
                 body
             }
-            Ok(Ok(None)) => return account_id,
+            Ok(Ok(None)) => return (account_id, character_id),
             Ok(Err(e)) => {
                 log::debug!("{peer}: {e}");
-                return account_id;
+                return (account_id, character_id);
             }
             Err(_) => {
                 log::debug!("{peer}: idle for {}s", timeout.as_secs());
-                return account_id;
+                return (account_id, character_id);
             }
         };
 
@@ -127,19 +166,33 @@ async fn read_loop(
                 Ok(seed) => seed,
                 Err(e) => {
                     log::debug!("{peer}: {e}");
-                    return account_id;
+                    return (account_id, character_id);
                 }
             };
-            let Some(seed) = seed else { return account_id };
+            let Some(seed) = seed else {
+                return (account_id, character_id);
+            };
             crypt = Some(GameCrypt::from_seed(seed));
             continue;
         }
 
+        if channel.world.take_char_list_delivery(socket_id) {
+            last_opcode = game::C_AUTH_LOGIN;
+        }
         let opcode = match body.first() {
             Some(opcode) => *opcode,
-            None => return account_id,
+            None => return (account_id, character_id),
         };
+        if channel.world.awaiting_appearance(socket_id)
+            && !matches!(
+                opcode,
+                game::C_APPEARING | game::C_LOGOUT | game::C_REQUEST_RESTART
+            )
+        {
+            continue;
+        }
         match opcode {
+            game::C_APPEARING => channel.appear_after_teleport(socket_id),
             game::C_AUTH_LOGIN if account_id.is_none() => {
                 match login(&body, socket_id, mailbox, channel) {
                     Ok(id) => {
@@ -149,14 +202,94 @@ async fn read_loop(
                     Err(e) => {
                         log::info!("{peer}: login refused: {e}");
                         let _ = mailbox.send(Outbound::Packet(vec![LOGIN_REJECTED]));
-                        return account_id;
+                        return (account_id, character_id);
                     }
+                }
+            }
+            game::C_REQUEST_RESTART => {
+                if let (Some(account), Some(character)) = (account_id, character_id) {
+                    match channel.return_to_character_selection(socket_id, account, character) {
+                        RestartOutcome::InWorld => {}
+                        RestartOutcome::Selection => {
+                            character_id = None;
+                            character_save = None;
+                            creature_ticks = None;
+                        }
+                        RestartOutcome::Close => return (account_id, None),
+                    }
+                }
+            }
+            game::C_LOGOUT => {
+                if channel.world.selected_char_id(socket_id).is_none() {
+                    return (account_id, character_id);
+                }
+                if channel.world.in_recent_combat(socket_id) {
+                    let _ = mailbox.send(Outbound::Packet(game::system_message(
+                        game::SYS_CANNOT_LOG_OUT_DURING_COMBAT,
+                        0,
+                    )));
+                } else {
+                    let _ = mailbox.send(Outbound::Packet(vec![game::S_LOGOUT_OK]));
+                    return (account_id, character_id);
                 }
             }
             game::C_CHARACTER_DELETE if account_id.is_some() => {
                 match game::read_character_slot(&body, game::C_CHARACTER_DELETE) {
                     Ok(slot) => delete_character(slot, socket_id, channel),
                     Err(e) => log::warn!("{peer}: malformed delete request: {e}"),
+                }
+            }
+            0x23 => channel.legacy_create_pledge(socket_id, &body),
+            0x26 | 0x27 => channel.handle_pledge_departure(socket_id, &body),
+            0x24 | 0x25 => channel.handle_pledge_invitation(socket_id, &body),
+            aden_proto::pledge::REQUEST_INFO => channel.show_pledge_info(socket_id, &body),
+            aden_proto::pledge::MANAGE_POWER => channel.manage_pledge_power(socket_id, &body),
+            game::C_MAKE_MACRO | game::C_DELETE_MACRO => {
+                let Some(char_id) = channel.world.selected_char_id(socket_id) else {
+                    return (account_id, character_id);
+                };
+                if let Ok(action) = aden_proto::macros::MacroAction::from_client(&body) {
+                    channel.request_macro(char_id, socket_id, &action);
+                }
+            }
+            game::C_SHORT_CUT_USE => log::warn!("{peer}: unused shortcut use request"),
+            game::C_SHORT_CUT_REGISTER | game::C_SHORT_CUT_DELETE => {
+                use aden_proto::cached::ShortcutRecord;
+                use aden_proto::generated::client_to_server as packets;
+                if channel.world.selected_char_id(socket_id).is_none() {
+                    return (account_id, character_id);
+                }
+                if body[0] == game::C_SHORT_CUT_REGISTER {
+                    if let Ok(request) = packets::read_short_cut_register_packet(&body)
+                        && (1..=5).contains(&request.field_1)
+                    {
+                        let id = if request.field_1 == game::SHORTCUT_ITEM {
+                            let Some(id) = channel.world.item_db_id(socket_id, request.field_3)
+                            else {
+                                continue;
+                            };
+                            id
+                        } else {
+                            request.field_3
+                        };
+                        channel.edit_shortcut(
+                            socket_id,
+                            ShortcutRecord {
+                                kind: request.field_1,
+                                slot: request.field_2,
+                                id,
+                                category: request.field_4.wrapping_sub(1),
+                            },
+                        );
+                    }
+                } else if let Ok(request) = packets::read_short_cut_delete_packet(&body) {
+                    channel.edit_shortcut(
+                        socket_id,
+                        ShortcutRecord {
+                            slot: request.field_1,
+                            ..Default::default()
+                        },
+                    );
                 }
             }
             game::C_ACTION if account_id.is_some() => match game::read_action(&body) {
@@ -172,7 +305,13 @@ async fn read_loop(
                     let attackable = channel
                         .world
                         .npc(action.object_id)
-                        .and_then(|n| channel.creation.npcs.get(&n.name).map(|t| t.can_be_attacked))
+                        .and_then(|n| {
+                            channel
+                                .creation
+                                .npcs
+                                .get(&n.name)
+                                .map(|t| t.can_be_attacked)
+                        })
                         .unwrap_or(false);
                     if already && attackable {
                         channel.start_attack(socket_id, action.object_id);
@@ -188,12 +327,12 @@ async fn read_loop(
                 match game::read_wide_string_request(&body, game::C_REQUEST_LINK_HTML) {
                     Ok(page) => {
                         log::info!("{peer}: link html {page:?}");
-                        let target = channel.world.target_of(socket_id);
-                        channel.show_page(socket_id, target, &page);
+                        channel.follow_html_link(socket_id, &page);
                     }
                     Err(e) => log::warn!("{peer}: malformed link html: {e}"),
                 }
             }
+            0x22 if character_id.is_some() => channel.board_write(socket_id, &body),
             game::C_REQUEST_BYPASS_TO_SERVER if account_id.is_some() => {
                 match game::read_wide_string_request(&body, game::C_REQUEST_BYPASS_TO_SERVER) {
                     Ok(raw) => {
@@ -202,15 +341,13 @@ async fn read_loop(
                     Err(e) => log::warn!("{peer}: malformed bypass: {e}"),
                 }
             }
-            game::C_ATTACK if account_id.is_some() => {
-                match game::read_attack_request(&body) {
-                    Ok(action) => {
-                        log::info!("{peer}: attack on object {}", action.object_id);
-                        channel.start_attack(socket_id, action.object_id);
-                    }
-                    Err(e) => log::warn!("{peer}: malformed attack: {e}"),
+            game::C_ATTACK if account_id.is_some() => match game::read_attack_request(&body) {
+                Ok(action) => {
+                    log::info!("{peer}: attack on object {}", action.object_id);
+                    channel.start_attack(socket_id, action.object_id);
                 }
-            }
+                Err(e) => log::warn!("{peer}: malformed attack: {e}"),
+            },
             game::C_REQUEST_MAGIC_SKILL_USE if account_id.is_some() => {
                 match game::read_magic_skill_use(&body) {
                     Ok(request) => {
@@ -225,13 +362,121 @@ async fn read_loop(
                     Err(e) => log::warn!("{peer}: malformed magic skill use: {e}"),
                 }
             }
+            0x5e..=0x61 | 0xa0 | 0xcb | 0xcc if character_id.is_some() => {
+                channel.friend_request(socket_id, &body)
+            }
+            0x29..=0x2d if character_id.is_some() => {
+                channel.party_request(socket_id, &body);
+            }
+            0xd0 if character_id.is_some() && matches!(body.get(1..3), Some([13..=15, 0])) => {
+                channel.command_request(socket_id, &body)
+            }
+            0xaa if character_id.is_some() => channel.command_request(socket_id, &body),
+            0x6f..=0x71 if character_id.is_some() => channel.room_request(socket_id, &body),
+            0xd0 if character_id.is_some() && matches!(body.get(1..3), Some([1..=3, 0])) => {
+                channel.room_request(socket_id, &body)
+            }
+            0xd0 if character_id.is_some() && body.get(1..3) == Some(&[4, 0]) => {
+                channel.party_request(socket_id, &body);
+            }
+            game::C_SOCIAL_ACTION | game::C_START_ROTATING | game::C_FINISH_ROTATING
+                if character_id.is_some() =>
+            {
+                channel.character_animation(socket_id, &body);
+            }
+            game::C_REQUEST_TARGET_CANCEL if character_id.is_some() => {
+                if let Ok(request) =
+                    aden_proto::generated::client_to_server::read_sek_costume(&body)
+                {
+                    channel.cancel_target(socket_id, request.field_1 != 0);
+                }
+            }
+            game::C_CHANGE_MOVE_TYPE => {
+                let Ok(request) =
+                    aden_proto::generated::client_to_server::read_change_move_type_packet(&body)
+                else {
+                    continue;
+                };
+                if channel.world.selected_char_id(socket_id).is_none() {
+                    return (account_id, character_id);
+                }
+                if let Some(mode) = aden_game::movement::MoveType::from_request(request.field_1) {
+                    channel.change_move_type(socket_id, mode);
+                } else {
+                    log::warn!(
+                        "socket {socket_id}: invalid movement type {}",
+                        request.field_1
+                    );
+                }
+            }
+            game::C_CHANGE_WAIT_TYPE => {
+                let Ok(request) =
+                    aden_proto::generated::client_to_server::read_change_stop_type_packet(&body)
+                else {
+                    continue;
+                };
+                if channel.world.selected_char_id(socket_id).is_none() {
+                    return (account_id, character_id);
+                }
+                if let Some(posture) = aden_game::movement::Posture::from_request(request.field_1) {
+                    channel.change_posture(socket_id, posture);
+                }
+            }
+            game::C_REQUEST_ACTION_USE => {
+                let Ok(request) = aden_proto::generated::client_to_server::read_icon_action(&body)
+                else {
+                    continue;
+                };
+                let Some(mode) = channel.world.move_type_of(socket_id) else {
+                    return (account_id, character_id);
+                };
+                match request.field_1 {
+                    0 => {
+                        if let Some(posture) = channel.world.posture_of(socket_id) {
+                            channel.change_posture(socket_id, posture.toggled());
+                        }
+                    }
+                    1 => channel.change_move_type(socket_id, mode.toggled()),
+                    action => log::debug!("socket {socket_id}: unhandled action {action}"),
+                }
+            }
+            game::C_QUEST_DESTROY if character_id.is_some() => {
+                if let Ok(request) =
+                    aden_proto::generated::client_to_server::read_destroy_quest(&body)
+                {
+                    channel.destroy_quest(socket_id, request.field_1);
+                }
+            }
+            game::C_QUEST_LIST if character_id.is_some() => channel.send_quest_list(socket_id),
+            game::C_RESTART_POINT => {
+                let Ok(point) = game::read_character_slot(&body, game::C_RESTART_POINT) else {
+                    continue;
+                };
+                if channel.world.selected_char_id(socket_id).is_none() {
+                    return (account_id, character_id);
+                }
+                if !matches!(point, 1..=3) {
+                    channel.restart_in_village(socket_id);
+                }
+            }
             game::C_VALIDATE_POSITION if account_id.is_some() => {
+                if channel
+                    .world
+                    .vitals_of(socket_id)
+                    .is_some_and(|vitals| !vitals.alive())
+                {
+                    continue;
+                }
                 match game::read_validate_position(&body) {
                     Ok(p) => {
-                        channel
-                            .world
-                            .set_position(socket_id, [p.x, p.y, p.z], p.heading);
-                        if let Some(char_id) = channel.world.selected_char_id(socket_id) {
+                        channel.set_position(socket_id, [p.x, p.y, p.z], p.heading);
+                        channel.send_npcs_around(
+                            socket_id,
+                            p.x,
+                            p.y,
+                            crate::authlink::NPC_VIEW_RANGE,
+                        );
+                        if let Some(char_id) = channel.world.player_object_id(socket_id) {
                             let _ = mailbox.send(Outbound::Packet(game::validate_location(
                                 char_id, p.x, p.y, p.z, p.heading,
                             )));
@@ -241,38 +486,114 @@ async fn read_loop(
                 }
             }
             game::C_MOVE_BACKWARD_TO_LOCATION if account_id.is_some() => {
+                if channel
+                    .world
+                    .vitals_of(socket_id)
+                    .is_some_and(|vitals| !vitals.alive())
+                {
+                    continue;
+                }
                 match game::read_move_request(&body) {
                     Ok(m) => {
+                        if channel.world.posture_of(socket_id)
+                            == Some(aden_game::movement::Posture::Sitting)
+                        {
+                            let _ = mailbox.send(Outbound::Packet(game::action_failed()));
+                            continue;
+                        }
                         channel.stop_attack(socket_id);
-                        channel
-                            .world
-                            .set_position(socket_id, [m.from_x, m.from_y, m.from_z], 0);
-                        if let Some(char_id) = channel.world.selected_char_id(socket_id) {
-                            let _ = mailbox.send(Outbound::Packet(game::move_to_location(
-                                char_id,
-                                [m.to_x, m.to_y, m.to_z],
-                                [m.from_x, m.from_y, m.from_z],
-                            )));
+                        let origin = [m.from_x, m.from_y, m.from_z];
+                        let destination = [m.to_x, m.to_y, m.to_z];
+                        channel.set_position(socket_id, origin, 0);
+                        let distance = origin
+                            .iter()
+                            .zip(destination)
+                            .map(|(&a, b)| (f64::from(b) - f64::from(a)).powi(2))
+                            .sum::<f64>()
+                            .sqrt();
+                        if let Ok(duration) =
+                            Duration::try_from_secs_f64(distance / channel.speed_of(socket_id))
+                        {
+                            channel.world.set_motion(socket_id, destination, duration);
+                        }
+                        if let Some(char_id) = channel.world.player_object_id(socket_id) {
+                            channel.send_player_action(
+                                socket_id,
+                                game::move_to_location(
+                                    char_id,
+                                    [m.to_x, m.to_y, m.to_z],
+                                    [m.from_x, m.from_y, m.from_z],
+                                ),
+                            );
                         }
                     }
                     Err(e) => log::warn!("{peer}: malformed move: {e}"),
                 }
             }
-            game::C_USE_ITEM if account_id.is_some() => {
-                match game::read_use_item_request(&body) {
-                    Ok(object_id) => channel.request_use_item(socket_id, object_id),
-                    Err(e) => log::warn!("{peer}: malformed use item: {e}"),
+            game::C_EQUIP_ITEM if account_id.is_some() => {
+                if let Ok(request) =
+                    aden_proto::generated::client_to_server::read_equip_item_packet(&body)
+                {
+                    let Some(db_id) = channel.world.item_db_id(socket_id, request.field_1) else {
+                        continue;
+                    };
+                    channel.change_equipment(
+                        socket_id,
+                        crate::equipment::Request::Equip {
+                            object_id: db_id,
+                            slot: request.field_2,
+                        },
+                    );
                 }
             }
+            game::C_USE_ITEM if account_id.is_some() => match game::read_use_item_request(&body) {
+                Ok(object_id) => channel.request_use_item(socket_id, object_id),
+                Err(e) => log::warn!("{peer}: malformed use item: {e}"),
+            },
             game::C_REQUEST_ITEM_LIST if account_id.is_some() => {
                 channel.answer_item_list(socket_id);
+            }
+            aden_proto::shop::BUY_FROM_NPC | aden_proto::shop::SELL_TO_NPC
+                if account_id.is_some() =>
+            {
+                if let Err(error) = channel.shop_order(socket_id, &body)
+                    && let Some(mailbox) = channel.world.mailbox_of(socket_id)
+                {
+                    let _ = mailbox.send(Outbound::Packet(error.packet()));
+                }
+            }
+            0x15..=0x17 | 0x44 if account_id.is_some() => channel.handle_trade(socket_id, &body),
+            0x31 | 0x32 if account_id.is_some() => channel.warehouse_order(socket_id, &body),
+            0x59 if account_id.is_some() => {
+                if let Ok(request) =
+                    aden_proto::generated::client_to_server::read_destroy_item(&body)
+                {
+                    channel.destroy_item(socket_id, request.field_1, request.field_2);
+                }
+            }
+            0x6b if account_id.is_some() => {
+                if let Ok(r) =
+                    aden_proto::generated::client_to_server::read_acquire_skill_info(&body)
+                {
+                    channel.select_trainer_skill(socket_id, r.field_1, r.field_2, r.field_3);
+                }
+            }
+            0x6c if account_id.is_some() => {
+                if let Ok(r) =
+                    aden_proto::generated::client_to_server::read_request_acquire_skill(&body)
+                {
+                    channel
+                        .learn_trainer_skill(socket_id, r.field_1, r.field_2, r.field_3)
+                        .await;
+                }
             }
             game::C_REQUEST_SKILL_LIST if account_id.is_some() => {
                 channel.answer_skill_list(socket_id);
             }
             game::C_REQUEST_UNEQUIP_ITEM if account_id.is_some() => {
                 match game::read_unequip(&body) {
-                    Ok(slot_mask) => channel.unequip_slot(socket_id, slot_mask),
+                    Ok(slot_mask) => channel
+                        .change_equipment(socket_id, crate::equipment::Request::Remove(slot_mask)),
                     Err(e) => log::warn!("{peer}: malformed unequip: {e}"),
                 }
             }
@@ -291,9 +612,9 @@ async fn read_loop(
                 log::debug!("{peer}: magic skill list");
             }
             game::C_REMAIN_COOL_TIME if account_id.is_some() => {
-                let _ = mailbox.send(Outbound::Packet(game::cool_time(0, &[])));
+                channel.send_cool_time(socket_id);
             }
-            game::C_ENTER_WORLD if account_id.is_some() => {
+            game::C_ENTER_WORLD if account_id.is_some() && character_id.is_none() => {
                 match game::read_enter_world(&body) {
                     Ok(tokens) => {
                         let Some(char_id) = channel.world.selected_char_id(socket_id) else {
@@ -303,9 +624,31 @@ async fn read_loop(
                         log::info!(
                             "socket {socket_id} enters the world as character {char_id}, tokens {tokens:?}"
                         );
-                        channel.request_load_items(char_id, socket_id);
+                        if !channel
+                            .load_initial_inventory(char_id, socket_id, timeout)
+                            .await
+                        {
+                            log::warn!(
+                                "socket {socket_id} could not load inventory for character {char_id}"
+                            );
+                            return (account_id, character_id);
+                        }
+                        channel.seed_vitals(socket_id);
                         channel.send_user_info(socket_id);
                         channel.send_enter_world_tail(socket_id);
+                        channel.publish_initial_inventory(socket_id, char_id);
+                        if character_id.is_none() {
+                            channel.begin_character_visit(socket_id, char_id, peer.ip());
+                            character_id = Some(char_id);
+                            let jitter =
+                                Duration::from_millis(rand::random_range(1..=CREATURE_TICK_MS));
+                            character_save = Some(creature_timer(CHARACTER_SAVE_PERIOD, jitter));
+                            pulse = 0;
+                            creature_ticks = Some(creature_timer(
+                                Duration::from_millis(CREATURE_TICK_MS),
+                                jitter,
+                            ));
+                        }
                     }
                     Err(e) => log::warn!("{peer}: malformed enter world: {e}"),
                 }
@@ -351,6 +694,21 @@ async fn read_loop(
             ),
         }
         last_opcode = opcode;
+    }
+}
+
+fn creature_timer(period: Duration, jitter: Duration) -> Interval {
+    let mut timer = tokio::time::interval_at(Instant::now() + period + jitter, period);
+    timer.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    timer
+}
+
+async fn wait_for_tick(timer: &mut Option<Interval>) {
+    match timer {
+        Some(timer) => {
+            timer.tick().await;
+        }
+        None => std::future::pending().await,
     }
 }
 
@@ -404,10 +762,8 @@ fn refuse_create(
     refresh: bool,
 ) {
     let _ = mailbox.send(Outbound::Packet(game::char_create_fail(reason)));
-    if refresh {
-        if let Some(account_id) = channel.world.account_of(socket_id) {
-            channel.request_char_list(account_id, socket_id);
-        }
+    if refresh && let Some(account_id) = channel.world.account_of(socket_id) {
+        channel.request_char_list(account_id, socket_id);
     }
 }
 
@@ -591,4 +947,36 @@ async fn read_frame(reader: &mut OwnedReadHalf) -> Result<Option<Vec<u8>>, Clien
     let mut body = vec![0u8; len];
     reader.read_exact(&mut body).await?;
     Ok(Some(body))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn periodic_save_waits_for_the_first_commit_and_then_repeats() {
+        let entered = Instant::now();
+        let mut timer = Some(creature_timer(
+            CHARACTER_SAVE_PERIOD,
+            Duration::from_millis(1),
+        ));
+
+        wait_for_tick(&mut timer).await;
+        let first = Instant::now();
+        assert!(first - entered > CHARACTER_SAVE_PERIOD);
+        assert!(first - entered <= CHARACTER_SAVE_PERIOD + Duration::from_millis(CREATURE_TICK_MS));
+
+        wait_for_tick(&mut timer).await;
+        assert_eq!(Instant::now() - first, CHARACTER_SAVE_PERIOD);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn no_periodic_save_is_due_before_entering_world() {
+        let mut timer = None;
+        assert!(
+            tokio::time::timeout(CHARACTER_SAVE_PERIOD, wait_for_tick(&mut timer))
+                .await
+                .is_err()
+        );
+    }
 }

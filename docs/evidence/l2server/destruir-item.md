@@ -1,0 +1,13 @@
+# Destruição de item pelo inventário
+
+O cliente C4 envia 0x59 seguido de dois dwords, objeto do mundo e quantidade. O handler `DestroyItem` 0x86fc00 procura o objeto de item e confirma sua presença no inventário do usuário pelo ID do banco (0x86fe77–0x86fe97). A posição virtual +0x2f8, chamada em 0x86fead, lê o byte +0x76 do template em 0x62b850. O campo do script é `is_destruct`. O arquivo local contém 2.228 itens de quest com a flag ligada e três com a flag desligada. O ramo proibido para quest envia a mensagem 98. Para a coleira protegida, o ramo 0x86ff0e–0x86ff22 envia 557. Uma quantidade negativa ou maior que a quantidade existente envia 163 (0x86ffc6–0x87003b).
+
+Em 0x521007–0x521027, o pedido ao CacheD é 0x28 e seis dwords, personagem no banco, item no banco, objeto do item no mundo, tipo de consumo, objeto do jogador no mundo e quantidade. Em Cached.exe 0x4c2360, `CWareHouse::DestroyItem` subtrai a quantidade dos tipos 2 e 3 e apaga a linha quando o saldo é zero. Para os demais tipos, apaga o objeto individual. A resposta 0x1e contém objeto do jogador, objeto do item e saldo restante. O valor -1 indica falha. Zero é uma quantidade admissível no cliente C4. Numa pilha deixa o saldo intacto e num objeto individual entra no ramo de exclusão.
+
+`DestroyItemPacket` 0x554e70 valida os dois IDs de mundo e chama `User::DestroyItemReturn` 0x8020a0. Quando o saldo é zero, remove o equipamento e o objeto. Um saldo positivo atualiza a mesma pilha. Ambas as respostas válidas passam a `User::SendItemList` 0x819c40 para publicar a alteração.
+
+## Coleiras
+
+Em 0x870062, o tipo de etcitem 7 escolhe um fluxo separado. `CDB::DeletePet` 0x529730 envia 0x88 com objeto do jogador, ID do personagem no banco, ID da coleira no banco e motivo 2. O CacheD devolve 0x76 com objeto do jogador, sucesso e ID da coleira. `CPetDB::DeletePet` 0x452280 chama `CWareHouse::DeleteAllItem` e o procedure `lin_DeletePet`. `lin_LoadPetItems` identifica os itens do pet por `char_id=pet_id` e `warehouse=5`. O Rust agrupa a remoção da coleira, do inventário do pet e do registro em uma transação. A resposta positiva em 0x55fd70–0x55fde8 atualiza o inventário e envia a mensagem 302.
+
+O teste de servidor verifica propriedade do item, recusas por flag e quantidade, saldo parcial, exclusão completa e os dois caminhos do CacheD. O teste com PostgreSQL verifica reinício, saldo e remoção da mochila do pet. O comércio direto entre jogadores, o pet atualmente invocado e os estados especiais do personagem que o C4 testa em `User::IsItemUsable` e em 0x86fd32–0x86fdc2 ainda dependem da implementação desses sistemas.

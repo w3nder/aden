@@ -14,7 +14,10 @@ fn short_range_walks_to_two_thirds_and_accepts_at_full() {
         }
     );
     assert_eq!(got.distance, 47);
-    assert!(got.distance < got.acceptable, "anda mais perto do que aceita");
+    assert!(
+        got.distance < got.acceptable,
+        "anda mais perto do que aceita"
+    );
 }
 
 #[test]
@@ -26,7 +29,10 @@ fn long_range_takes_a_hundred_off_instead() {
 
 #[test]
 fn the_boundary_is_three_hundred() {
-    assert_eq!(approach(300, 0.0).distance, (300.0 * SHORT_RANGE_FACTOR) as i32);
+    assert_eq!(
+        approach(300, 0.0).distance,
+        (300.0 * SHORT_RANGE_FACTOR) as i32
+    );
     assert_eq!(approach(301, 0.0).distance, 201);
 }
 
@@ -47,7 +53,16 @@ fn friendly_targets_use_fixed_distances() {
 #[test]
 fn flat_ground_reduces_to_radii_plus_range() {
     let flat = |distance: f64| {
-        attackable(40.0, 9.0, 12.0, distance * distance, 25.0, 15.0, -2948, -2948)
+        attackable(
+            40.0,
+            9.0,
+            12.0,
+            distance * distance,
+            25.0,
+            15.0,
+            -2948,
+            -2948,
+        )
     };
     assert!(flat(60.0), "60 deve entrar em 40 + 21");
     assert!(flat(61.0), "61 e exatamente o limite");
@@ -56,9 +71,7 @@ fn flat_ground_reduces_to_radii_plus_range() {
 
 #[test]
 fn overlapping_bodies_ignore_distance() {
-    assert!(attackable(
-        0.0, 20.0, 20.0, 10.0 * 10.0, 25.0, 15.0, 0, 0
-    ));
+    assert!(attackable(0.0, 20.0, 20.0, 10.0 * 10.0, 25.0, 15.0, 0, 0));
 }
 
 #[test]

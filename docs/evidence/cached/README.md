@@ -190,11 +190,24 @@ do delete. Confere dos dois lados: o emissor em 0x468b68 manda `"cdd", 4, 3, soc
 `CreateCharacterFailurePacket` do L2Server faz `Disassemble("dd")` em 0x5751ab e usa o
 **segundo** campo para achar o socket (0x5751ba).
 
-`CheckCharacterName` (0x4b0990): comprimento em `1..=16`, ou `1..=24` quando o `code` e 5
-(0x4b0a36/0x4b0a3d); cada caractere tem de ser `0-9`, `a-z` ou `A-Z` (0x4b0a72..0x4b0a91). Os
-codigos 1 a 5 abrem faixas por idioma numa tabela de salto em 0x4b0b64 (Hangul, Hiragana e
-outras) — **o porte ainda nao cobre essas faixas**. O `code` vem do global 0x572980, que no porte
-e o `name_charset_code` do `cached.toml`.
+`CheckCharacterName` (0x4b0990) mede o nome como UTF-16. O limite é 16
+(24 para código 5), com peso 1 para `0–9`, `A–Z`, `a–z` e peso 2 para
+as demais unidades aceitas. O salto em 0x4b0aa1 usa a tabela 0x4b0b64:
+
+| Código | Faixas adicionais inclusivas | Instruções |
+|---|---|---|
+| 0 | U+AC00–U+D7A3 | 0x4b0aa8–0x4b0ab1 |
+| 1 | nenhuma | 0x4b0b0d |
+| 2, 3, 4 | U+3041–U+3096, U+30A1–U+30FC, U+4E00–U+9FA5 | 0x4b0abe–0x4b0adf |
+| 5 | U+0E01–U+0E7F | 0x4b0ab3–0x4b0abc |
+
+Códigos fora da tabela também só aceitam alfanuméricos ASCII.
+O Aden aplica as faixas a partir de `name_charset_code`. O L2Server oficial
+repete a validação em 0x899ec0, com um filtro adicional de glifos quando
+o global em 0xc6b8a4 está habilitado. A configuração C4 disponível traz
+`[FONTCHECK] fontcheck=0` e referencia `smallfont.gly`, ausente do pacote.
+O filtro opcional permanece nos alvos `NFontCheck::CheckCode` 0x5c2ac0 e
+`NFontCheck::Init` 0x5c2d20.
 
 O `lin_CreateChar` original tem uma troca entre colunas e valores que vale registrar: as colunas
 sao `PK, PKpardon, duel` e os valores `@PK, @Duel, @PKPardon`, nessa ordem. Como o CacheD manda

@@ -74,15 +74,14 @@ impl Config {
     pub fn load(path: &Path) -> Result<Self, ConfigError> {
         let name = path.display().to_string();
         let text = std::fs::read_to_string(path).map_err(|e| ConfigError::Io(name.clone(), e))?;
-        let mut config: Config =
-            toml::from_str(&text).map_err(|e| ConfigError::Parse(name, e))?;
+        let mut config: Config = toml::from_str(&text).map_err(|e| ConfigError::Parse(name, e))?;
         // A URL do banco vem de ADEN_DB_URL quando a variavel existe, e o toml so guarda
         // um exemplo sem segredo. Credencial em arquivo rastreado vaza no primeiro push,
         // e esta ja vazou uma vez: o aden.env, fora do git, e o lugar dela.
-        if let Ok(url) = std::env::var("ADEN_DB_URL") {
-            if !url.is_empty() {
-                config.db.url = url;
-            }
+        if let Ok(url) = std::env::var("ADEN_DB_URL")
+            && !url.is_empty()
+        {
+            config.db.url = url;
         }
         if config.servers.is_empty() {
             return Err(ConfigError::NoServers);

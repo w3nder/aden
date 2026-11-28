@@ -1,5 +1,5 @@
 use aden_game::combat::{
-    Attack, Defence, DAMAGE_CONSTANT, physical_damage, random_factor, ROLL_MAX,
+    Attack, DAMAGE_CONSTANT, Defence, ROLL_MAX, physical_damage, random_factor,
 };
 use aden_game::stats::{
     Attributes, Bonus, Equipped, ITEM_KIND_ARMOR, ITEM_KIND_WEAPON, OrgParam, STAT_DEX,
@@ -33,7 +33,10 @@ fn damage_divides_by_defence_and_scales_by_seventy() {
     assert!((damage - DAMAGE_CONSTANT).abs() < 1e-9, "got {damage}");
 
     let critical = physical_damage(&attack, &defence, mid(), true);
-    assert!((critical - DAMAGE_CONSTANT * 2.0).abs() < 1e-9, "got {critical}");
+    assert!(
+        (critical - DAMAGE_CONSTANT * 2.0).abs() < 1e-9,
+        "got {critical}"
+    );
 }
 
 #[test]
@@ -145,8 +148,10 @@ fn org_p_attack_falls_back_to_the_base_parameter() {
 
 #[test]
 fn dex_index_is_the_fifth_stat() {
-    let mut attributes = Attributes::default();
-    attributes.level = 1;
+    let mut attributes = Attributes {
+        level: 1,
+        ..Attributes::default()
+    };
     attributes.stats[STAT_DEX] = 36;
     assert_eq!(attributes.compute().p_hit, 1.0 + 6.0 * 6.0);
 }
@@ -213,7 +218,10 @@ fn regen_follows_level_times_stat_times_org() {
         mentality: 1.17,
         ..Default::default()
     };
-    let modifier = aden_game::stats::Modifier { per: 1.0, diff: 0.0 };
+    let modifier = aden_game::stats::Modifier {
+        per: 1.0,
+        diff: 0.0,
+    };
     let hp = aden_game::stats::hp_regen(&bonus, 3.0, modifier, 1.0);
     assert!((hp - 1.12 * 1.08 * 3.0).abs() < 1e-12, "hp regen deu {hp}");
     let mp = aden_game::stats::mp_regen(&bonus, 2.0, modifier, 1.0);
@@ -224,8 +232,15 @@ fn regen_follows_level_times_stat_times_org() {
 
 #[test]
 fn the_move_mode_bonus_multiplies_after_the_modifier() {
-    let bonus = aden_game::stats::Bonus { level: 1.0, constitution: 1.0, ..Default::default() };
-    let modifier = aden_game::stats::Modifier { per: 2.0, diff: 10.0 };
+    let bonus = aden_game::stats::Bonus {
+        level: 1.0,
+        constitution: 1.0,
+        ..Default::default()
+    };
+    let modifier = aden_game::stats::Modifier {
+        per: 2.0,
+        diff: 10.0,
+    };
     let hp = aden_game::stats::hp_regen(&bonus, 1.0, modifier, 3.0);
     assert!((hp - (1.0 * 2.0 + 10.0) * 3.0).abs() < 1e-12, "deu {hp}");
 }
@@ -239,7 +254,10 @@ fn the_base_vitals_follow_bonus_times_org_plus_add() {
         mentality: 1.17,
         ..Default::default()
     };
-    let modifier = aden_game::stats::Modifier { per: 1.0, diff: 0.0 };
+    let modifier = aden_game::stats::Modifier {
+        per: 1.0,
+        diff: 0.0,
+    };
     let hp = aden_game::stats::base_hp(&bonus, 100.0, 20.0, modifier, 7.0);
     assert!((hp - (1.12 * 120.0 + 7.0)).abs() < 1e-12, "hp deu {hp}");
     let mp = aden_game::stats::base_mp(&bonus, 80.0, 0.0, modifier, 0.0, 15.0);
@@ -250,10 +268,23 @@ fn the_base_vitals_follow_bonus_times_org_plus_add() {
 
 #[test]
 fn a_negative_modifier_cannot_push_a_maximum_below_one() {
-    let bonus = aden_game::stats::Bonus { constitution: 1.0, mentality: 1.0, ..Default::default() };
-    let crushing = aden_game::stats::Modifier { per: 1.0, diff: -10_000.0 };
-    assert_eq!(aden_game::stats::base_hp(&bonus, 100.0, 0.0, crushing, 0.0), 1.0);
-    assert_eq!(aden_game::stats::base_mp(&bonus, 100.0, 0.0, crushing, 0.0, 0.0), 1.0);
+    let bonus = aden_game::stats::Bonus {
+        constitution: 1.0,
+        mentality: 1.0,
+        ..Default::default()
+    };
+    let crushing = aden_game::stats::Modifier {
+        per: 1.0,
+        diff: -10_000.0,
+    };
+    assert_eq!(
+        aden_game::stats::base_hp(&bonus, 100.0, 0.0, crushing, 0.0),
+        1.0
+    );
+    assert_eq!(
+        aden_game::stats::base_mp(&bonus, 100.0, 0.0, crushing, 0.0, 0.0),
+        1.0
+    );
     assert_eq!(aden_game::stats::base_cp(&bonus, 100.0, crushing), 1.0);
 }
 
@@ -262,8 +293,16 @@ fn a_negative_modifier_cannot_push_a_maximum_below_one() {
 /// entao sem isso o M.Atk de um mago desaba e o dano de skill sai muito abaixo.
 #[test]
 fn org_m_attack_falls_back_to_the_base_parameter() {
-    let bonus = aden_game::stats::Bonus { level: 1.0, intellect: 1.0, ..Default::default() };
-    let armed = aden_game::stats::OrgParam { m_attack: 40, base_m_attack: 4, ..Default::default() };
+    let bonus = aden_game::stats::Bonus {
+        level: 1.0,
+        intellect: 1.0,
+        ..Default::default()
+    };
+    let armed = aden_game::stats::OrgParam {
+        m_attack: 40,
+        base_m_attack: 4,
+        ..Default::default()
+    };
     let staff_without_magic = aden_game::stats::OrgParam {
         m_attack: 0,
         base_m_attack: 4,
@@ -281,4 +320,30 @@ fn org_m_attack_falls_back_to_the_base_parameter() {
     );
     assert!(with > 0.0);
     assert!(without > 0.0, "sem fallback o M.Atk zera");
+}
+
+#[test]
+fn melee_hit_critical_and_shield_chances_follow_facing_height_and_native_bounds() {
+    use aden_game::combat::StrikeChances;
+    let chances = |heading, z, accuracy| {
+        StrikeChances::at([0, 0, 0], [100, 0, z], heading, accuracy, 10.0, 25.0)
+    };
+    let front = chances(32768, 0, 0.0);
+    let side = chances(16384, 0, 0.0);
+    let back = chances(0, 0, 0.0);
+    let base = (26811.9_f64 * 23.595812471552115).powf(1.0 / 3.0) + 5.0;
+    assert!((front.hit - base).abs() < 1e-10);
+    assert_eq!(front.shield, 25.0);
+    assert_eq!(front.critical, 11.0);
+    assert!((side.hit - (base * 1.2).min(98.0)).abs() < 1e-10);
+    assert_eq!(side.shield, 0.0);
+    assert!((back.critical - 14.3).abs() < 1e-10);
+    assert_eq!(back.hit, 98.0);
+    assert_eq!(chances(32768, 500, 100.0).hit, 30.0);
+    assert_eq!(chances(32768, -1100, 100.0).hit, 30.0);
+    assert_eq!(chances(32768, 0, -24.0).hit, 30.0);
+    assert_eq!(chances(0x6000, 0, 0.0).shield, 0.0);
+    assert_eq!(chances(0x6001, 0, 0.0).shield, 25.0);
+    assert_eq!(chances(32768, 25, 0.0).critical, 9.0);
+    assert_eq!(chances(32768, -50, 0.0).critical, 13.0);
 }

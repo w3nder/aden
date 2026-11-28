@@ -12,6 +12,7 @@ pub struct Net {
     pub client_bind: String,
     pub auth_addr: String,
     pub cached_addr: String,
+    pub npc_cached_addr: Option<String>,
     #[serde(default = "default_packet_size_offset")]
     pub packet_size_offset: u16,
     #[serde(default = "default_timeout")]
@@ -21,6 +22,10 @@ pub struct Net {
 #[derive(Debug, Deserialize)]
 pub struct Game {
     pub server_id: u8,
+    #[serde(default = "default_rate")]
+    pub party_exp_rate: u32,
+    #[serde(default = "default_rate")]
+    pub spoil_rate: u32,
     #[serde(default = "default_script_dir")]
     pub script_dir: String,
     #[serde(default = "default_max")]
@@ -43,6 +48,10 @@ fn default_timeout() -> u64 {
 
 fn default_max() -> u16 {
     5000
+}
+
+fn default_rate() -> u32 {
+    100
 }
 
 fn default_ping() -> u64 {
@@ -68,12 +77,11 @@ impl Config {
     pub fn load(path: &Path) -> Result<Self, ConfigError> {
         let name = path.display().to_string();
         let text = std::fs::read_to_string(path).map_err(|e| ConfigError::Io(name.clone(), e))?;
-        let mut config: Self =
-            toml::from_str(&text).map_err(|e| ConfigError::Parse(name, e))?;
-        if let Ok(dir) = std::env::var("ADEN_SCRIPT_DIR") {
-            if !dir.is_empty() {
-                config.game.script_dir = dir;
-            }
+        let mut config: Self = toml::from_str(&text).map_err(|e| ConfigError::Parse(name, e))?;
+        if let Ok(dir) = std::env::var("ADEN_SCRIPT_DIR")
+            && !dir.is_empty()
+        {
+            config.game.script_dir = dir;
         }
         Ok(config)
     }

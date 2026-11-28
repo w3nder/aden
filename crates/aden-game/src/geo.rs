@@ -232,7 +232,7 @@ impl Zone {
             }
         }
         let mut height = cell_height(cell);
-        if z - height > NEAR_GROUND_DROP && at - 1 >= first {
+        if z - height > NEAR_GROUND_DROP && at > first {
             let upper = cell_height(*self.cells.get((at - 1) as usize)?);
             if upper - z < NEAR_GROUND_RISE {
                 height = upper;
@@ -378,11 +378,13 @@ pub struct Walk {
     pub blocked: bool,
 }
 
+type ZoneCache = HashMap<(u8, u8), Option<Arc<Zone>>>;
+
 #[derive(Debug, Default)]
 pub struct Geo {
     dir: PathBuf,
     files: HashMap<(u8, u8), PathBuf>,
-    zones: RwLock<HashMap<(u8, u8), Option<Arc<Zone>>>>,
+    zones: RwLock<ZoneCache>,
 }
 
 impl Geo {
@@ -479,10 +481,10 @@ impl Geo {
     pub fn settle(&self, x: i32, y: i32, z: i32) -> Option<[i32; 3]> {
         let query = z.wrapping_add(SETTLE_PROBE_UP);
         let fits = |ground: i32| (ground - z).abs() < SETTLE_TOLERANCE;
-        if let Some(ground) = self.ground(x, y, query) {
-            if fits(ground) {
-                return Some([x, y, ground]);
-            }
+        if let Some(ground) = self.ground(x, y, query)
+            && fits(ground)
+        {
+            return Some([x, y, ground]);
         }
         for (dx, dy) in [
             (SETTLE_NUDGE, 0),
@@ -491,10 +493,10 @@ impl Geo {
             (0, -SETTLE_NUDGE),
         ] {
             let (nx, ny) = (x.wrapping_add(dx), y.wrapping_add(dy));
-            if let Some(ground) = self.ground(nx, ny, query) {
-                if fits(ground) {
-                    return Some([nx, ny, ground]);
-                }
+            if let Some(ground) = self.ground(nx, ny, query)
+                && fits(ground)
+            {
+                return Some([nx, ny, ground]);
             }
         }
         None

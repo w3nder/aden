@@ -207,14 +207,18 @@ por `auto_get`** → **cast com MP, dano mágico e crítico** → **buff com dur
 
 ### Lacunas declaradas, com onde está a resposta
 
-- CP não é modelado: `cp`/`max_cp` vão zerados no save.
-- `subjob0..3_class` vão `-1` porque o trecho da resposta do CacheD depois de `max_mp`
-  (`S` + 9d + bloco + 8d + 2f + d) não está decodificado.
+- CP e CP máximo são carregados e gravados. Golpe de NPC sem mestre reduz HP diretamente.
+  Os ramos de atacante jogador ou controlado seguem em `CCreature::GotDamageBy` 0x513970.
+- O ciclo carregar, salvar e consultar atalhos preserva a subclasse ativa e as quatro classes
+  persistidas. A troca em jogo segue pendente em `CDB::RequestChangeSubJob` 0x533de0.
 - Equipamento não altera estado do lado servidor; o save devolve o que veio do banco.
-- `reuse_delay` viaja no pacote mas não bloqueia recast.
+- Reutilização de skill bloqueia recast e prazos de skills aprendidas passam pelo CacheD.
+  Os fatores de `p_reuse_delay` já se aplicam ao próprio jogador. Exceções da ação e
+  efeitos em outros alvos continuam em `CSkillAction2::OnStart` 0x6b28f0.
 - Testes de resistência de skill (as duas virtuais com 95.0, −130.0, −100.0 e 7.0 em
   0x7a9117..0x7a91b9) não portados: todo cast conta como sem resistência.
-- Save periódico (`User::TimerExpired`) não portado.
+- Gravação periódica da ficha portada. Rotinas auxiliares e segundo contador ainda pendentes
+  em `User::TimerExpired` 0x84618f–0x8461ea. Ver `docs/evidence/l2server/save-e-empilhamento.md`.
 - `CInventory`: falta `ValidateCarringWeight` 0x616ed0 (peso), `CheckAddable` 0x617520 e
   0x618830 e `CheckAddableMulti` 0x619800 (limite de slot), `UseArrow` 0x61ae50,
   `UseLure` 0x61b230.

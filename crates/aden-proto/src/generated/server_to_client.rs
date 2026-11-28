@@ -28,7 +28,6 @@ pub fn move_to_location_packet(p: &MoveToLocationPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x04 em 0x85768e (User::SendUserInfo())
 // formato 'cdddddSdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddffffddddSdddddcccddhbcdcbhhdhddddccdcccdddd'
 pub struct UserInfoPacket {
@@ -280,7 +279,6 @@ pub fn user_info_packet(p: &UserInfoPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x07 em 0x82547e (User::Restart(RestartPoint enumRestartPoint))
 // formato 'cd'
 pub struct RevivePacket {
@@ -294,11 +292,9 @@ pub fn revive_packet(p: &RevivePacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x08 em 0x7ffa6c (User::AttackOutOfRange())
 // formato 'c'
-pub struct AttackOutOfRangeP08 {
-}
+pub struct AttackOutOfRangeP08 {}
 
 pub fn attack_out_of_range_p08(_p: &AttackOutOfRangeP08) -> Vec<u8> {
     let mut w = Writer::new();
@@ -306,11 +302,9 @@ pub fn attack_out_of_range_p08(_p: &AttackOutOfRangeP08) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x09 em 0x7ffb9c (User::AttackInCoolTime())
 // formato 'c'
-pub struct AttackInCoolTimeP09 {
-}
+pub struct AttackInCoolTimeP09 {}
 
 pub fn attack_in_cool_time_p09(_p: &AttackInCoolTimeP09) -> Vec<u8> {
     let mut w = Writer::new();
@@ -318,18 +312,15 @@ pub fn attack_in_cool_time_p09(_p: &AttackInCoolTimeP09) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x0a em 0x7ffccc (User::AttackDeadTarget())
 // formato 'c'
-pub struct AttackDeadTargetP0a {
-}
+pub struct AttackDeadTargetP0a {}
 
 pub fn attack_dead_target_p0a(_p: &AttackDeadTargetP0a) -> Vec<u8> {
     let mut w = Writer::new();
     w.write_c(0x0a);
     w.into_bytes()
 }
-
 
 // opcode 0x0b em 0x6287da (void CItem::SendItemSpawn(CUserSocket *pSocket = NULL))
 // formato 'cdddddddd'
@@ -357,7 +348,6 @@ pub fn spawn_item_packet(p: &SpawnItemPacket) -> Vec<u8> {
     w.write_d(p.unresolved_9);
     w.into_bytes()
 }
-
 
 // opcode 0x0c em 0x628aca (void CItem::SendItemDropped(CUserSocket *pSocket, CCreature *pDropper))
 // formato 'cddddddddd'
@@ -388,7 +378,6 @@ pub fn drop_item_packet(p: &DropItemPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x0d em 0x8bfe31 (bool CWorld::PickItem(CItem* pItem, CCreature* pCreature))
 // formato 'cdddddd'
 pub struct GetItemPacket {
@@ -411,7 +400,6 @@ pub fn get_item_packet(p: &GetItemPacket) -> Vec<u8> {
     w.write_d(p.at_28);
     w.into_bytes()
 }
-
 
 // opcode 0x0e em 0x8465cb (User::SendUserHPInfo())
 // formato 'cdddddddddd'
@@ -444,7 +432,6 @@ pub fn status_update_packet(p: &StatusUpdatePacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x0f em 0x80a131 (void User::ShowHTML(const WCHAR* pszFileName, const WCHAR* pszHTML, unsigned int itemClassID))
 // formato 'cdSd'
 pub struct NpcHtmlMessagePacket {
@@ -461,7 +448,6 @@ pub fn npc_html_message_packet(p: &NpcHtmlMessagePacket) -> Vec<u8> {
     w.write_d(p.r9d);
     w.into_bytes()
 }
-
 
 // opcode 0x10 em 0x6e58d5 (bool NpcShowBuyPagePacket(NpcSocket* pSocket, const unsigned char *pPacket))
 // formato 'cddhb'
@@ -482,7 +468,6 @@ pub fn sell_list_packet(p: &SellListPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x11 em 0x671b9c (void CMerchant::SendBuyList(CUserSocket* pSocket))
 // formato 'cddb'
 pub struct BuyListPacket {
@@ -500,7 +485,6 @@ pub fn buy_list_packet(p: &BuyListPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x12 em 0x8112b2 (void User::SendDeleteObject(CObject* pObject))
 // formato 'cdd'
 pub struct DeleteObjectPacket {
@@ -515,7 +499,6 @@ pub fn delete_object_packet(p: &DeleteObjectPacket) -> Vec<u8> {
     w.write_d(p.literal_1);
     w.into_bytes()
 }
-
 
 // opcode 0x13 em 0x574c31 (static bool LoadCharacterPacket(CDBSocket *socket, const unsigned char *packet))
 // formato 'cdb'
@@ -532,18 +515,15 @@ pub fn load_character_packet_p13(p: &LoadCharacterPacketP13) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x14 em 0x53e96d (CDB::RequestLogin(sAccountName, nAccountId, nOneTimeKey, nSession1, nSession2, CUserSocket* pSocket))
 // formato 'c'
-pub struct RequestLoginP14 {
-}
+pub struct RequestLoginP14 {}
 
 pub fn request_login_p14(_p: &RequestLoginP14) -> Vec<u8> {
     let mut w = Writer::new();
     w.write_c(0x14);
     w.into_bytes()
 }
-
 
 // opcode 0x15 em 0x58b9f3 (static bool LoadSelectedCharacterPacket(CDBSocket *socket, const unsigned char *packet))
 // formato 'cSdSddddddddddffddddddddddddddddddddddddddddddddddddddddddddbddddd'
@@ -686,7 +666,6 @@ pub fn character_selected_packet(p: &CharacterSelectedPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x16 em 0x6c27e1 (void CNPC::SendNPCInfo(User *pUser, bool NewlyCreated))
 // formato 'cddddddddddddddddddffffdddcccccSSddddddddccffd'
 pub struct NpcInfoPacket {
@@ -788,7 +767,6 @@ pub fn npc_info_packet(p: &NpcInfoPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x1a em 0x57525c (static bool CreateCharacterFailurePacket(CDBSocket *socket, const unsigned char *packet))
 // formato 'cd'
 pub struct CharacterCreateFailPacket {
@@ -801,7 +779,6 @@ pub fn character_create_fail_packet(p: &CharacterCreateFailPacket) -> Vec<u8> {
     w.write_d(p.unresolved_2);
     w.into_bytes()
 }
-
 
 // opcode 0x1b em 0x81b436 (User::SendItemList())
 // formato 'chhb'
@@ -820,7 +797,6 @@ pub fn item_list_packet(p: &ItemListPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x1e em 0x7f4452 (bool CTrade::SendTradableList(User * pUser))
 // formato 'cdhb'
 pub struct TradeStartPacket {
@@ -838,7 +814,6 @@ pub fn trade_start_packet(p: &TradeStartPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x20 em 0x7fc652 (bool CTrade::RequestAddItems(const unsigned char* packet, User* pTrader))
 // formato 'chb'
 pub struct TradeOwnAddPacket {
@@ -853,7 +828,6 @@ pub fn trade_own_add_packet(p: &TradeOwnAddPacket) -> Vec<u8> {
     w.write_b(&p.computed);
     w.into_bytes()
 }
-
 
 // opcode 0x21 em 0x7fc780 (bool CTrade::RequestAddItems(const unsigned char* packet, User* pTrader))
 // formato 'chb'
@@ -870,18 +844,15 @@ pub fn trade_other_add_packet(p: &TradeOtherAddPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x23 em 0x5754e0 (static bool DeleteCharacterSuccessPacket(CDBSocket *socket, const unsigned char *packet))
 // formato 'c'
-pub struct DeleteCharacterSuccessPacketP23 {
-}
+pub struct DeleteCharacterSuccessPacketP23 {}
 
 pub fn delete_character_success_packet_p23(_p: &DeleteCharacterSuccessPacketP23) -> Vec<u8> {
     let mut w = Writer::new();
     w.write_c(0x23);
     w.into_bytes()
 }
-
 
 // opcode 0x24 em 0x5757cc (static bool DeleteCharacterFailurePacket(CDBSocket *socket, const unsigned char *packet))
 // formato 'cd'
@@ -896,18 +867,15 @@ pub fn character_delete_fail_packet(p: &CharacterDeleteFailPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x25 em 0x6577f3 (bool CManor::SellSeed(User * pBuyer, int nCount, const unsigned char *packet))
 // formato 'c'
-pub struct SellSeedP25 {
-}
+pub struct SellSeedP25 {}
 
 pub fn sell_seed_p25(_p: &SellSeedP25) -> Vec<u8> {
     let mut w = Writer::new();
     w.write_c(0x25);
     w.into_bytes()
 }
-
 
 // opcode 0x27 em 0x81b3f1 (User::SendItemList())
 // formato 'chb'
@@ -923,7 +891,6 @@ pub fn inventory_update_packet(p: &InventoryUpdatePacket) -> Vec<u8> {
     w.write_b(&p.computed);
     w.into_bytes()
 }
-
 
 // opcode 0x28 em 0x8154d3 (bool User::TeleportToLocation(int x, int y, int z))
 // formato 'cddddd'
@@ -946,7 +913,6 @@ pub fn teleport_to_location_packet(p: &TeleportToLocationPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x2a em 0x4eefe8 (void CCreature::ChangeTarget(CObject* pTarget, bool ByUser))
 // formato 'cddddd'
 pub struct TargetUnselectedPacket {
@@ -968,7 +934,6 @@ pub fn target_unselected_packet(p: &TargetUnselectedPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x2b em 0x4ebb2e (void CCreature::BroadcastCombatModeStart())
 // formato 'cd'
 pub struct AutoAttackStartPacket {
@@ -982,7 +947,6 @@ pub fn auto_attack_start_packet(p: &AutoAttackStartPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x2c em 0x4ebcee (void CCreature::BroadcastCombatModeFinish())
 // formato 'cd'
 pub struct AutoAttackStopPacket {
@@ -995,7 +959,6 @@ pub fn auto_attack_stop_packet(p: &AutoAttackStopPacket) -> Vec<u8> {
     w.write_d(p.unresolved_2);
     w.into_bytes()
 }
-
 
 // opcode 0x2d em 0x4ed18f (CCreature::SocialAction())
 // formato 'cdd'
@@ -1011,7 +974,6 @@ pub fn social_action_packet(p: &SocialActionPacket) -> Vec<u8> {
     w.write_d(p.literal_3e8);
     w.into_bytes()
 }
-
 
 // opcode 0x2e em 0x4ee5d2 (void CCreature::ChangeEnvironmentType(EnvType nEnvType))
 // formato 'cddd'
@@ -1029,7 +991,6 @@ pub fn change_move_type_packet(p: &ChangeMoveTypePacket) -> Vec<u8> {
     w.write_d(p.edx);
     w.into_bytes()
 }
-
 
 // opcode 0x2f em 0x4eb741 (void CCreature::BroadcastWaitType())
 // formato 'cddddd'
@@ -1052,7 +1013,6 @@ pub fn change_wait_type_packet(p: &ChangeWaitTypePacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x30 em 0x8760c7 (bool RequestManagePledgePower(CSocket* pSocket, const unsigned char *packet))
 // formato 'cddb'
 pub struct ManagePledgePowerPacket {
@@ -1070,18 +1030,15 @@ pub fn manage_pledge_power_packet(p: &ManagePledgePowerPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x36 em 0x76a218 (void CPledge::Oust(unsigned int nMemberDbId, const WCHAR *sMemberCharName))
 // formato 'c'
-pub struct OustP36 {
-}
+pub struct OustP36 {}
 
 pub fn oust_p36(_p: &OustP36) -> Vec<u8> {
     let mut w = Writer::new();
     w.write_c(0x36);
     w.into_bytes()
 }
-
 
 // opcode 0x3a em 0x6d09c3 (bool NpcGetDoorHpLevel(NpcSocket* pSocket, const unsigned char *pPacket))
 // formato 'cdddd'
@@ -1102,7 +1059,6 @@ pub fn join_party_packet(p: &JoinPartyPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x3b em 0x6d0ce9 (bool NpcGetControlTowerLevel(NpcSocket* pSocket, const unsigned char *pPacket))
 // formato 'cddd'
 pub struct WithdrawalPartyPacket {
@@ -1120,18 +1076,15 @@ pub fn withdrawal_party_packet(p: &WithdrawalPartyPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x3d em 0x71fb73 (unsigned intCParty::Oust(WCHAR *sName))
 // formato 'c'
-pub struct OustP3d {
-}
+pub struct OustP3d {}
 
 pub fn oust_p3d(_p: &OustP3d) -> Vec<u8> {
     let mut w = Writer::new();
     w.write_c(0x3d);
     w.into_bytes()
 }
-
 
 // opcode 0x40 em 0x84dec8 (User::EnterWorld())
 // formato 'cddd'
@@ -1149,7 +1102,6 @@ pub fn magic_and_skill_list(p: &MagicAndSkillList) -> Vec<u8> {
     w.write_d(p.literal_b2586);
     w.into_bytes()
 }
-
 
 // opcode 0x41 em 0x8aa5a8 (void CWareHouseDeposit::SendList(WareHouseClass whType))
 // formato 'chdhb'
@@ -1170,7 +1122,6 @@ pub fn ware_house_deposit_list_packet(p: &WareHouseDepositListPacket) -> Vec<u8>
     w.into_bytes()
 }
 
-
 // opcode 0x42 em 0x564077 (ReplyWarehouseItemsEx(CDBSocket *socket, const unsigned char *packet))
 // formato 'hcdhb'
 pub struct WareHouseWithdrawListPacket {
@@ -1190,7 +1141,6 @@ pub fn ware_house_withdraw_list_packet(p: &WareHouseWithdrawListPacket) -> Vec<u
     w.into_bytes()
 }
 
-
 // opcode 0x43 em 0x54f4b2 (static bool DepositWarehouseItemsPacket(CDBSocket *socket, const unsigned char *packet))
 // formato 'cd'
 pub struct WareHouseDonePacket {
@@ -1203,7 +1153,6 @@ pub fn ware_house_done_packet(p: &WareHouseDonePacket) -> Vec<u8> {
     w.write_d(p.unresolved_2);
     w.into_bytes()
 }
-
 
 // opcode 0x45 em 0x792586 (void CShortCut::SendShortCutInfo(User *pUser))
 // formato 'cdb'
@@ -1219,7 +1168,6 @@ pub fn short_cut_init_packet(p: &ShortCutInitPacket) -> Vec<u8> {
     w.write_b(&p.computed);
     w.into_bytes()
 }
-
 
 // opcode 0x47 em 0x69cd70 (void CCreatureController::ActionBroadcastStopMove())
 // formato 'cddddd'
@@ -1241,7 +1189,6 @@ pub fn stop_move_packet(p: &StopMovePacket) -> Vec<u8> {
     w.write_d(p.at_20);
     w.into_bytes()
 }
-
 
 // opcode 0x48 em 0x4ec730 (CCreature::UseETCItem())
 // formato 'cdddddddddhh'
@@ -1276,7 +1223,6 @@ pub fn magic_skill_use(p: &MagicSkillUse) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x49 em 0x69e00a (void CCreatureController::ActionBroadcastSkillCanceled(CSkillAction2 *pSkillAction))
 // formato 'cd'
 pub struct MagicSkillCanceled {
@@ -1289,7 +1235,6 @@ pub fn magic_skill_canceled(p: &MagicSkillCanceled) -> Vec<u8> {
     w.write_d(p.unresolved_2);
     w.into_bytes()
 }
-
 
 // opcode 0x4c em 0x599767 (void CDoor::SendDoorInfo(CUserSocket *pSocket))
 // formato 'cdd'
@@ -1305,7 +1250,6 @@ pub fn door_info_packet(p: &DoorInfoPacket) -> Vec<u8> {
     w.write_d(p.at_9c);
     w.into_bytes()
 }
-
 
 // opcode 0x4d em 0x598e1d (void CDoor::SendDoorStatus(CUserSocket *pSocket))
 // formato 'cddddddd'
@@ -1332,7 +1276,6 @@ pub fn door_status_update_packet(p: &DoorStatusUpdatePacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x4e em 0x71a2f9 (void CParty::OpenAllWindowPacket(User *pUser))
 // formato 'cdddb'
 pub struct PartySmallWindowAllPacket {
@@ -1351,7 +1294,6 @@ pub fn party_small_window_all_packet(p: &PartySmallWindowAllPacket) -> Vec<u8> {
     w.write_b(&p.computed);
     w.into_bytes()
 }
-
 
 // opcode 0x4f em 0x719da5 (void CParty::AddWindowPacket(User *pUser))
 // formato 'cdddSdddddddddd'
@@ -1392,18 +1334,15 @@ pub fn party_small_window_add_packet(p: &PartySmallWindowAddPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x50 em 0x719518 (void CParty::DismissImpl())
 // formato 'c'
-pub struct DismissImplP50 {
-}
+pub struct DismissImplP50 {}
 
 pub fn dismiss_impl_p50(_p: &DismissImplP50) -> Vec<u8> {
     let mut w = Writer::new();
     w.write_c(0x50);
     w.into_bytes()
 }
-
 
 // opcode 0x51 em 0x71fb96 (unsigned intCParty::Oust(WCHAR *sName))
 // formato 'cdS'
@@ -1419,7 +1358,6 @@ pub fn party_small_window_delete_packet(p: &PartySmallWindowDeletePacket) -> Vec
     w.write_s(&p.computed);
     w.into_bytes()
 }
-
 
 // opcode 0x52 em 0x7198d3 (void CParty::UpdateWindowPacket(User *pUser, int nUpdateType))
 // formato 'cdSdddddddd'
@@ -1451,7 +1389,6 @@ pub fn party_small_window_update_packet(p: &PartySmallWindowUpdatePacket) -> Vec
     w.write_d(p.at_c0);
     w.into_bytes()
 }
-
 
 // opcode 0x53 em 0x76514d (void CPledge::OpenAllWindowPacket(User *pUser))
 // formato 'cdSSdddddddddSdddb'
@@ -1498,7 +1435,6 @@ pub fn pledge_show_member_list_all_packet(p: &PledgeShowMemberListAllPacket) -> 
     w.into_bytes()
 }
 
-
 // opcode 0x54 em 0x767bfd (void CPledge::UpdateWindowPacket(User *pUser, bool bIsOnline))
 // formato 'cb'
 pub struct PledgeShowMemberListUpdatePacket {
@@ -1511,7 +1447,6 @@ pub fn pledge_show_member_list_update_packet(p: &PledgeShowMemberListUpdatePacke
     w.write_b(&p.computed);
     w.into_bytes()
 }
-
 
 // opcode 0x55 em 0x766ff4 (void CPledge::AddWindowPacket(User *pUser))
 // formato 'cSddddd'
@@ -1536,7 +1471,6 @@ pub fn pledge_show_member_list_add_packet(p: &PledgeShowMemberListAddPacket) -> 
     w.into_bytes()
 }
 
-
 // opcode 0x56 em 0x76722b (void CPledge::CloseWindowPacket(User *pUser))
 // formato 'cS'
 pub struct PledgeShowMemberListDeletePacket {
@@ -1549,7 +1483,6 @@ pub fn pledge_show_member_list_delete_packet(p: &PledgeShowMemberListDeletePacke
     w.write_s(&p.unresolved_2);
     w.into_bytes()
 }
-
 
 // opcode 0x58 em 0x828a23 (User::SendSkillList())
 // formato 'cdb'
@@ -1565,7 +1498,6 @@ pub fn skill_list_packet(p: &SkillListPacket) -> Vec<u8> {
     w.write_b(&p.computed);
     w.into_bytes()
 }
-
 
 // opcode 0x59 em 0x89fb1e (void CVehicle::SendVehicleInfo(CUserSocket *pSocket))
 // formato 'cddddd'
@@ -1587,7 +1519,6 @@ pub fn vehicle_info_packet(p: &VehicleInfoPacket) -> Vec<u8> {
     w.write_d(p.at_8c);
     w.into_bytes()
 }
-
 
 // opcode 0x5a em 0x89fb7b (void CVehicle::SendVehicleInfo(CUserSocket *pSocket))
 // formato 'cdddddd'
@@ -1612,7 +1543,6 @@ pub fn vehicle_departure_packet(p: &VehicleDeparturePacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x5c em 0x627992 (void CGetOnVehicleIOCPMessage::OnReceive(int id=0))
 // formato 'cddddd'
 pub struct GetOnVehiclePacket {
@@ -1634,7 +1564,6 @@ pub fn get_on_vehicle_packet(p: &GetOnVehiclePacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x5e em 0x82e6a1 (User::RequestTrade())
 // formato 'cd'
 pub struct TradeRequestPacket {
@@ -1647,7 +1576,6 @@ pub fn trade_request_packet(p: &TradeRequestPacket) -> Vec<u8> {
     w.write_d(p.unresolved_2);
     w.into_bytes()
 }
-
 
 // opcode 0x60 em 0x69c8a9 (void CCreatureController::ActionBroadcastMoveToTarget(FVector vStart, int nTargetID, int nDistance))
 // formato 'cdddddd'
@@ -1672,7 +1600,6 @@ pub fn move_to_pawn_packet(p: &MoveToPawnPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x61 em 0x801995 (virtual void User::ValidateLocation(int x, int y, int z))
 // formato 'cddddd'
 pub struct ValidateLocationPacket {
@@ -1694,7 +1621,6 @@ pub fn validate_location_packet(p: &ValidateLocationPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x62 em 0x87b3cf (bool StartRotatingPacket(CSocket* pSocket, const unsigned char *packet))
 // formato 'cdddd'
 pub struct StartRotatingPacket {
@@ -1714,7 +1640,6 @@ pub fn start_rotating_packet(p: &StartRotatingPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x63 em 0x87b608 (bool FinishRotatingPacket(CSocket* pSocket, const unsigned char *packet))
 // formato 'cdddd'
 pub struct FinishRotatingPacket {
@@ -1733,7 +1658,6 @@ pub fn finish_rotating_packet(p: &FinishRotatingPacket) -> Vec<u8> {
     w.write_d(p.unresolved_5);
     w.into_bytes()
 }
-
 
 // opcode 0x64 em 0x81d886 (User::OnDieDropItem(bool bDieOnBattleField))
 // formato 'cdddddd'
@@ -1758,7 +1682,6 @@ pub fn system_message_packet(p: &SystemMessagePacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x6c em 0x58bf0f (ReplyGetPledgeCrest(CDBSocket *socket, const unsigned char *packet))
 // formato 'cddb'
 pub struct PledgeCrestPacket {
@@ -1776,7 +1699,6 @@ pub fn pledge_crest_packet(p: &PledgeCrestPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x70 em 0x87f89b (bool TargetUserFromMenu(CSocket* pSocket, const unsigned char *packet))
 // formato 'cSd'
 pub struct TargetUserFromMenuP70 {
@@ -1791,7 +1713,6 @@ pub fn target_user_from_menu_p70(p: &TargetUserFromMenuP70) -> Vec<u8> {
     w.write_d(p.literal_0);
     w.into_bytes()
 }
-
 
 // opcode 0x71 em 0x69f0ab (void CMoveInVehicleAction::SetMoving())
 // formato 'cdddddd'
@@ -1816,7 +1737,6 @@ pub fn move_to_location_in_vehicle_packet(p: &MoveToLocationInVehiclePacket) -> 
     w.into_bytes()
 }
 
-
 // opcode 0x72 em 0x69cc09 (void CCreatureController::ActionBroadcastStopMove())
 // formato 'cdddddd'
 pub struct StopMoveInVehiclePacket {
@@ -1839,7 +1759,6 @@ pub fn stop_move_in_vehicle_packet(p: &StopMoveInVehiclePacket) -> Vec<u8> {
     w.write_d(p.at_20);
     w.into_bytes()
 }
-
 
 // opcode 0x73 em 0x801954 (virtual void User::ValidateLocation(int x, int y, int z))
 // formato 'cdddddd'
@@ -1864,7 +1783,6 @@ pub fn validate_location_in_vehicle_packet(p: &ValidateLocationInVehiclePacket) 
     w.into_bytes()
 }
 
-
 // opcode 0x74 em 0x7fc6ca (bool CTrade::RequestAddItems(const unsigned char* packet, User* pTrader))
 // formato 'chb'
 pub struct TradeUpdatePacket {
@@ -1880,18 +1798,15 @@ pub fn trade_update_packet(p: &TradeUpdatePacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x75 em 0x7f7a72 (bool CTrade::PressDone(User* pTrader))
 // formato 'c'
-pub struct PressDoneP75 {
-}
+pub struct PressDoneP75 {}
 
 pub fn press_done_p75(_p: &PressDoneP75) -> Vec<u8> {
     let mut w = Writer::new();
     w.write_c(0x75);
     w.into_bytes()
 }
-
 
 // opcode 0x7a em 0x8920cc (bool FriendList(CSocket* socket))
 // formato 'cdb'
@@ -1908,18 +1823,15 @@ pub fn friend_list_p7a(p: &FriendListP7a) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x7c em 0x7f78fe (bool CTrade::PressDone(User* pTrader))
 // formato 'c'
-pub struct PressDoneP7c {
-}
+pub struct PressDoneP7c {}
 
 pub fn press_done_p7c(_p: &PressDoneP7c) -> Vec<u8> {
     let mut w = Writer::new();
     w.write_c(0x7c);
     w.into_bytes()
 }
-
 
 // opcode 0x7d em 0x88c577 (bool FriendAddRequest(CSocket *socket, const WCHAR *sFriendName))
 // formato 'cS'
@@ -1933,7 +1845,6 @@ pub fn friend_add_request(p: &FriendAddRequest) -> Vec<u8> {
     w.write_s(&p.unresolved_2);
     w.into_bytes()
 }
-
 
 // opcode 0x7f em 0x82811b (void User::SendAbnormalStatusInfo())
 // formato 'chb'
@@ -1949,7 +1860,6 @@ pub fn abnormal_status_update_packet(p: &AbnormalStatusUpdatePacket) -> Vec<u8> 
     w.write_b(&p.computed);
     w.into_bytes()
 }
-
 
 // opcode 0x80 em 0x81f092 (void User::SendQuestList())
 // formato 'chbhb'
@@ -1970,7 +1880,6 @@ pub fn quest_list_packet(p: &QuestListPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x81 em 0x81c206 (User::ReplyEnchantItemFail(...))
 // formato 'cd'
 pub struct EnchantResultPacket {
@@ -1984,18 +1893,15 @@ pub fn enchant_result_packet(p: &EnchantResultPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x82 em 0x767458 (void CPledge::CloseAllWindowPacket(User *pOldMember))
 // formato 'c'
-pub struct CloseAllWindowPacketP82 {
-}
+pub struct CloseAllWindowPacketP82 {}
 
 pub fn close_all_window_packet_p82(_p: &CloseAllWindowPacketP82) -> Vec<u8> {
     let mut w = Writer::new();
     w.write_c(0x82);
     w.into_bytes()
 }
-
 
 // opcode 0x83 em 0x763cf5 (void CPledge::SendPledgeInfo(CUserSocket *pUserSocket))
 // formato 'cdSS'
@@ -2013,7 +1919,6 @@ pub fn pledge_info_packet(p: &PledgeInfoPacket) -> Vec<u8> {
     w.write_s(&p.literal_68);
     w.into_bytes()
 }
-
 
 // opcode 0x84 em 0x880232 (bool PledgeExtendedInfo(CSocket* socket, const unsigned char *packet))
 // formato 'cSddSddddddd'
@@ -2048,7 +1953,6 @@ pub fn pledge_extended_info_packet(p: &PledgeExtendedInfoPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x86 em 0x8347d3 (void User::RideWyvern( int WyvernClassID, int nLevel ))
 // formato 'cdddd'
 pub struct RidePacket {
@@ -2068,7 +1972,6 @@ pub fn ride_packet(p: &RidePacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x87 em 0x87f259 (bool GiveNicknamePacket(CSocket* pSocket, const unsigned char *packet))
 // formato 'cSSd'
 pub struct GiveNicknamePacketP87 {
@@ -2085,7 +1988,6 @@ pub fn give_nickname_packet_p87(p: &GiveNicknamePacketP87) -> Vec<u8> {
     w.write_d(p.computed_2);
     w.into_bytes()
 }
-
 
 // opcode 0x88 em 0x767786 (void CPledge::UpdateInfoWindowPacket())
 // formato 'cddddddddddSddd'
@@ -2126,7 +2028,6 @@ pub fn pledge_show_info_update_packet(p: &PledgeShowInfoUpdatePacket) -> Vec<u8>
     w.into_bytes()
 }
 
-
 // opcode 0x8a em 0x84f07e (void User::SendSkillAcquireList(int type))
 // formato 'cddb'
 pub struct AcquireSkillListPacket {
@@ -2143,7 +2044,6 @@ pub fn acquire_skill_list_packet(p: &AcquireSkillListPacket) -> Vec<u8> {
     w.write_b(&p.computed);
     w.into_bytes()
 }
-
 
 // opcode 0x8b em 0x6daf2d (bool NpcGrowSkillSuggestion(NpcSocket* pSocket, const unsigned char *pPacket))
 // formato 'cdddddb'
@@ -2167,7 +2067,6 @@ pub fn acquire_skill_info_packet(p: &AcquireSkillInfoPacket) -> Vec<u8> {
     w.write_b(&p.computed);
     w.into_bytes()
 }
-
 
 // opcode 0x8c em 0x43f4dd (void CBattleCamp::SendBattleCampInfo(CUserSocket *pUserSocket))
 // formato 'cddSdddddffffdddd'
@@ -2212,7 +2111,6 @@ pub fn server_object_info_packet(p: &ServerObjectInfoPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x8d em 0x5a8e53 (void CEventMatch::ObserverHide(CSocket *pSocket, User *pUser, BOOL bOnoff))
 // formato 'cd'
 pub struct GMHidePacket {
@@ -2226,18 +2124,15 @@ pub fn g_m_hide_packet(p: &GMHidePacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x8e em 0x84ede9 (void User::SendSkillAcquireList(int type))
 // formato 'c'
-pub struct SendSkillAcquireListP8e {
-}
+pub struct SendSkillAcquireListP8e {}
 
 pub fn send_skill_acquire_list_p8e(_p: &SendSkillAcquireListP8e) -> Vec<u8> {
     let mut w = Writer::new();
     w.write_c(0x8e);
     w.into_bytes()
 }
-
 
 // opcode 0x8f em 0x856bef (User::SendUserInfo())
 // formato 'cdddddSdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddffffddddSdddcccddhhddddccdcc'
@@ -2460,7 +2355,6 @@ pub fn send_user_info_p8f(p: &SendUserInfoP8f) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x90 em 0x765239 (void CPledge::OpenAllWindowPacket(User *pUser))
 // formato 'cSdSSdddddddddSdddb'
 pub struct GMViewPledgeInfoPacket {
@@ -2508,7 +2402,6 @@ pub fn g_m_view_pledge_info_packet(p: &GMViewPledgeInfoPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x91 em 0x8289ec (User::SendSkillList())
 // formato 'cSdb'
 pub struct GMViewSkillInfoPacket {
@@ -2525,7 +2418,6 @@ pub fn g_m_view_skill_info_packet(p: &GMViewSkillInfoPacket) -> Vec<u8> {
     w.write_b(&p.computed);
     w.into_bytes()
 }
-
 
 // opcode 0x93 em 0x81f04a (void User::SendQuestList())
 // formato 'cShbhb'
@@ -2548,7 +2440,6 @@ pub fn g_m_view_quest_info_packet(p: &GMViewQuestInfoPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x94 em 0x81b4b8 (User::SendItemList())
 // formato 'cSdhhb'
 pub struct GMViewItemListPacket {
@@ -2570,7 +2461,6 @@ pub fn g_m_view_item_list_packet(p: &GMViewItemListPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x95 em 0x57ba82 (static bool ReplyLoadWarehouseItemList(CDBSocket *socket, const unsigned char *packet))
 // formato 'cSdhb'
 pub struct GMViewWarehouseWithdrawListPacket {
@@ -2590,7 +2480,6 @@ pub fn g_m_view_warehouse_withdraw_list_packet(p: &GMViewWarehouseWithdrawListPa
     w.into_bytes()
 }
 
-
 // opcode 0x96 em 0x72f975 (bool CPartyRoomListResponse::Respond(CUserSP pUser))
 // formato 'cddb'
 pub struct ListPartyWatingPacket {
@@ -2607,7 +2496,6 @@ pub fn list_party_wating_packet(p: &ListPartyWatingPacket) -> Vec<u8> {
     w.write_b(&p.computed);
     w.into_bytes()
 }
-
 
 // opcode 0x97 em 0x72e924 (bool CPartyRoomInfoResponse::Respond(CUserSP pUser))
 // formato 'cddddddS'
@@ -2633,7 +2521,6 @@ pub fn party_room_info_packet(p: &PartyRoomInfoPacket) -> Vec<u8> {
     w.write_s(&p.computed);
     w.into_bytes()
 }
-
 
 // opcode 0x98 em 0x8065ee (void User::PlayMusic(const WCHAR* pszFileName))
 // formato 'cdSdddddd'
@@ -2662,7 +2549,6 @@ pub fn play_sound_packet(p: &PlaySoundPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x9a em 0x82a8df (void User::SendPrivateStoreManageList(CUserSocket * pTargetSocket))
 // formato 'cddddbdb'
 pub struct PrivateStoreManageList {
@@ -2688,7 +2574,6 @@ pub fn private_store_manage_list(p: &PrivateStoreManageList) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x9b em 0x82f609 (void User::PrivateStoreListReq(int nBuyerId))
 // formato 'cddddb'
 pub struct PrivateStoreList {
@@ -2710,7 +2595,6 @@ pub fn private_store_list(p: &PrivateStoreList) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0x9c em 0x857729 (User::SendUserInfo())
 // formato 'cdS'
 pub struct PrivateStoreMsg {
@@ -2725,7 +2609,6 @@ pub fn private_store_msg(p: &PrivateStoreMsg) -> Vec<u8> {
     w.write_s(&p.computed);
     w.into_bytes()
 }
-
 
 // opcode 0x9d em 0x86b9bf (bool OpenMinimap(CSocket* pSocket, const unsigned char *packet))
 // formato 'cdc'
@@ -2742,7 +2625,6 @@ pub fn show_minimap_packet(p: &ShowMinimapPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xa0 em 0x464d1e (bool BuilderCmd_show_tutorial_html(CSocket *pSocket, User *pUser, WCHAR *pBuf))
 // formato 'cS'
 pub struct TutorialShowHtmlPacket {
@@ -2755,7 +2637,6 @@ pub fn tutorial_show_html_packet(p: &TutorialShowHtmlPacket) -> Vec<u8> {
     w.write_s(&p.unresolved_2);
     w.into_bytes()
 }
-
 
 // opcode 0xa1 em 0x464e88 (bool BuilderCmd_show_question_mark(CSocket *pSocket, User *pUser, WCHAR *pBuf))
 // formato 'cd'
@@ -2770,7 +2651,6 @@ pub fn tutorial_show_question_mark_packet(p: &TutorialShowQuestionMarkPacket) ->
     w.into_bytes()
 }
 
-
 // opcode 0xa2 em 0x464fee (bool BuilderCmd_enable_client_event(CSocket *pSocket, User *pUser, WCHAR *pBuf))
 // formato 'cd'
 pub struct TutorialEnableClientEventPacket {
@@ -2784,18 +2664,15 @@ pub fn tutorial_enable_client_event_packet(p: &TutorialEnableClientEventPacket) 
     w.into_bytes()
 }
 
-
 // opcode 0xa3 em 0x46512c (bool BuilderCmd_close_html(CSocket *pSocket, User *pUser, WCHAR *pBuf))
 // formato 'c'
-pub struct BuilderCmdclosehtmlPa3 {
-}
+pub struct BuilderCmdclosehtmlPa3 {}
 
 pub fn builder_cmdclosehtml_pa3(_p: &BuilderCmdclosehtmlPa3) -> Vec<u8> {
     let mut w = Writer::new();
     w.write_c(0xa3);
     w.into_bytes()
 }
-
 
 // opcode 0xa4 em 0x4652e1 (bool BuilderCmd_show_radar(CSocket *pSocket, User *pUser, WCHAR *pBuf))
 // formato 'cddd'
@@ -2814,7 +2691,6 @@ pub fn show_radar_packet(p: &ShowRadarPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xa5 em 0x4654a1 (bool BuilderCmd_del_radar(CSocket *pSocket, User *pUser, WCHAR *pBuf))
 // formato 'cddd'
 pub struct DeleteRadarPacket {
@@ -2832,7 +2708,6 @@ pub fn delete_radar_packet(p: &DeleteRadarPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xa6 em 0x4eeeaf (void CCreature::ChangeTarget(CObject* pTarget, bool ByUser))
 // formato 'cdh'
 pub struct MyTargetSelectedPacket {
@@ -2848,7 +2723,6 @@ pub fn my_target_selected_packet(p: &MyTargetSelectedPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xa7 em 0x718f83 (void CParty::MemberPositionPacket())
 // formato 'cdb'
 pub struct PartyMemberPositionPacket {
@@ -2863,7 +2737,6 @@ pub fn party_member_position_packet(p: &PartyMemberPositionPacket) -> Vec<u8> {
     w.write_b(&p.computed);
     w.into_bytes()
 }
-
 
 // opcode 0xa8 em 0x88d495 (bool JoinAlliancePacket(CSocket* pSocket, const unsigned char *packet))
 // formato 'cdSSS'
@@ -2884,7 +2757,6 @@ pub fn ask_join_alliance_packet(p: &AskJoinAlliancePacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xa9 em 0x55e97a (static bool ReplyJoinAlliance(CDBSocket *socket, const unsigned char *packet))
 // formato 'cd'
 pub struct JoinAlliancePacket {
@@ -2897,7 +2769,6 @@ pub fn join_alliance_packet(p: &JoinAlliancePacket) -> Vec<u8> {
     w.write_d(p.unresolved_2);
     w.into_bytes()
 }
-
 
 // opcode 0xaa em 0x55f5d8 (static bool ReplyWithdrawAlliance(CDBSocket *socket, const unsigned char *packet))
 // formato 'cd'
@@ -2912,7 +2783,6 @@ pub fn withdraw_alliance_packet(p: &WithdrawAlliancePacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xab em 0x55f036 (static bool ReplyOustAllianceMemberPledge(CDBSocket *socket, const unsigned char *packet))
 // formato 'cd'
 pub struct OustAllianceMemberPledgePacket {
@@ -2925,7 +2795,6 @@ pub fn oust_alliance_member_pledge_packet(p: &OustAllianceMemberPledgePacket) ->
     w.write_d(p.unresolved_2);
     w.into_bytes()
 }
-
 
 // opcode 0xac em 0x593fdc (static bool ReplyDismissAlliance(CDBSocket *socket, const unsigned char *packet))
 // formato 'cd'
@@ -2940,7 +2809,6 @@ pub fn dismiss_alliance_packet(p: &DismissAlliancePacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xad em 0x871fb9 (bool SetAllianceCrestPacket(CSocket* pSocket, const unsigned char *packet))
 // formato 'cd'
 pub struct SetAllianceCrestPacketPad {
@@ -2953,7 +2821,6 @@ pub fn set_alliance_crest_packet_pad(p: &SetAllianceCrestPacketPad) -> Vec<u8> {
     w.write_d(p.unresolved_2);
     w.into_bytes()
 }
-
 
 // opcode 0xae em 0x58d6d4 (static bool ReplyGetAllianceCrest(CDBSocket *socket, const unsigned char *packet))
 // formato 'cddb'
@@ -2972,7 +2839,6 @@ pub fn alliance_crest_packet(p: &AllianceCrestPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xaf em 0x58e56e (static bool AuthRequestAboutToPlay(CDBSocket *socket, const unsigned char *packet))
 // formato 'cd'
 pub struct AuthRequestAboutToPlayPaf {
@@ -2986,7 +2852,6 @@ pub fn auth_request_about_to_play_paf(p: &AuthRequestAboutToPlayPaf) -> Vec<u8> 
     w.into_bytes()
 }
 
-
 // opcode 0xb0 em 0x699561 (bool CTalkAction::OnStart())
 // formato 'cd'
 pub struct PetStatusShowPacket {
@@ -2999,7 +2864,6 @@ pub fn pet_status_show_packet(p: &PetStatusShowPacket) -> Vec<u8> {
     w.write_d(p.unresolved_2);
     w.into_bytes()
 }
-
 
 // opcode 0xb1 em 0x75125e (void CSummon::SendSummonInfo(bool bUpdate, bool bNewlyCreated))
 // formato 'cdddddddddddddddddddffffdddcccccSSddddddddddddddddddddddddddddccdd'
@@ -3142,7 +3006,6 @@ pub fn send_summon_info_pb1(p: &SendSummonInfoPb1) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xb2 em 0x75024d (void CPet::SendPetItemList(bool bIsUpdating))
 // formato 'chb'
 pub struct PetItemListPacket {
@@ -3158,7 +3021,6 @@ pub fn pet_item_list_packet(p: &PetItemListPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xb3 em 0x750219 (void CPet::SendPetItemList(bool bIsUpdating))
 // formato 'chb'
 pub struct PetInventoryUpdatePacket {
@@ -3173,7 +3035,6 @@ pub fn pet_inventory_update_packet(p: &PetInventoryUpdatePacket) -> Vec<u8> {
     w.write_b(&p.computed);
     w.into_bytes()
 }
-
 
 // opcode 0xb4 em 0x88e732 (bool AllianceInfoPacket(CSocket* socket, const unsigned char *packet))
 // formato 'cSddSSdb'
@@ -3199,7 +3060,6 @@ pub fn alliance_info_packet_pb4(p: &AllianceInfoPacketPb4) -> Vec<u8> {
     w.write_b(&p.computed);
     w.into_bytes()
 }
-
 
 // opcode 0xb5 em 0x74781e (void CSummon::SendSummonStatus())
 // formato 'cdddddSdddddddddd'
@@ -3244,7 +3104,6 @@ pub fn pet_status_update_packet(p: &PetStatusUpdatePacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xb6 em 0x7479cb (void CSummon::SendSummonDelete())
 // formato 'cdd'
 pub struct PetDeletePacket {
@@ -3259,7 +3118,6 @@ pub fn pet_delete_packet(p: &PetDeletePacket) -> Vec<u8> {
     w.write_d(p.at_24);
     w.into_bytes()
 }
-
 
 // opcode 0xb8 em 0x8304ae (void User::PrivateStoreBuyListReq(int nBuyerId))
 // formato 'cdddb'
@@ -3280,7 +3138,6 @@ pub fn private_store_buy_list(p: &PrivateStoreBuyList) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xb9 em 0x8576d8 (User::SendUserInfo())
 // formato 'cdS'
 pub struct PrivateStoreBuyMsg {
@@ -3295,7 +3152,6 @@ pub fn private_store_buy_msg(p: &PrivateStoreBuyMsg) -> Vec<u8> {
     w.write_s(&p.computed);
     w.into_bytes()
 }
-
 
 // opcode 0xba em 0x8a2aef (void CVehicle::InformVehicleStart(bool bStart))
 // formato 'cdd'
@@ -3312,7 +3168,6 @@ pub fn vehicle_start_packet(p: &VehicleStartPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xc1 em 0x82adf8 (bool User::SendCoolTime())
 // formato 'cdb'
 pub struct SkillCoolTimePacket {
@@ -3328,7 +3183,6 @@ pub fn skill_cool_time_packet(p: &SkillCoolTimePacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xc2 em 0x5628f3 (ReplyPackageLoadTargetList(CDBSocket *socket, const unsigned char *packet))
 // formato 'cdb'
 pub struct PackageToListPacket {
@@ -3343,7 +3197,6 @@ pub fn package_to_list_packet(p: &PackageToListPacket) -> Vec<u8> {
     w.write_b(&p.computed);
     w.into_bytes()
 }
-
 
 // opcode 0xc3 em 0x821645 (void User::SendPackageSendableList(int nTargetUserDBID))
 // formato 'cdddb'
@@ -3363,7 +3216,6 @@ pub fn package_sendable_list_packet(p: &PackageSendableListPacket) -> Vec<u8> {
     w.write_b(&p.computed);
     w.into_bytes()
 }
-
 
 // opcode 0xc5 em 0x4eb135 (void CCreature::BroadcastFlyToLocation(int x, int y, int z))
 // formato 'cddddddd'
@@ -3389,7 +3241,6 @@ pub fn fly_to_loaction_packet(p: &FlyToLoactionPacket) -> Vec<u8> {
     w.write_d(p.frame_88);
     w.into_bytes()
 }
-
 
 // opcode 0xc7 em 0x6debab (bool NpcSpecialCamera2(NpcSocket* pSocket, const unsigned char *pPacket))
 // formato 'cddddddddd'
@@ -3420,18 +3271,15 @@ pub fn special_camera_packet(p: &SpecialCameraPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xc8 em 0x6dee35 (bool NpcNormalCamera(NpcSocket* pSocket, const unsigned char *pPacket))
 // formato 'c'
-pub struct NpcNormalCameraPc8 {
-}
+pub struct NpcNormalCameraPc8 {}
 
 pub fn npc_normal_camera_pc8(_p: &NpcNormalCameraPc8) -> Vec<u8> {
     let mut w = Writer::new();
     w.write_c(0xc8);
     w.into_bytes()
 }
-
 
 // opcode 0xc9 em 0x4aac7c (void CCastle::SendCastleSiegeInfo(CUserSocket *pUserSocket, User *pUser))
 // formato 'cdddSSdSdddb'
@@ -3466,7 +3314,6 @@ pub fn castle_siege_info_packet(p: &CastleSiegeInfoPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xca em 0x4ab315 (void CCastle::SendCastleSiegeAttackerList(CUserSocket *pUserSocket, User *pUser))
 // formato 'cddddb'
 pub struct CastleSiegeAttackerListPacket {
@@ -3487,7 +3334,6 @@ pub fn castle_siege_attacker_list_packet(p: &CastleSiegeAttackerListPacket) -> V
     w.write_b(&p.unresolved_6);
     w.into_bytes()
 }
-
 
 // opcode 0xcb em 0x4abb7d (void CCastle::SendCastleSiegeDefenderList(CUserSocket *pUserSocket, User *pUser))
 // formato 'cddddb'
@@ -3510,7 +3356,6 @@ pub fn castle_siege_defender_list_packet(p: &CastleSiegeDefenderListPacket) -> V
     w.into_bytes()
 }
 
-
 // opcode 0xce em 0x853054 (void User::SendRelationChanged(CUserSocket* pSocket))
 // formato 'cddddd'
 pub struct RelationChangedPacket {
@@ -3532,7 +3377,6 @@ pub fn relation_changed_packet(p: &RelationChangedPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xcf em 0x5a77d2 (CEventController::SendEventControllerInfo(CUserSocket *pUserSocket = NULL))
 // formato 'cdc'
 pub struct EventTriggerPacket {
@@ -3547,7 +3391,6 @@ pub fn event_trigger_packet(p: &EventTriggerPacket) -> Vec<u8> {
     w.write_c(p.literal_0);
     w.into_bytes()
 }
-
 
 // opcode 0xd0 em 0x69293f (void CMultiSellList::SendList(User * pUser, CNPC *pTalkNpc))
 // formato 'cdddddb'
@@ -3572,7 +3415,6 @@ pub fn multi_sell_list_packet(p: &MultiSellListPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xd1 em 0x74cd9b (void CSummon::TimerExpired(int id))
 // formato 'cdd'
 pub struct SetSummonRemainTimePacket {
@@ -3587,7 +3429,6 @@ pub fn set_summon_remain_time_packet(p: &SetSummonRemainTimePacket) -> Vec<u8> {
     w.write_d(p.at_76c);
     w.into_bytes()
 }
-
 
 // opcode 0xd2 em 0x7ff3af (void SendInSight(User* pUser, CObject* pObject, bool bNewlyCreated))
 // formato 'cddddddd'
@@ -3614,7 +3455,6 @@ pub fn skill_remain_sec_packet(p: &SkillRemainSecPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xd6 em 0x822370 (void User::SendRecipeBookList(int nCommonRecipe))
 // formato 'cdddb'
 pub struct RecipeBookItemListPacket {
@@ -3633,7 +3473,6 @@ pub fn recipe_book_item_list_packet(p: &RecipeBookItemListPacket) -> Vec<u8> {
     w.write_b(&p.computed);
     w.into_bytes()
 }
-
 
 // opcode 0xd7 em 0x82b2c4 (void User::SendRecipeInfo(int nRecipeId, int nResult))
 // formato 'cddddd'
@@ -3655,7 +3494,6 @@ pub fn recipe_item_make_info_packet(p: &RecipeItemMakeInfoPacket) -> Vec<u8> {
     w.write_d(p.r8d);
     w.into_bytes()
 }
-
 
 // opcode 0xd8 em 0x82be63 (void User::SendRecipeStoreManageList())
 // formato 'cddddbdb'
@@ -3682,7 +3520,6 @@ pub fn recipe_shop_manage_list_packet(p: &RecipeShopManageListPacket) -> Vec<u8>
     w.into_bytes()
 }
 
-
 // opcode 0xd9 em 0x83101d (void User::PrivateStoreListReq(int nBuyerId))
 // formato 'cdddddb'
 pub struct RecipeShopSellListPacket {
@@ -3706,7 +3543,6 @@ pub fn recipe_shop_sell_list_packet(p: &RecipeShopSellListPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xdb em 0x857771 (User::SendUserInfo())
 // formato 'cdS'
 pub struct RecipeShopMsgPacket {
@@ -3721,7 +3557,6 @@ pub fn recipe_shop_msg_packet(p: &RecipeShopMsgPacket) -> Vec<u8> {
     w.write_s(&p.computed);
     w.into_bytes()
 }
-
 
 // opcode 0xdd em 0x67400c (bool CMonRaceDB::SendRacePacket( User *pUser))
 // formato 'cddb'
@@ -3739,7 +3574,6 @@ pub fn mon_race_info_packet(p: &MonRaceInfoPacket) -> Vec<u8> {
     w.write_b(&p.computed);
     w.into_bytes()
 }
-
 
 // opcode 0xdf em 0x833d01 (void User::ObserverStart(int x, int y, int z, int yaw, int pitch, int period ))
 // formato 'cddddd'
@@ -3762,7 +3596,6 @@ pub fn observer_start_packet(p: &ObserverStartPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xe0 em 0x813642 (void User::ObserverEnd())
 // formato 'cddd'
 pub struct ObserverEndPacket {
@@ -3780,7 +3613,6 @@ pub fn observer_end_packet(p: &ObserverEndPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xe2 em 0x822ce1 (void User::SendInvenHennaList())
 // formato 'cddd'
 pub struct HennaEquipListPacket {
@@ -3797,7 +3629,6 @@ pub fn henna_equip_list_packet(p: &HennaEquipListPacket) -> Vec<u8> {
     w.write_d(p.literal_0);
     w.into_bytes()
 }
-
 
 // opcode 0xe3 em 0x8077a4 (void User::SendHennaItemInfo(int nHennaId))
 // formato 'cdddddddcdcdcdcdcdc'
@@ -3846,7 +3677,6 @@ pub fn henna_item_info_packet(p: &HennaItemInfoPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xe4 em 0x8090dc (void User::SendUserHennaInfo(CUserSocket* pSocket))
 // formato 'cccccccddb'
 pub struct HennaInfoPacket {
@@ -3876,7 +3706,6 @@ pub fn henna_info_packet(p: &HennaInfoPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xe5 em 0x8082b7 (void User::SendEquipedHennaListForUnequip())
 // formato 'cdddb'
 pub struct HennaUnequipListPacket {
@@ -3895,7 +3724,6 @@ pub fn henna_unequip_list_packet(p: &HennaUnequipListPacket) -> Vec<u8> {
     w.write_b(&p.computed);
     w.into_bytes()
 }
-
 
 // opcode 0xe6 em 0x808999 (void User::SendHennaUnequipInfo(int nHennaId))
 // formato 'cdddddddcdcdcdcdcdc'
@@ -3944,7 +3772,6 @@ pub fn henna_unequip_info_packet(p: &HennaUnequipInfoPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xe7 em 0x54d675 (static bool ReplyManMacro(CDBSocket *socket, const unsigned char *packet))
 // formato 'ccdcc'
 pub struct MacroListPacket {
@@ -3964,7 +3791,6 @@ pub fn macro_list_packet(p: &MacroListPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xe8 em 0x77ba5b (void CResidence::ShowSellSeedList(const unsigned char *packet))
 // formato 'cddhb'
 pub struct BuyListSeedPacket {
@@ -3983,7 +3809,6 @@ pub fn buy_list_seed_packet(p: &BuyListSeedPacket) -> Vec<u8> {
     w.write_b(&p.computed);
     w.into_bytes()
 }
-
 
 // opcode 0xea em 0x809038 (void User::SendUserHennaInfo(CUserSocket* pSocket))
 // formato 'cccccccddb'
@@ -4014,7 +3839,6 @@ pub fn g_m_henna_info_packet(p: &GMHennaInfoPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xeb em 0x6de144 (bool RadarControl(NpcSocket* pSocket, const unsigned char *pPacket))
 // formato 'cddddd'
 pub struct RadarControlPacket {
@@ -4036,7 +3860,6 @@ pub fn radar_control_packet(p: &RadarControlPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xed em 0x51165d (CCreature::TimerExpired())
 // formato 'cdd'
 pub struct ConfirmDlgPacket {
@@ -4051,7 +3874,6 @@ pub fn confirm_dlg_packet(p: &ConfirmDlgPacket) -> Vec<u8> {
     w.write_d(p.literal_3f);
     w.into_bytes()
 }
-
 
 // opcode 0xee em 0x853f43 (void User::SendSpelledInfoChanged())
 // formato 'cdddb'
@@ -4071,7 +3893,6 @@ pub fn party_spelled_packet(p: &PartySpelledPacket) -> Vec<u8> {
     w.write_b(&p.computed);
     w.into_bytes()
 }
-
 
 // opcode 0xef em 0x6e7bff (bool NpcShowSellPreviewPagePacket(NpcSocket* pSocket, const unsigned char *pPacket))
 // formato 'cdddhb'
@@ -4094,7 +3915,6 @@ pub fn shop_preview_list_packet(p: &ShopPreviewListPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xf0 em 0x80abfa (void User::ShowPreview(int nTotalCount, int arItemList[200]))
 // formato 'cb'
 pub struct ShopPreviewInfoPacket {
@@ -4108,7 +3928,6 @@ pub fn shop_preview_info_packet(p: &ShopPreviewInfoPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xf1 em 0x80a2db (void User::CameraMode(bool on))
 // formato 'cd'
 pub struct CameraModePacket {
@@ -4121,7 +3940,6 @@ pub fn camera_mode_packet(p: &CameraModePacket) -> Vec<u8> {
     w.write_d(p.unresolved_2);
     w.into_bytes()
 }
-
 
 // opcode 0xf3 em 0x8000b2 (void User::SendETCBuffStatusInfo())
 // formato 'cddddd'
@@ -4144,7 +3962,6 @@ pub fn etc_status_update_packet(p: &EtcStatusUpdatePacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xf4 em 0x8002a4 (void User::SendShortBuffStatusInfo())
 // formato 'cddd'
 pub struct ShortBuffStatusUpdatePacket {
@@ -4161,7 +3978,6 @@ pub fn short_buff_status_update_packet(p: &ShortBuffStatusUpdatePacket) -> Vec<u
     w.write_d(p.literal_0_2);
     w.into_bytes()
 }
-
 
 // opcode 0xf5 em 0x7d728a (bool SSQSystem::SendStatusInfoTo(User *pUser))
 // formato 'cccdddccdddddcdddc'
@@ -4208,18 +4024,15 @@ pub fn s_s_q_status_packet(p: &SSQStatusPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xf6 em 0x75a566 (CPetitionCli::NotifyCheckIn(int nPetitionId))
 // formato 'c'
-pub struct NotifyCheckInPf6 {
-}
+pub struct NotifyCheckInPf6 {}
 
 pub fn notify_check_in_pf6(_p: &NotifyCheckInPf6) -> Vec<u8> {
     let mut w = Writer::new();
     w.write_c(0xf6);
     w.into_bytes()
 }
-
 
 // opcode 0xf7 em 0x409a41 (void CAgitDecoVisible::SendAgitDecoVisibleInfo(CUserSocket *pUserSocket))
 // formato 'cdb'
@@ -4236,7 +4049,6 @@ pub fn agit_deco_info_packet(p: &AgitDecoInfoPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xf8 em 0x472af0 (bool BuilderCmd_ssq(CSocket *pSocket, User* pUser, WCHAR* pszBuf))
 // formato 'ccc'
 pub struct SSQInfoPacket {
@@ -4251,7 +4063,6 @@ pub fn s_s_q_info_packet(p: &SSQInfoPacket) -> Vec<u8> {
     w.write_c(p.al);
     w.into_bytes()
 }
-
 
 // opcode 0xf9 em 0x84dcba (User::EnterWorld())
 // formato 'cdddd'
@@ -4272,7 +4083,6 @@ pub fn game_guard_query_packet(p: &GameGuardQueryPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xfa em 0x88362d (ReplyL2FriendList(CSocket* socket, const unsigned char *packet))
 // formato 'cdb'
 pub struct L2FriendListPacket {
@@ -4287,7 +4097,6 @@ pub fn l2_friend_list_packet(p: &L2FriendListPacket) -> Vec<u8> {
     w.write_b(&p.computed);
     w.into_bytes()
 }
-
 
 // opcode 0xfb em 0x555903 (static bool ReplyEstablishFriendship(CDBSocket *socket, const unsigned char *packet))
 // formato 'cddSdd'
@@ -4310,7 +4119,6 @@ pub fn l2_friend_packet(p: &L2FriendPacket) -> Vec<u8> {
     w.into_bytes()
 }
 
-
 // opcode 0xfc em 0x59500b (static bool ReplyLoadFriendList(CDBSocket *socket, const unsigned char *packet))
 // formato 'cdSd'
 pub struct L2FriendStatusPacket {
@@ -4327,7 +4135,6 @@ pub fn l2_friend_status_packet(p: &L2FriendStatusPacket) -> Vec<u8> {
     w.write_d(p.vcall);
     w.into_bytes()
 }
-
 
 // opcode 0xfd em 0x883b50 (bool L2FriendSayPacket(CSocket* socket, const unsigned char *packet))
 // formato 'cdSSS'
@@ -4347,7 +4154,6 @@ pub fn l2_friend_say_packet(p: &L2FriendSayPacket) -> Vec<u8> {
     w.write_s(&p.computed_2);
     w.into_bytes()
 }
-
 
 // opcode 0xfe em 0x84df32 (User::EnterWorld())
 // formato 'chddddddd'

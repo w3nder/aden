@@ -136,17 +136,41 @@ do fio, casada campo a campo (89 empilhamentos consumidos de 89, exato).
 | 40..58 | d | locais | **em aberto** (19 campos) |
 | 59 | f | 0x463060 | **em aberto** |
 | 60 | f | 0x463090 | **em aberto** |
-| 61 | S | local | **em aberto** |
+| 61 | S | ponteiro CUser + 0x3d4 em 0x473cc4 | apelido |
 | 62..68 | d | locais | **em aberto** |
 | 69 | d | `GetSociality` (0x4a3820) | sociality |
 | 70 | d | `GetUsedSulffrageCount` (0x4a38e0) | votos usados |
 | 71 | b | 16 bytes de `GetSocialityLastCheck` (0x4a3760) | `SYSTEMTIME` |
 | 72..79 | d | `CUser[0x3b8]`, `[0x3bc]`, `[0x3c0]`, local `[esp+0x190]`, `[0x3c4]`, `[0x3c8]`, `[0x3cc]`, `[0x3d0]` | **em aberto** |
 | 80 | f | `GetCP` (+0x138) | cp |
-| 81 | f | 0x4630c0 | **em aberto** |
+| 81 | f | 0x4630c0 | CP máximo, com os valores de retorno alternativos do getter |
 | 82 | d | `CItem::ItemType` (0x442f30, +0x20) | **em aberto** |
-| 83 | b | 32 bytes de `CUser[0x3d4]` | **em aberto** |
+| 83 | b | 32 bytes a partir de CUser + 0x404, ponteiro em 0x473b80 e comprimento em 0x473b95 | privilégios do clã (user_data.power_flag) |
 | 84..87 | d | locais (ecx, ebx, edi, esi de 0x473b7c) | **em aberto** |
+
+O leitor Aden chega ao CP atual e máximo após o campo 61 (`S`), os nove
+dwords 62–70, o `SYSTEMTIME` de 16 bytes e os oito dwords 72–79.
+O getter 0x4630c0 lê +0x148 quando o estado em +0x150 permite e tem
+retornos alternativos baseados em +0x138 ou 1.0. O leitor recebe o
+resultado já resolvido pelo CacheD. Na gravação, o L2Server extrai
+CP atual e máximo de +0x198 e +0x4d0 no emissor 0x53a250.
+
+No emissor Rust de 0x32, o primeiro dword após o apelido é a subclasse
+ativa. Após CP máximo, seguem o dword de cor, os 32 bytes de privilégios do clã e
+quatro dwords das classes persistidas. O teste alimenta o leitor do
+mundo com o bloco emitido pelo CacheD e verifica os cinco valores e
+a rejeição de uma cauda truncada. O mundo preserva esses valores no
+save e consulta os atalhos com a subclasse ativa. A leitura dos quatro
+dwords não muda a cauda do `CharSelected` enviado ao cliente. O
+mapeamento original completo dos temporários 84–87 em Cached
+0x473b7c permanece por conferir.
+
+O CacheD confirma a origem dos 32 bytes em CUser::SavePledgePower
+(0x49e3a0), que atualiza user_data.power_flag e copia oito dwords para
+CUser+0x404. No L2Server, User::User (0x84abb0) copia os quatro qwords
+para a área compartilhada do personagem em +0x8e8..+0x900.
+O bit 2 do primeiro byte controla a visualização do depósito de clã
+em 0x8a94f4.
 
 ## 4. CacheD -> l2server: `0x32`
 
@@ -234,3 +258,19 @@ Provado:
 **Em aberto no `UserInfo`**: o significado dos campos 9..19 (o array em `[rsp+0x360]`),
 26..33 (o bloco de 8 dwords do global), a ordem dos quatro doubles, o conteudo do `b`,
 e os 13 `c`/`h` do final.
+
+
+## CP e MP na interface do mundo
+
+No `User::SendUserInfo` 0x855740, os loads em 0x855977 e 0x855986
+convertem CP máximo e atual dos offsets +0x4d0 e +0x198. Os valores
+chegam aos argumentos do emissor via 0x8566b9–0x8566ce e
+0x8570ae–0x8570c3. O leitor C4 consome o máximo antes do atual na
+cauda do `UserInfo`, depois dos dois dwords que seguem o limite de
+inventário.
+
+No `StatusUpdate`, o cliente C4 interpreta HP atual/máximo como
+0x09/0x0a, MP como 0x0b/0x0c e CP como 0x21/0x22. O Aden agora
+carrega os vitais da sessão antes do primeiro `UserInfo` de entrada
+e usa esses pares nas atualizações posteriores. Antes, os IDs de MP
+escreviam na barra de CP.

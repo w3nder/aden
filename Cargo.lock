@@ -499,6 +499,7 @@ dependencies = [
  "portable-atomic",
  "portable-atomic-util",
  "serde_core",
+ "windows-link",
 ]
 
 [[package]]
@@ -542,6 +543,8 @@ dependencies = [
  "aden-proto",
  "aden-script",
  "env_logger",
+ "jiff",
+ "libc",
  "log",
  "rand 0.9.5",
  "serde",

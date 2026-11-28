@@ -98,12 +98,11 @@ fn which_sector_kind_each_probe_lands_in() {
     let Some(dir) = geo_dir() else {
         return;
     };
-    use aden_game::geo::{cell_height, cell_x_of, cell_y_of, sector_x_of, sector_y_of, zone_x_of, zone_y_of};
+    use aden_game::geo::{
+        cell_height, cell_x_of, cell_y_of, sector_x_of, sector_y_of, zone_x_of, zone_y_of,
+    };
     let geo = Geo::open(&dir).unwrap();
-    for (x, y, z) in [
-        (-56542, -113187, -673),
-        (-71338, 258271, -3109),
-    ] {
+    for (x, y, z) in [(-56542, -113187, -673), (-71338, 258271, -3109)] {
         let zone = geo.zone(zone_x_of(x), zone_y_of(y)).unwrap();
         let sector = *zone.sector(sector_x_of(x), sector_y_of(y)).unwrap();
         let cx = cell_x_of(x);
@@ -116,11 +115,24 @@ fn which_sector_kind_each_probe_lands_in() {
             .collect();
         println!(
             "({x},{y},{z}) zona {}_{} setor {},{} flag {} num_cell {} segmento {} celula {},{} indices {}..{} coluna {:?}",
-            zone.x, zone.y, sector_x_of(x), sector_y_of(y), sector.flag, sector.num_cell,
-            sector.cell_segment, cx, cy, first, last, column
+            zone.x,
+            zone.y,
+            sector_x_of(x),
+            sector_y_of(y),
+            sector.flag,
+            sector.num_cell,
+            sector.cell_segment,
+            cx,
+            cy,
+            first,
+            last,
+            column
         );
         if sector.flag & 1 != 0 {
-            println!("    setor plano, celula padrao com altura {}", cell_height(sector.default_cell));
+            println!(
+                "    setor plano, celula padrao com altura {}",
+                cell_height(sector.default_cell)
+            );
         }
     }
 }
@@ -137,7 +149,10 @@ fn dump_the_sector_the_player_stands_in() {
     let sx = sector_x_of(x);
     let sy = sector_y_of(y);
     let sector = *zone.sector(sx, sy).unwrap();
-    println!("zona {}_{} setor {sx},{sy} flag {} num_cell {}", zone.x, zone.y, sector.flag, sector.num_cell);
+    println!(
+        "zona {}_{} setor {sx},{sy} flag {} num_cell {}",
+        zone.x, zone.y, sector.flag, sector.num_cell
+    );
     for cx in 0..8 {
         let mut row = String::new();
         for cy in 0..8 {
@@ -164,7 +179,10 @@ fn map_the_ground_around_the_player() {
         let mut row = String::new();
         for dx in (-128..=128).step_by(32) {
             let g = geo.ground(cx + dx, cy + dy, -673);
-            row.push_str(&format!("{:>7}", g.map(|v| v.to_string()).unwrap_or("-".into())));
+            row.push_str(&format!(
+                "{:>7}",
+                g.map(|v| v.to_string()).unwrap_or("-".into())
+            ));
         }
         println!("dy {dy:>5}: {row}");
     }
@@ -241,7 +259,10 @@ fn what_the_official_data_says_about_the_tutorial_area() {
         let dy = i64::from(s.y - here.1);
         dx * dx + dy * dy
     });
-    println!("{} spawn(s) fixo(s) a menos de 1000 unidades de {here:?}", near.len());
+    println!(
+        "{} spawn(s) fixo(s) a menos de 1000 unidades de {here:?}",
+        near.len()
+    );
     for s in near.iter().take(10) {
         let ground = geo.ground(s.x, s.y, s.z);
         println!(
@@ -297,30 +318,20 @@ fn a_roaming_gremlin_lands_on_the_same_ground_as_the_static_spawns() {
     let script = PathBuf::from(script);
     let spawns = aden_script::npcpos::NpcPos::load(&script.join("npcpos.txt")).unwrap();
     let geo = Geo::open(&dir).unwrap();
-    let mut placed = 0usize;
-    let mut on_ground = 0usize;
-    for (roaming, territory) in spawns.roaming_near(-56736, -113536, 3072) {
+    let cache = aden_game::spawn::SpawnPoints::default();
+    let mut placed = 0;
+    for roaming in spawns.roaming_near(-56736, -113536, 3072) {
         if roaming.npc_name != "tutorial_gremlin" {
             continue;
         }
-        for n in 0..roaming.total.clamp(0, 16) {
-            let seed = (roaming.npc_name.len() as u32)
-                .wrapping_mul(2654435761)
-                .wrapping_add(n as u32);
-            let (px, py) = territory.point(seed);
+        for n in 0..roaming.total {
+            let at = cache
+                .pick(&spawns, roaming.definition, &geo, || n as u32 + 11)
+                .unwrap();
+            assert!(spawns.in_my_territory(roaming.definition, Some(at)));
+            assert_eq!(geo.ground(at[0], at[1], at[2]), Some(at[2]));
             placed += 1;
-            if let Some(ground) = geo.ground(px, py, territory.max_z) {
-                // o chao da vila e -672; aceito a faixa do territorio
-                if ground >= territory.min_z - 512 && ground <= territory.max_z + 512 {
-                    on_ground += 1;
-                }
-            }
         }
     }
-    println!("{on_ground} de {placed} gremlins nomades no chao dentro do territorio");
-    assert!(placed > 0, "nenhum gremlin nomade perto da vila");
-    assert!(
-        on_ground * 2 > placed,
-        "a maioria dos gremlins caiu fora da faixa de altura do territorio"
-    );
+    assert!(placed > 0);
 }

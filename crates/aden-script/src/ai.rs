@@ -47,7 +47,9 @@ fn utf16_lines(path: &Path) -> Result<Vec<String>, Error> {
     let mut buffer = vec![0u8; 1 << 20];
     let mut odd: Option<u8> = None;
     loop {
-        let read = reader.read(&mut buffer).map_err(|e| Error::Io(name.clone(), e))?;
+        let read = reader
+            .read(&mut buffer)
+            .map_err(|e| Error::Io(name.clone(), e))?;
         if read == 0 {
             break;
         }
@@ -56,7 +58,7 @@ fn utf16_lines(path: &Path) -> Result<Vec<String>, Error> {
             units.push(u16::from_le_bytes([low, buffer[0]]));
             at = 1;
         }
-        while at + 1 < read + 1 && at + 1 <= read - 1 {
+        while at + 1 < read {
             units.push(u16::from_le_bytes([buffer[at], buffer[at + 1]]));
             at += 2;
         }
@@ -131,15 +133,17 @@ impl AiScript {
             }
             if let Some(rest) = flat.strip_prefix("string ") {
                 if let (Some(name), Some(value)) = (rest.split_whitespace().next(), quoted(rest)) {
-                    class.string_params.insert(name.to_owned(), value.to_owned());
+                    class
+                        .string_params
+                        .insert(name.to_owned(), value.to_owned());
                 }
                 continue;
             }
             if flat.starts_with('S') && flat.contains('.') && flat.contains('"') {
-                if let Some((label, _)) = flat.split_once('.') {
-                    if let Some(value) = quoted(flat) {
-                        literals.insert(label.trim().to_owned(), value.to_owned());
-                    }
+                if let Some((label, _)) = flat.split_once('.')
+                    && let Some(value) = quoted(flat)
+                {
+                    literals.insert(label.trim().to_owned(), value.to_owned());
                 }
                 continue;
             }
@@ -159,10 +163,10 @@ impl AiScript {
                         MENU_SELECTED => Some(&mut class.menu_pages),
                         _ => None,
                     };
-                    if let (Some(bucket), Some(page)) = (bucket, pending.take()) {
-                        if !bucket.contains(&page) {
-                            bucket.push(page);
-                        }
+                    if let (Some(bucket), Some(page)) = (bucket, pending.take())
+                        && !bucket.contains(&page)
+                    {
+                        bucket.push(page);
                     }
                 }
                 pending = None;
@@ -247,10 +251,9 @@ impl AiScript {
         if pages
             .iter()
             .any(|p| matches!(p, Page::Parameter(name) if name == GREETING_PARAM))
+            && let Some(found) = named(GREETING_PARAM)
         {
-            if let Some(found) = named(GREETING_PARAM) {
-                return Some(found);
-            }
+            return Some(found);
         }
         for page in pages {
             match page {
